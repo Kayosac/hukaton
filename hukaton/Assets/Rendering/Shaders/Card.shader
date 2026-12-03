@@ -154,9 +154,13 @@ Shader "Hakaton/Card"
                     uv = lerp(low, high, input.uv);
                     input.positionOS.xy += uv - input.uv;
                 }
-                output.positionCS = TransformObjectToHClip(input.positionOS);
+                float3 positionWS = TransformObjectToWorld(input.positionOS);
+                float3 viewWS = GetWorldSpaceViewDir(positionWS);
+                // The lettering lies in the card's own plane: lifted a hair towards the eye (along the view ray, so it
+                // stays where it is on screen) it always wins the depth test over the paper under it, at any distance.
+                if (input.glyph.z > 0.5) positionWS += (_WorldSpaceCameraPos - positionWS) * 0.0003;
+                output.positionCS = TransformWorldToHClip(positionWS);
                 output.uv = uv;
-                float3 viewWS = GetWorldSpaceViewDir(TransformObjectToWorld(input.positionOS));
                 output.viewOS = TransformWorldToObjectDir(viewWS, true);
                 return output;
             }
