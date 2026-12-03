@@ -108,6 +108,16 @@ namespace Hakaton.Backroom
         [TextArea] public string revealLine = "Любуйся. Теперь каждая по полной.";
         [TextArea] public string emptyLine = "Всё разобрали. Приходи после работы.";
 
+        [Header("Special item on the table")]
+        [Tooltip("Asked when a special item is clicked: {0} its name, {1} its price, {2} «монета» in the right form for it.")]
+        [TextArea] public string askToBuy = "{0} за {1} {2}. Берёшь, партнёр?";
+        [TextArea] public string[] declineLines = { "Как знаешь, партнёр.", "Передумаешь — я тут.", "Ну и ладно. Полежит, не испортится." };
+        public string yesLabel = "Беру", noLabel = "Не надо";
+        [Tooltip("Seconds between his remarks on the special items under the pointer, and before the same item again.")]
+        [Min(0)] public float hoverLineEvery = 7, sameItemAgain = 25;
+        [Tooltip("How long the pointer rests on a special item before he says something about it.")]
+        [Min(0)] public float hoverRest = .45f;
+
         public GoblinVisits Visits { get; } = new GoblinVisits();
         /// <summary>
         /// Whether he trades «по-свойски» now (the game: until the shop's first goal). Asked at every call and every
@@ -185,6 +195,13 @@ namespace Hakaton.Backroom
         SpecialItemDefinition explaining;
         int explainingLine, explainStartedFrame = -1;
         SpecialItemOfferView itemShown;
+        /// <summary>The special item he asks «берёшь?» about now (held up in the middle), or null.</summary>
+        SpecialItemOfferView confirming;
+        Button yesButton, noButton;
+        SpecialItemOfferView restingOn;
+        float restingSince, nextHoverLine;
+        readonly Dictionary<string, float> hoverSaidAt = new Dictionary<string, float>();
+        readonly Dictionary<string, int> hoverNext = new Dictionary<string, int>();
         float lineUntil;
         int lineSeed, talkEndedFrame = -1;
         Vector2 leaveHome;
@@ -264,6 +281,9 @@ namespace Hakaton.Backroom
             EndItemShow();
             introducing = null;
             explaining = null;
+            confirming = null;
+            restingOn = null;
+            ShowAnswers(false);
             SetVisible(false);
             if (control) control.SetBlocked(this, false);
             Closed?.Invoke();
@@ -287,7 +307,14 @@ namespace Hakaton.Backroom
                 if (next && !(bubble && bubble.SkipTyping())) NextLine();
                 return;
             }
+            if (confirming)
+            {
+                if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame)) Answer(true);
+                else if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame || mouse != null && mouse.rightButton.wasPressedThisFrame) Answer(false);
+                return;
+            }
             if (lineUntil > 0 && bubble && bubble.IsTyping) lineUntil = Time.unscaledTime + 2.6f;
+            HoverLine();
             if (lineUntil > 0 && Time.unscaledTime > lineUntil) HideBubble();
             StepAside();
             if (itemShown)
@@ -435,6 +462,8 @@ namespace Hakaton.Backroom
                 introducing = item;
                 introducingLine = 0;
                 Say(item.introduction[0], true);
+                // Held up in the middle while he talks about it: the player sees what the talk is about.
+                slot.Present(() => introducing == item && IsOpen);
                 return true;
             }
             return false;
@@ -445,11 +474,108 @@ namespace Hakaton.Backroom
             if (!view.Item || !SpecialItems) return;
             view.IsNew = false;
             SpecialItems.Inventory.MarkSeen(view.Item.id);
+            restingOn = view;
+            restingSince = Time.unscaledTime;
+        }
+
+        /// <summary>
+        /// Now and then, when the pointer rests on a special item, he drops a line about it (its <see cref="SpecialItemDefinition.hoverLines"/>
+        /// in turn): never over another line or a talk, not more often than <see cref="hoverLineEvery"/>, the same item
+        /// not again before <see cref="sameItemAgain"/>.
+        /// </summary>
+        void HoverLine()
+        {
+            var view = restingOn;
+            if (!view || !view.Hovering || !view.Item) { restingOn = null; return; }
+            var item = view.Item;
+            float now = Time.unscaledTime;
+            if (now - restingSince < hoverRest || now < nextHoverLine || lineUntil > 0 && now < lineUntil) return;
+            if (inspecting || itemShown || confirming || item.hoverLines == null || item.hoverLines.Length == 0) return;
+            if (hoverSaidAt.TryGetValue(item.id, out float said) && now - said < sameItemAgain) return;
+            hoverNext.TryGetValue(item.id, out int next);
+            hoverNext[item.id] = next + 1;
+            hoverSaidAt[item.id] = now;
+            nextHoverLine = now + hoverLineEvery;
+            restingOn = null;
+            Say(item.hoverLines[next % item.hoverLines.Length]);
+            if (voice != null && voice.Length > 0) Play(voice[(lineSeed++ * 3 + 1) % voice.Length]);
         }
 
         void OnItemClicked(SpecialItemOfferView view)
         {
-            if (Time.frameCount > talkEndedFrame + 1 && !JustSkipped) BuyItem(view);
+            if (Time.frameCount > talkEndedFrame + 1 && !JustSkipped) AskToBuy(view);
+        }
+
+        /// <summary>
+        /// A click on a special item: he holds it up and asks «берёшь?» with its name and price; «Беру» (or Enter / E)
+        /// buys it (<see cref="BuyItem"/>), «Не надо» (or Esc / the right button) puts it back. Short of coins: refused at once.
+        /// </summary>
+        public bool AskToBuy(SpecialItemOfferView view)
+        {
+            var item = view ? view.Item : null;
+            if (!IsOpen || Talking || inspecting || itemShown || confirming || !item || !SpecialItems || Model.IsAway) return false;
+            if (!SpecialItems.OnSale(item)) return false;
+            if (Model.Coins < item.price) return BuyItem(view);
+            confirming = view;
+            restingOn = null;
+            view.Present(() => confirming == view && IsOpen);
+            Say(string.Format(askToBuy, item.displayName, item.price, Coins(item.price)));
+            lineUntil = 0;
+            Play(haggleVoice);
+            ShowAnswers(true);
+            Refresh();
+            return true;
+        }
+
+        /// <summary>The answer to «берёшь?»: buys the item, or puts it back with a word.</summary>
+        public void Answer(bool yes)
+        {
+            var view = confirming;
+            if (!view) return;
+            confirming = null;
+            ShowAnswers(false);
+            // the click on «Беру» must not land on a card under it
+            talkEndedFrame = Time.frameCount;
+            if (yes && BuyItem(view)) return;
+            if (!yes) Say(Pick(declineLines));
+            Refresh();
+        }
+
+        /// <summary>«Беру» / «Не надо» in place of «Раскрыть все» / «Уйти», made from «Уйти» the first time.</summary>
+        void ShowAnswers(bool show)
+        {
+            if (show && !yesButton && leaveButton)
+            {
+                yesButton = AnswerButton(yesLabel, true);
+                noButton = AnswerButton(noLabel, false);
+            }
+            if (yesButton) yesButton.gameObject.SetActive(show);
+            if (noButton) noButton.gameObject.SetActive(show);
+            if (show) { revealButton.gameObject.SetActive(false); leaveButton.gameObject.SetActive(false); }
+            else if (leaveButton) leaveButton.gameObject.SetActive(true);
+        }
+
+        Button AnswerButton(string label, bool yes)
+        {
+            var button = Instantiate(leaveButton, leaveButton.transform.parent);
+            button.name = yes ? "Беру" : "Не надо";
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(() => Answer(yes));
+            button.interactable = true;
+            var text = button.GetComponentInChildren<TMP_Text>(true);
+            if (text) text.text = label;
+            var rect = (RectTransform)button.transform;
+            float apart = Mathf.Max(rect.rect.width * .6f, 70);
+            rect.anchoredPosition = new Vector2(yes ? -apart : apart, leaveHome.y);
+            return button;
+        }
+
+        /// <summary>«монета» in the form that goes with <paramref name="count"/>.</summary>
+        static string Coins(int count)
+        {
+            int n = Math.Abs(count) % 100, last = n % 10;
+            if (n >= 11 && n <= 14) return "монет";
+            return last == 1 ? "монета" : last >= 2 && last <= 4 ? "монеты" : "монет";
         }
 
         /// <summary>Buys the special item in this place for its price (once and for good). False when refused.</summary>
@@ -616,8 +742,10 @@ namespace Hakaton.Backroom
                 revealButton.gameObject.activeSelf ? leaveHome : new Vector2(0, leaveHome.y);
             revealLabel.text = "Раскрыть все";
             leaveButton.interactable = !Talking && !inspecting && !itemShown;
-            foreach (var slot in ItemSlots) if (slot.group && slot.Item) slot.group.interactable = slot.group.blocksRaycasts = !Talking && !itemShown;
-            foreach (var card in cards) if (card.group) card.group.interactable = !Talking;
+            if (confirming) revealButton.gameObject.SetActive(false);
+            foreach (var slot in ItemSlots)
+                if (slot.group && slot.Item && !slot.Busy) slot.group.interactable = slot.group.blocksRaycasts = !Talking && !itemShown && !confirming;
+            foreach (var card in cards) if (card.group) card.group.interactable = !Talking && !confirming;
         }
 
         // ---------- the bought card at the eyes ----------

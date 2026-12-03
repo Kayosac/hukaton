@@ -60,5 +60,8 @@ namespace Hakaton.SpecialItems
         [TextArea] public string boughtLine = "Носи с собой. Сдачи не будет.";
         [Tooltip("Right after the purchase, after the line above: how it works, one line per E (the bought item hangs in the middle meanwhile).")]
         [TextArea] public string[] howToUse = new string[0];
+        [Tooltip("What the dealer drops about it when the pointer rests on it on his table (once introduced): short, in turn, " +
+                 "now and then, never over another line.")]
+        [TextArea] public string[] hoverLines = new string[0];
     }
 }

@@ -11,9 +11,10 @@ namespace Hakaton.Backroom
 {
     /// <summary>
     /// A special item on the goblin dealer's table, in its own place left or right of the card row (board
-    /// «Спецпредметы»): always there once it is open and not bought, as a black silhouette. Deals in with the cards, lifts and shows its price
-    /// under the pointer, blinks while it is new (until the pointer first finds it), shakes on a refusal, and when
-    /// bought shows its colours as it comes up to the middle of the screen, then leaves into the bag.
+    /// «Спецпредметы»): always there once it is open and not bought, in its own colours. Deals in with the cards, lifts and shows its price
+    /// under the pointer, blinks while it is new (until the pointer first finds it), shakes on a refusal. While the dealer
+    /// talks about it (his introduction, «берёшь?») it is held up in the middle of the screen (<see cref="Present"/>);
+    /// when bought it comes up to the middle, then leaves into the bag.
     /// </summary>
     public sealed class SpecialItemOfferView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
@@ -24,8 +25,6 @@ namespace Hakaton.Backroom
         public CanvasGroup group;
         public float hoverLift = 18;
         [Min(1)] public float hoverScale = 1.08f;
-        [Tooltip("Until it is bought the item on the table is only a black silhouette; bought, it shows its colours.")]
-        public Color silhouette = Color.black;
         [Tooltip("A new item blinks (its own picture) until the pointer first finds it.")]
         [Range(0, 1)] public float blinkMinimumAlpha = .35f;
         [Min(.1f)] public float blinkFrequency = 2.2f;
@@ -44,6 +43,8 @@ namespace Hakaton.Backroom
         public SpecialItemDefinition Item { get; private set; }
         public bool IsNew { get; set; }
         public bool Busy => flight != null;
+        /// <summary>The pointer is on it (and it is not flying).</summary>
+        public bool Hovering => hovering && flight == null;
 
         SpringFloat lift, scale, shake;
         Vector2 home;
@@ -69,7 +70,7 @@ namespace Hakaton.Backroom
             IsNew = isNew;
             gameObject.SetActive(true);
             if (flight != null) { StopCoroutine(flight); flight = null; }
-            if (icon) { icon.sprite = item.tableSprite ? item.tableSprite : item.menuIcon; icon.color = silhouette; }
+            if (icon) { icon.sprite = item.tableSprite ? item.tableSprite : item.menuIcon; icon.color = Color.white; }
             if (price) price.text = "";
             if (group) { group.alpha = 1; group.interactable = group.blocksRaycasts = true; }
             hovering = false;
@@ -96,6 +97,54 @@ namespace Hakaton.Backroom
         {
             if (flight != null) StopCoroutine(flight);
             flight = StartCoroutine(Fly(done, stowed, keepShowing));
+        }
+
+        /// <summary>
+        /// Held up in the middle of the screen, over the cards, while <paramref name="showing"/> holds (he talks about it),
+        /// then back to its place on the table. A purchase meanwhile (<see cref="Lift"/>) carries on from the middle.
+        /// </summary>
+        public void Present(Func<bool> showing)
+        {
+            if (flight != null || !Item) return;
+            flight = StartCoroutine(Show(showing));
+        }
+
+        IEnumerator Show(Func<bool> showing)
+        {
+            hovering = false;
+            if (price) price.text = "";
+            if (group) group.blocksRaycasts = false;
+            if (icon) icon.color = Color.white;
+            var iconRect = icon.rectTransform;
+            transform.SetAsLastSibling();
+            Vector3 from = iconRect.position;
+            Vector3 to = transform.parent.TransformPoint(inspectAt);
+            for (float t = 0; t < riseSeconds; t += Time.unscaledDeltaTime)
+            {
+                float k = 1 - Mathf.Pow(1 - t / riseSeconds, 3);
+                iconRect.position = Vector3.LerpUnclamped(from, to, k);
+                iconRect.localScale = Vector3.one * Mathf.Lerp(1, inspectScale, k);
+                yield return null;
+            }
+            iconRect.position = to;
+            iconRect.localScale = Vector3.one * inspectScale;
+            for (float t = 0; showing == null || showing(); t += Time.unscaledDeltaTime)
+            {
+                iconRect.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 2.4f) * 2.5f);
+                yield return null;
+            }
+            Quaternion tilt = iconRect.localRotation;
+            for (float t = 0; t < riseSeconds; t += Time.unscaledDeltaTime)
+            {
+                float k = 1 - Mathf.Pow(1 - t / riseSeconds, 3);
+                iconRect.position = Vector3.LerpUnclamped(to, from, k);
+                iconRect.localScale = Vector3.one * Mathf.Lerp(inspectScale, 1, k);
+                iconRect.localRotation = Quaternion.Slerp(tilt, Quaternion.identity, k);
+                yield return null;
+            }
+            flight = null;
+            ResetPose();
+            if (group) group.blocksRaycasts = group.interactable;
         }
 
         /// <summary>The bought item's show is skipped: gone at once.</summary>
@@ -187,9 +236,9 @@ namespace Hakaton.Backroom
             if (icon && IsNew)
             {
                 float wave = .5f + .5f * Mathf.Cos(Time.unscaledTime * blinkFrequency * Mathf.PI * 2);
-                icon.color = new Color(silhouette.r, silhouette.g, silhouette.b, silhouette.a * Mathf.Lerp(blinkMinimumAlpha, 1, wave));
+                icon.color = new Color(1, 1, 1, Mathf.Lerp(blinkMinimumAlpha, 1, wave));
             }
-            else if (icon) icon.color = silhouette;
+            else if (icon) icon.color = Color.white;
             Apply();
         }
 
