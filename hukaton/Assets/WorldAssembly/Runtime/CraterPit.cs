@@ -13,7 +13,7 @@ namespace Hakaton.WorldAssembly.Unity
     /// <summary>What a crater pit does once its prize is in reach (one per pit, from the seed).</summary>
     public enum PitTwist
     {
-        /// <summary>Taking the prize: fly agarics burst out of the earth at the foot of the standing stones and the gravestones.</summary>
+        /// <summary>Taking the prize: a mixed few of the angry burst out of the earth at the foot of the standing stones and the gravestones.</summary>
         Ambush,
         /// <summary>Nothing at all: the pit only looked like a trap.</summary>
         Silence,
@@ -55,7 +55,7 @@ namespace Hakaton.WorldAssembly.Unity
         const float StoneSearch = 8.5f;
         /// <summary>The rim (the crater is 12.4 m across to its ridge at 12.6): the ghost lets go past it.</summary>
         const float RimRadius = 12.6f;
-        /// <summary>Ambush: the earth at a stone heaves this long before the agaric bursts out; the next stone starts this much later.</summary>
+        /// <summary>Ambush: the earth at a stone heaves this long before the creature bursts out; the next stone starts this much later.</summary>
         const float AmbushShake = 1.1f, AmbushStagger = .45f;
         /// <summary>Lightning: telegraph, waves, pause between waves, how near a line hurts, damage in ½ hearts.</summary>
         const float BoltWarn = .85f, BoltGap = .7f, BoltReach = .9f;
@@ -98,9 +98,30 @@ namespace Hakaton.WorldAssembly.Unity
             return PitTwist.Silence;
         }
 
-        /// <summary>Ambush: what bursts out from under the stones. Fly agarics grow in the hollows and sinkholes and are
-        /// angry by nature; nothing about them needs changing.</summary>
-        public const string AmbushCreature = "raging-fly-agaric";
+        /// <summary>
+        /// Ambush: who bursts out from under the stones, a mixed few drawn from the seed. Only the angry by nature that walk
+        /// or fly on dry land: not the peaceful, timid or territorial, not the water-bound (leech, drowned swimmer), not the
+        /// guards and the fierce ones (troll, living tree, bee mutant). Ring 0 draws from the lighter ones.
+        /// </summary>
+        public static readonly string[] AmbushNear = { "rat-pumpkin", "goblin-dog", "bee-swarm", "hostile-bush", "raging-fly-agaric", "sheet-ghost" };
+        public static readonly string[] AmbushFar = { "rat-pumpkin", "goblin-dog", "bee-swarm", "hostile-bush", "raging-fly-agaric", "sheet-ghost",
+            "floating-clown-emoji", "drunken-dwarf-robot", "mosquito-swarm", "giant-swamp-spider", "mantis-man", "swamp-mutant" };
+        /// <summary>Tests: the ambushers in place of the seed's draw.</summary>
+        public static string[] ForcedAmbushers;
+
+        /// <summary>The ambush's few, no two alike: each pick from the pool by the seed, taken out of it.</summary>
+        public static List<string> Ambushers(int ring, int count, Func<int, uint> roll)
+        {
+            var pool = new List<string>(ForcedAmbushers ?? (ring >= 1 ? AmbushFar : AmbushNear));
+            var picked = new List<string>();
+            for (int i = 0; i < count && pool.Count > 0; i++)
+            {
+                int k = (int)(roll(40 + i) % (uint)pool.Count);
+                picked.Add(pool[k]);
+                pool.RemoveAt(k);
+            }
+            return picked;
+        }
         /// <summary>How many burst out: two in the centre ring, three further out (where the crater has its own guards too).</summary>
         public static int AmbushCount(int ring) => ring >= 1 ? 3 : 2;
 
@@ -256,16 +277,18 @@ namespace Hakaton.WorldAssembly.Unity
             spots.RemoveAll(s => Flat(s.position - player).magnitude < 3.2f);
             spots.Sort((a, b) => Flat(b.position - player).sqrMagnitude.CompareTo(Flat(a.position - player).sqrMagnitude));
             int count = Mathf.Min(AmbushCount(ring), spots.Count);
+            var who = Ambushers(ring, count, Roll);
+            count = who.Count;
             world.Play(content.pitRumble, Centre);
             Shake(.25f);
             for (int i = 0; i < count; i++)
             {
-                StartCoroutine(DigOut(spots[i], i));
+                StartCoroutine(DigOut(spots[i], i, who[i]));
                 yield return new WaitForSeconds(AmbushStagger);
             }
         }
 
-        IEnumerator DigOut(Transform stone, int index)
+        IEnumerator DigOut(Transform stone, int index, string creature)
         {
             // The stone itself never moves: the earth at its foot heaves, then bursts open towards the middle.
             var restAt = stone.position;
@@ -283,7 +306,7 @@ namespace Hakaton.WorldAssembly.Unity
             Dust(at, 1.4f);
             world.Play(content.pitCrash, at);
             Shake(.18f);
-            var risen = spawnCreature(AmbushCreature, at + Vector3.up * .1f, Roll(40 + index));
+            var risen = spawnCreature(creature, at + Vector3.up * .1f, Roll(60 + index));
             if (risen)
             {
                 var toPlayer = Flat(Player - at).normalized;
