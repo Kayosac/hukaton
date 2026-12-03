@@ -16,7 +16,7 @@ namespace Hakaton.Expeditions
         [Tooltip("Health pip (heart) size in metres at Full Size Distance, the same on every creature whatever its Overhead's scale.")]
         [Min(.01f)] public float pipMetres = .32f;
         [Tooltip("Farther than Full Size Distance the pips keep growing up to this factor, so they stay readable on screen.")]
-        [Min(1)] public float pipsMaxGrowth = 2.2f;
+        [Min(1)] public float pipsMaxGrowth = 1.2f;
 
         // Pips are authored at half size; half a pip's height at size 1 (the 32 px heart, light rim included).
         const float AuthoredSize = .5f, PipHalf = .16f;
