@@ -83,6 +83,8 @@ namespace Hakaton.GodMountains
         public float RunningFor => Running ? Time.time - startedAt : 0;
         /// <summary>The silence of the throat (S7) is on right now.</summary>
         public bool Silent => silenced && Time.time < silentUntil;
+        /// <summary>Volume per second while the sounds die into the silence (S7): the loudest, ~.85, is gone in ~.6 s.</summary>
+        public const float SilenceFadeRate = 1.4f;
         public Transform Player => encounter && encounter.PlayerMotor ? encounter.PlayerMotor.transform : null;
         public Transform Eye => atmosphere && atmosphere.viewer ? atmosphere.viewer : Player;
 
@@ -162,11 +164,13 @@ namespace Hakaton.GodMountains
             }
             if (Time.time < heldUntil) breathVolume = mutedVolume = 0;
             if (Time.time < windBoostUntil) windVolume = Mathf.Max(windVolume, windBoost);
-            // hard cut into the silence, soft everywhere else
-            float rate = silenced && Time.time < silentUntil ? 100 : Time.time < heldUntil ? 3 : .5f;
+            // Into the silence quickly but not in one frame: a cut to zero reads as the sound breaking, not the mountain
+            // holding its breath. Soft everywhere else.
+            bool hushing = silenced && Time.time < silentUntil;
+            float rate = hushing ? SilenceFadeRate : Time.time < heldUntil ? 3 : .5f;
             Fade(breathSource, breathVolume, rate);
             Fade(mutedSource, mutedVolume, rate);
-            Fade(windSource, windVolume, silenced && Time.time < silentUntil ? 100 : .35f);
+            Fade(windSource, windVolume, hushing ? SilenceFadeRate : .35f);
         }
 
         static void Fade(AudioSource source, float target, float rate)

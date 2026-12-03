@@ -199,6 +199,11 @@ namespace Hakaton.Trading.Unity
         /// counter). Null: nothing does. The tutorial holds it with <see cref="TradingSession.ClockPaused"/> instead.
         /// </summary>
         public System.Func<bool> ShiftClockHold { get; set; }
+        /// <summary>
+        /// True while the player is somewhere that is not the shop and not an outing with its own expedition (the god's
+        /// mountains): the shop's room tone (ShopFeel) stays quiet there.
+        /// </summary>
+        public System.Func<bool> AwayFromShop { get; set; }
 
         /// <summary>
         /// The one rule of the shift clock: its time runs only while the player decides, that is while the answers to the

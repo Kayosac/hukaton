@@ -237,7 +237,8 @@ namespace Hakaton.Trading.Unity
             }
 
             if (cues.ambience && trade.World && trade.World.ViewCamera)
-                sfx.Loop(this, cues.ambience, trade.World.ViewCamera.transform.position, session.ExpeditionId == 0 ? 1 : 0);
+                sfx.Loop(this, cues.ambience, trade.World.ViewCamera.transform.position,
+                    session.ExpeditionId == 0 && (trade.AwayFromShop == null || !trade.AwayFromShop()) ? 1 : 0);
         }
     }
 }

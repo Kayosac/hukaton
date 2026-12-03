@@ -86,9 +86,10 @@ namespace Hakaton.GodMountains
                       * Mathf.Lerp(1, dreadUnderGlory, rise) * duck;
             float g = gloryVolume * Mathf.SmoothStep(0, 1, rise) * duck;
             if (hush) d = g = 0;
-            float rate = hush ? 4 : .12f;
+            // the music dies with the breath (GodMoments.SilenceFadeRate), never cut in a frame
+            float rate = hush ? GodMoments.SilenceFadeRate : .12f;
             if (dreadSource) dreadSource.volume = Mathf.MoveTowards(dreadSource.volume, d, Time.deltaTime * rate);
-            if (glorySource) glorySource.volume = Mathf.MoveTowards(glorySource.volume, g, Time.deltaTime * (hush ? 4 : 1));
+            if (glorySource) glorySource.volume = Mathf.MoveTowards(glorySource.volume, g, Time.deltaTime * (hush ? GodMoments.SilenceFadeRate : 1));
         }
     }
 }

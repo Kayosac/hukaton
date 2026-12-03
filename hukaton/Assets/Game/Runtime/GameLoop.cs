@@ -339,6 +339,8 @@ namespace Hakaton.Game
             trade.Session.ClosingVisitor = StrangerAtClosing;
             // The goblin's word at the counter holds the shift clock like any story visitor's.
             trade.ShiftClockHold = () => LectureActive;
+            // The shop's room tone is not heard on the god's mountain (that trip has no expedition of its own).
+            trade.AwayFromShop = () => InGodMountains;
             trade.ExpeditionRequested += TryDepartFromDoor;
             workshop.OutingCompleted += CompleteOuting;
             trade.Session.Changed += MarkDirty;
