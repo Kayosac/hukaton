@@ -181,6 +181,28 @@ namespace Hakaton.Expeditions
         }
 
         /// <summary>
+        /// One beat of a drowning that has already happened (<see cref="ExpeditionWorld.Drown"/>): the hearts go out
+        /// <paramref name="halfHearts"/> at a time while the body sinks, the last beat takes the rest. It is shown only:
+        /// the defeat is already running and nothing can stop it. Returns the hearts left.
+        /// </summary>
+        public int DrownBeat(int halfHearts, bool last)
+        {
+            if (HalfHearts == 0) return 0;
+            PreviousHalfHearts = HalfHearts;
+            HalfHearts = last ? 0 : Mathf.Max(0, HalfHearts - Mathf.Max(1, halfHearts));
+            LastChangeTime = Time.time;
+            LastChangeWasDamage = true;
+            if (world.feel)
+            {
+                world.feel.AddTrauma(.22f);
+                world.feel.Kick(new Vector3(-40, 0, UnityEngine.Random.Range(-35f, 35f)));
+            }
+            world.Play(world.cues ? world.cues.playerHurt : null, null, .7f, .8f);
+            Changed?.Invoke(HalfHearts - PreviousHalfHearts);
+            return HalfHearts;
+        }
+
+        /// <summary>
         /// Takes hearts down to <paramref name="keepHalfHearts"/> at once (a curse): never kills, ignores the protection
         /// after a hit, shakes the view. False when the player already has no more than that.
         /// </summary>

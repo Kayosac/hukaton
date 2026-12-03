@@ -534,7 +534,7 @@ namespace Hakaton.Expeditions
         // The outing's seed (the deck's, set on departure): a defeat draws the finds it keeps from it.
         int outingSeed;
 
-        /// <summary>Deep water: no damage over time, the player drowns at once — the view darkens while the body sinks.</summary>
+        /// <summary>Deep water: no damage over time, the player drowns at once — then the drowning plays out (Sink).</summary>
         public void Drown()
         {
             if (InPrologue)
@@ -543,7 +543,8 @@ namespace Hakaton.Expeditions
                 if (!shoreTrip) StartCoroutine(BackToShore());
                 return;
             }
-            if (!Running || !vitals.Drain()) return;
+            // Lost at once, as ever: no hit can stop it. The hearts go out one by one while the body sinks (Sink).
+            if (!Running || vitals.HalfHearts == 0 || vitals.Immortal) return;
             ReturnToShop(true, true);
         }
 
@@ -665,23 +666,63 @@ namespace Hakaton.Expeditions
             Spawn(vfx ? vfx.returnPoof : null, eye.position + eye.forward * 2.5f + Vector3.up * 1.5f, Quaternion.identity, new Color(1f, .82f, .35f));
         }
 
-        /// <summary>The body sinks under water and the screen goes black at once; the mouse still looks around.</summary>
+        // The drowning, seen through: the water closes over, the player breathes out a gush of bubbles, the hearts go out
+        // in beats (a heart a beat, at most DrownBeats beats) with a hurt sound, a kick and a gasp of bubbles each, and
+        // the view sinks into the dark. Timings are here, not in the settings asset, so they can be tuned by feel.
+        // The body goes under fast (the eyes below the surface within about a second), then drifts down slowly.
+        const float DrownFirstBeat = .7f, DrownBeatEvery = .6f, DrownAfterLastBeat = .7f, DrownSinkFast = 3f, DrownSinkSlow = .35f;
+        const int DrownBeats = 5;
+
+        DrowningOverlay drowningView;
+
+        /// <summary>The drowning's beats for these hearts: how many, and how many half hearts each takes.</summary>
+        public static (int beats, int each) DrownBeatsFor(int halfHearts)
+        {
+            int beats = Mathf.Clamp(Mathf.CeilToInt(halfHearts / 2f), 1, DrownBeats);
+            return (beats, Mathf.Max(1, Mathf.CeilToInt(halfHearts / (float)beats)));
+        }
+
+        /// <summary>How long the drowning plays before the return, s, for these hearts.</summary>
+        public static float DrownSeconds(int halfHearts) => DrownFirstBeat + (DrownBeatsFor(halfHearts).beats - 1) * DrownBeatEvery + DrownAfterLastBeat;
+
+        /// <summary>The body sinks and the player drowns, beat by beat, into the dark; the mouse still looks around.</summary>
         IEnumerator Sink()
         {
             if (motor.ExternallyControlled) motor.RevokeExternalControl();
             bool sinking = motor.TryClaimExternalControl(this);
             Play(cues ? cues.drownSplash : null);
+            var (beats, each) = DrownBeatsFor(vitals.HalfHearts);
+            float total = DrownSeconds(vitals.HalfHearts);
+            if (!drowningView && hud) drowningView = DrowningOverlay.Ensure(hud.canvas);
+            if (drowningView) drowningView.Submerge(total);
             // The cards slip out of the hand and fly off, carried along with the view.
-            hand.ScatterAll(settings.drownCardsSpeed, settings.drownDarkenSeconds + .35f, viewCamera.transform);
-            float time = 0, total = settings.drownDarkenSeconds + settings.drownSeconds;
+            hand.ScatterAll(settings.drownCardsSpeed, 1.2f, viewCamera.transform);
+            float time = 0, nextBeat = DrownFirstBeat;
+            int beat = 0;
+            float start = fade ? fade.Amount : 0;
             while (time < total)
             {
                 time += Time.unscaledDeltaTime;
-                if (fade) fade.Set(Ease.InOutSine(time / settings.drownDarkenSeconds), settings.drownColour);
+                if (beat < beats && time >= nextBeat)
+                {
+                    beat++;
+                    nextBeat += DrownBeatEvery;
+                    vitals.DrownBeat(each, beat == beats);
+                    if (drowningView) drowningView.Burst(7 + beat * 2, 1.3f);
+                }
+                // Dimmer with every beat, black at the end.
+                float k = Mathf.Clamp01(time / total);
+                float dark = Mathf.Max(k * k * .9f, beats > 0 ? (float)beat / beats * .75f : 0);
+                if (time >= total - DrownAfterLastBeat * .6f) dark = Mathf.Lerp(dark, 1, Mathf.Clamp01((time - (total - DrownAfterLastBeat * .6f)) / (DrownAfterLastBeat * .6f)));
+                if (fade) fade.Set(Mathf.Max(start, dark), settings.drownColour);
                 if (sinking && motor.ExternalOwner == (IExternalMotorControl)this)
-                    motor.MoveExternally(Vector3.down * settings.drownSinkSpeed * Time.deltaTime);
+                    motor.MoveExternally(Vector3.down * Mathf.Lerp(DrownSinkFast, DrownSinkSlow, Mathf.Clamp01(time / 1.1f)) * Time.deltaTime);
                 yield return null;
             }
+            // Whatever the beats left, the drowning took it all.
+            if (vitals.HalfHearts > 0) vitals.DrownBeat(vitals.HalfHearts, true);
+            if (fade) fade.Set(1, settings.drownColour);
+            if (drowningView) drowningView.Clear();
         }
 
         Vector3 IExternalMotorControl.OnControlRevoked() => Vector3.zero;

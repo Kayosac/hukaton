@@ -202,6 +202,15 @@ namespace Hakaton.Expeditions
 
         void LateUpdate()
         {
+            if (world && world.Returning && world.LastOutingDrowned && !world.InPrologue)
+            {
+                // Drowning: the hearts go out beat by beat while the body sinks, each with its red flash.
+                if (holdRing) holdRing.enabled = false;
+                holding = false;
+                UpdateHearts(Time.unscaledDeltaTime);
+                UpdateVignette(Time.unscaledDeltaTime);
+                return;
+            }
             if (!world || !world.Running)
             {
                 // The outing is over (the fade home): a completed hold must not leave its full ring on screen.
