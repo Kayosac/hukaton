@@ -125,7 +125,7 @@ namespace Hakaton.WorldAssembly.Unity
         Func<string, Vector3, uint, WorldLoot> placeLoot;
         readonly List<Renderer> glyphs = new List<Renderer>();
         MaterialPropertyBlock paint;
-        static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor");
+        static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         bool subscribed;
 
         public void Begin(ExpeditionWorld world, WorldContent content, PitTwist twist, WorldLoot prize, int ring, uint seed, Save? save,
@@ -330,21 +330,38 @@ namespace Hakaton.WorldAssembly.Unity
                 lit.RemoveRange(keep, lit.Count - keep);
                 var warnings = new List<LineRenderer>();
                 foreach (var (a, b) in lit) warnings.Add(Warning(Top(a), Top(b)));
-                world.Play(content.pitCrackle, Centre, .7f);
+                world.Play(content.pitCrackle, Centre, .8f);
+                float nextSpark = 0;
                 for (float t = 0; t < BoltWarn; t += Time.deltaTime)
                 {
+                    // The line thickens and crackles; sparks jump at both of its stones.
                     float k = t / BoltWarn;
                     foreach (var w in warnings)
-                        if (w) w.widthMultiplier = Mathf.Lerp(.04f, .12f, k) * (Mathf.Sin(t * 60) > 0 ? 1 : .4f);
+                        if (w) w.widthMultiplier = Mathf.Lerp(.12f, .32f, k) * (Mathf.Sin(t * 55) > 0 ? 1 : .45f);
+                    if (t >= nextSpark)
+                    {
+                        nextSpark = t + .22f;
+                        foreach (var (a, b) in lit)
+                        {
+                            if (a) VfxBurst.Spawn(content.pitSpark, Top(a), Quaternion.identity, null, BoltTint, .7f);
+                            if (b) VfxBurst.Spawn(content.pitSpark, Top(b), Quaternion.identity, null, BoltTint, .7f);
+                        }
+                    }
                     yield return null;
                 }
-                foreach (var w in warnings) if (w) Destroy(w.gameObject);
                 bool hit = false;
                 foreach (var (a, b) in lit)
                 {
                     if (!a || !b) continue;
                     var from = Top(a); var to = Top(b);
-                    LightningArc.Spawn(content.lightning, from, to, null);
+                    // Two thick arcs a line, longer lived than a card's, and a flash at both ends.
+                    for (int n = 0; n < 2; n++)
+                    {
+                        var arc = LightningArc.Spawn(content.lightning, from, to, null);
+                        if (arc) { arc.width = 1.1f - .4f * n; arc.lifetime = .6f; arc.jitter = .5f; }
+                    }
+                    VfxBurst.Spawn(content.pitStrike, from, Quaternion.identity, null, BoltTint, .8f);
+                    VfxBurst.Spawn(content.pitStrike, to, Quaternion.identity, null, BoltTint, .8f);
                     if (!hit && Across(from, to)) hit = true;
                 }
                 world.Play(content.thunder, Centre);
@@ -354,11 +371,19 @@ namespace Hakaton.WorldAssembly.Unity
                     var away = Flat(Player - Centre).normalized;
                     world.HurtPlayer(BoltDamage, away * 3 + Vector3.up * 2, Centre, DamageKind.Lightning);
                 }
+                // The warning lines stay under the bolt a moment, then go.
+                for (float t = 0; t < .3f; t += Time.deltaTime)
+                {
+                    foreach (var w in warnings) if (w) w.widthMultiplier = .32f * (1 - t / .3f);
+                    yield return null;
+                }
+                foreach (var w in warnings) if (w) Destroy(w.gameObject);
                 yield return new WaitForSeconds(BoltGap);
             }
         }
 
         static Vector3 Top(Transform stone) => stone.position + Vector3.up * 1.25f;
+        static readonly Color BoltTint = new Color(.7f, .85f, 1);
 
         /// <summary>The player stands on the line between the two stones (seen from above), not past either end.</summary>
         bool Across(Vector3 a, Vector3 b)
@@ -384,7 +409,7 @@ namespace Hakaton.WorldAssembly.Unity
                 float k = i / 6f;
                 line.SetPosition(i, Vector3.Lerp(from, to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * -.15f));
             }
-            line.widthMultiplier = .04f;
+            line.widthMultiplier = .12f;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return line;
         }
@@ -458,66 +483,31 @@ namespace Hakaton.WorldAssembly.Unity
             if (Solved) { Douse(Marked); if (restoreBonus) GiveBonus(); }
         }
 
+        /// <summary>
+        /// The stone's own drawing becomes the element's sign: the stone is cut out of its merged look and drawn with a
+        /// copy of its material whose texture has the old drawing carved over (Art/Pit, at the atlas's own pixel size).
+        /// </summary>
         Renderer PaintGlyph(Transform stone, Element element)
         {
-            var sprite = content.pitGlyphs != null && (int)element < content.pitGlyphs.Length ? content.pitGlyphs[(int)element] : null;
-            if (!stone || !sprite) return null;
-            // On the face toward the bottom of the pit, over the old drawing (a little above the stone's middle): found by a
-            // ray at the stone's own mesh (its collider is in the chunk's merged collision, not on it).
-            var toCentre = Flat(Centre - stone.position).normalized;
-            var mesh = stone.GetComponentInChildren<MeshFilter>();
-            float height = 1.7f;
-            if (mesh && mesh.sharedMesh) height = mesh.sharedMesh.bounds.size.y * mesh.transform.lossyScale.y;
-            var start = stone.position + Vector3.up * height * .5f + toCentre * 2;
-            var at = stone.position + Vector3.up * height * .5f + toCentre * .4f;
-            var normal = toCentre;
-            if (mesh && mesh.sharedMesh)
-            {
-                var probe = mesh.gameObject.AddComponent<MeshCollider>();
-                probe.sharedMesh = mesh.sharedMesh;
-                Physics.SyncTransforms();
-                if (probe.Raycast(new Ray(start, -toCentre), out var hit, 3)) { at = hit.point; normal = Flat(hit.normal).normalized; }
-                DestroyImmediate(probe);
-            }
-            if (normal == Vector3.zero) normal = toCentre;
-            // Bare stone over the old drawing first, then the element's drawing on it.
-            if (content.pitGlyphBacking) Paint(Quad(stone, "Pit glyph backing", at + normal * .012f, normal, .56f), content.pitGlyphBacking.texture, Bare, Color.black);
-            var renderer = Quad(stone, "Pit glyph " + element, at + normal * .024f, normal, .42f);
-            Paint(renderer, sprite.texture, Dim, Color.black);
+            var material = content.pitStones != null && (int)element < content.pitStones.Length ? content.pitStones[(int)element] : null;
+            if (!stone || !material) return null;
+            MergedLooks.Unmerge(stone.gameObject);
+            var renderer = stone.GetComponentInChildren<MeshRenderer>(true);
+            if (!renderer) return null;
+            renderer.sharedMaterial = material;
+            Paint(renderer, Color.black);
             return renderer;
         }
 
-        /// <summary>A quad on a stone's face, cut out by its texture's alpha (the forest's decals are drawn the same way).</summary>
-        MeshRenderer Quad(Transform stone, string name, Vector3 at, Vector3 normal, float size)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            DestroyImmediate(go.GetComponent<Collider>());
-            go.name = name;
-            go.layer = stone.gameObject.layer;
-            go.transform.SetParent(stone, true);
-            go.transform.position = at;
-            go.transform.rotation = Quaternion.LookRotation(-normal, Vector3.up);
-            go.transform.localScale = Vector3.one * size / Mathf.Max(.01f, stone.lossyScale.x);
-            var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = content.pitGlyphMaterial;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return renderer;
-        }
-
-        static readonly Color Dim = new Color(.2f, .17f, .14f, 1);
-        /// <summary>The backing patch: the tone of the marked stones' bare face.</summary>
-        static readonly Color Bare = new Color(.56f, .56f, .57f, 1);
-
-        void Paint(Renderer renderer, Texture texture, Color colour, Color glow)
+        void Paint(Renderer renderer, Color glow)
         {
             if (!renderer) return;
             if (paint == null) paint = new MaterialPropertyBlock();
             renderer.GetPropertyBlock(paint);
-            if (texture) paint.SetTexture(BaseMap, texture);
-            paint.SetColor(BaseColor, colour);
             paint.SetColor(Emission, glow);
             renderer.SetPropertyBlock(paint);
         }
+
         static readonly Color[] Lit =
         {
             new Color(1, .55f, .18f), new Color(.35f, .7f, 1), new Color(.8f, .95f, 1), new Color(.6f, .9f, .35f)
@@ -531,14 +521,14 @@ namespace Hakaton.WorldAssembly.Unity
                 var g = glyphs[i];
                 if (!g) continue;
                 bool flick = i == (int)flickerStone && Time.time < flickerUntil && Mathf.Sin(Time.time * 50) > 0;
+                // The lit stone's sign breathes in its element's colour; the others are plain carving. A wrong card
+                // makes the struck sign flicker.
                 if (i == Marked && !Solved)
                 {
-                    // The lit stone breathes in its element's colour.
                     float k = .55f + .45f * Mathf.Sin(Time.time * 2.4f);
-                    var lit = Lit[(int)elements[i]];
-                    Paint(g, null, flick ? Dim : lit, flick ? Color.black : lit * (.3f + .7f * k));
+                    Paint(g, flick ? Color.black : Lit[(int)elements[i]] * (.5f + 1.5f * k));
                 }
-                else Paint(g, null, flick ? Color.Lerp(Dim, Color.white, .5f) : Dim, Color.black);
+                else Paint(g, flick ? new Color(.6f, .6f, .6f) : Color.black);
             }
         }
 
@@ -552,7 +542,7 @@ namespace Hakaton.WorldAssembly.Unity
             {
                 Solved = true;
                 world.Play(content.pitChime, stones[stone].position);
-                if (world.vfx) VfxBurst.Spawn(world.vfx.pickupSparkle, glyphs[stone] ? glyphs[stone].transform.position : point, Quaternion.identity, null, Lit[(int)element], 1.5f);
+                if (world.vfx) VfxBurst.Spawn(world.vfx.pickupSparkle, point, Quaternion.identity, null, Lit[(int)element], 1.5f);
                 Douse(stone);
                 GiveBonus();
                 return;
@@ -579,7 +569,7 @@ namespace Hakaton.WorldAssembly.Unity
         /// <summary>The answered stone goes dark: its drawing is plain paint again.</summary>
         void Douse(int stone)
         {
-            if (stone >= 0 && stone < glyphs.Count) Paint(glyphs[stone], null, Dim, Color.black);
+            if (stone >= 0 && stone < glyphs.Count) Paint(glyphs[stone], Color.black);
         }
 
         void GiveBonus()

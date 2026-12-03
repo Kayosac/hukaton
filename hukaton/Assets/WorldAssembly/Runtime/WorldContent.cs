@@ -113,12 +113,10 @@ namespace Hakaton.WorldAssembly.Unity
 
         /// <summary>The sunken chests' table of a ring (clamped to the tables there are); null when none is set.</summary>
         [Header("Crater pits (CraterPit)")]
-        [Tooltip("The element drawings on the pit's stones: fire, water, air, earth.")]
-        public Sprite[] pitGlyphs = new Sprite[4];
-        [Tooltip("A patch of bare stone laid over the stone's old drawing, under the element's.")]
-        public Sprite pitGlyphBacking;
-        [Tooltip("What the drawings are drawn with: a quad cut out by its alpha, like the forest's decals.")]
-        public Material pitGlyphMaterial;
+        [Tooltip("The marked stone's material with its old drawing carved over by an element sign (Art/Pit): fire, water, air, earth. The sign's emission map lets the lit one glow.")]
+        public Material[] pitStones = new Material[4];
+        [Tooltip("Lightning grid: sparks at the stones while a line crackles; the flash where the bolt ends.")]
+        public Hakaton.Feel.VfxBurst pitSpark, pitStrike;
         [Tooltip("The ground giving way (the ambush, the landslide); a stone breaking loose; a boulder or a stone landing.")]
         public Hakaton.Feel.SfxCue pitRumble, pitCrumble, pitCrash;
         [Tooltip("Element stones: the right card; a wrong one. Lightning: the crackle before a strike. Cursed prize: the ghost letting go.")]
