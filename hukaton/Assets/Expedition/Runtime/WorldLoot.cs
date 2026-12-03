@@ -51,7 +51,12 @@ namespace Hakaton.Expeditions
         public bool Taken { get; private set; }
         public bool Available => !Taken && gameObject.activeInHierarchy;
 
-        void Awake() => Record();
+        void Awake()
+        {
+            Record();
+            // A find that rolls into water floats, so it can still be picked up.
+            Buoyant.Ensure(body, 2.6f);
+        }
 
         void Start() => Dress();
 

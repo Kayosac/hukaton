@@ -111,6 +111,9 @@ namespace Hakaton.Expeditions.Cards
         /// <summary>Числа карты сразу после появления.</summary>
         public void Setup(in PowderBarrelBlast blast) => numbers = blast;
 
+        // A wooden barrel pushed into water floats (and its fuse goes out there, see WorldObstacle.Soak).
+        void Awake() => Buoyant.Ensure(GetComponent<Rigidbody>(), 1.8f);
+
         // ---------------- поджиг ----------------
 
         /// <summary>

@@ -87,6 +87,8 @@ namespace Hakaton.Expeditions
             Body.interpolation = RigidbodyInterpolation.Interpolate;
             Body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             bodyHeld = Body.isKinematic;
+            // A wooden chest knocked into water floats (low, it is heavy) instead of taking its loot to the bottom.
+            Buoyant.Ensure(Body, 1.4f);
             Record();
             ApplyBody();
         }

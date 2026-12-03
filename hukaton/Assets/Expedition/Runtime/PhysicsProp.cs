@@ -43,7 +43,12 @@ namespace Hakaton.Expeditions
         public bool InFlight => Time.time < thrownUntil;
         Collider[] colliders;
 
-        void Awake() => RememberPose();
+        void Awake()
+        {
+            RememberPose();
+            // Wood and soft things (crates, logs, sacks, pumpkins) float if they end up in water; stone, metal and clay sink.
+            if (surface == PropSurface.Wood || surface == PropSurface.Soft) Buoyant.Ensure(body, surface == PropSurface.Wood ? 2.5f : 2);
+        }
 
         /// <summary>Where it was made. One under a part of a place that is switched off has not woken yet: it is still there.</summary>
         void RememberPose()
