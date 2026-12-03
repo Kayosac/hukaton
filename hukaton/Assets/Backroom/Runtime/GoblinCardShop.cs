@@ -117,6 +117,8 @@ namespace Hakaton.Backroom
         [Min(0)] public float hoverLineEvery = 7, sameItemAgain = 25;
         [Tooltip("How long the pointer rests on a special item before he says something about it.")]
         [Min(0)] public float hoverRest = .45f;
+        /// <summary>His remarks on an item under the pointer type this many times faster than his other lines.</summary>
+        public const float HoverTypeSpeed = 2.6f;
 
         public GoblinVisits Visits { get; } = new GoblinVisits();
         /// <summary>
@@ -199,6 +201,10 @@ namespace Hakaton.Backroom
         SpecialItemOfferView confirming;
         Button yesButton, noButton;
         SpecialItemOfferView restingOn;
+        /// <summary>The item his remark on the bubble now is about (it goes when the pointer leaves it), or null.</summary>
+        SpecialItemOfferView remarkOn;
+        AudioSource remarkVoice;
+        Coroutine remarkFade;
         float restingSince, nextHoverLine;
         readonly Dictionary<string, float> hoverSaidAt = new Dictionary<string, float>();
         readonly Dictionary<string, int> hoverNext = new Dictionary<string, int>();
@@ -226,7 +232,10 @@ namespace Hakaton.Backroom
             {
                 slot.Clicked += OnItemClicked;
                 slot.Hovered += OnItemHovered;
+                slot.Left += OnItemLeft;
             }
+            foreach (var slot in leftColumn) if (slot) slot.PriceTowards(1);
+            foreach (var slot in rightColumn) if (slot) slot.PriceTowards(-1);
             revealButton.onClick.AddListener(() => { if (!JustSkipped) RevealAll(); });
             leaveButton.onClick.AddListener(() => { if (!JustSkipped) Close(); });
             SetVisible(false);
@@ -497,8 +506,54 @@ namespace Hakaton.Backroom
             hoverSaidAt[item.id] = now;
             nextHoverLine = now + hoverLineEvery;
             restingOn = null;
-            Say(item.hoverLines[next % item.hoverLines.Length]);
-            if (voice != null && voice.Length > 0) Play(voice[(lineSeed++ * 3 + 1) % voice.Length]);
+            Say(item.hoverLines[next % item.hoverLines.Length], false, false, HoverTypeSpeed);
+            remarkOn = view;
+            if (voice != null && voice.Length > 0) Remark(voice[(lineSeed++ * 3 + 1) % voice.Length]);
+        }
+
+        /// <summary>The pointer left an item: his remark on it goes at once, typed out or not, and his voice dies away.</summary>
+        void OnItemLeft(SpecialItemOfferView view)
+        {
+            if (restingOn == view) restingOn = null;
+            if (!view || remarkOn != view) return;
+            remarkOn = null;
+            if (!Talking && !confirming) HideBubble();
+            if (remarkVoice && remarkVoice.isPlaying)
+            {
+                if (remarkFade != null) StopCoroutine(remarkFade);
+                remarkFade = StartCoroutine(FadeRemark());
+            }
+        }
+
+        /// <summary>His voice under a remark: its own source, so it can be stopped without the table's other sounds.</summary>
+        void Remark(AudioClip clip)
+        {
+            if (!clip || !audioSource) return;
+            if (!remarkVoice)
+            {
+                remarkVoice = gameObject.AddComponent<AudioSource>();
+                remarkVoice.playOnAwake = false;
+                remarkVoice.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+                remarkVoice.spatialBlend = audioSource.spatialBlend;
+                remarkVoice.priority = audioSource.priority;
+            }
+            if (remarkFade != null) { StopCoroutine(remarkFade); remarkFade = null; }
+            remarkVoice.clip = clip;
+            remarkVoice.volume = .7f * audioSource.volume;
+            remarkVoice.Play();
+        }
+
+        /// <summary>A few hundredths of a second down to silence: a stop in one sample would click.</summary>
+        System.Collections.IEnumerator FadeRemark()
+        {
+            float start = remarkVoice.volume;
+            for (float t = 0; t < .06f; t += Time.unscaledDeltaTime)
+            {
+                remarkVoice.volume = start * (1 - t / .06f);
+                yield return null;
+            }
+            remarkVoice.Stop();
+            remarkFade = null;
         }
 
         void OnItemClicked(SpecialItemOfferView view)
@@ -928,10 +983,12 @@ namespace Hakaton.Backroom
 
         // ---------- the goblin speaks ----------
 
-        void Say(string line, bool waitForPlayer = false, bool voiced = true)
+        void Say(string line, bool waitForPlayer = false, bool voiced = true, float typeSpeed = 1)
         {
             if (!bubble) return;
-            bubble.SetText(line);
+            // any other line takes the bubble: it is no longer a remark on the item under the pointer
+            remarkOn = null;
+            bubble.SetText(line, typeSpeed);
             bubbleGroup.alpha = 1;
             if (continueHint) continueHint.Show(waitForPlayer);
             lineUntil = waitForPlayer ? 0 : Time.unscaledTime + 2.6f;

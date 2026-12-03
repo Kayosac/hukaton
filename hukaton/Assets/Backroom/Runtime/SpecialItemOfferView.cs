@@ -39,7 +39,7 @@ namespace Hakaton.Backroom
         [Min(0)] public float holdSeconds = .8f;
         [Min(.05f)] public float leaveSeconds = .35f;
 
-        public event Action<SpecialItemOfferView> Clicked, Hovered;
+        public event Action<SpecialItemOfferView> Clicked, Hovered, Left;
         public SpecialItemDefinition Item { get; private set; }
         public bool IsNew { get; set; }
         public bool Busy => flight != null;
@@ -261,6 +261,22 @@ namespace Hakaton.Backroom
         {
             hovering = false;
             if (price) price.text = "";
+            Left?.Invoke(this);
+        }
+
+        /// <summary>
+        /// The price stands beside the item, on the side towards the middle of the screen (<paramref name="side"/> +1:
+        /// to its right, -1: to its left), not over it.
+        /// </summary>
+        public void PriceTowards(float side)
+        {
+            if (!price) return;
+            var rect = price.rectTransform;
+            float s = side >= 0 ? 1 : -1;
+            rect.anchorMin = rect.anchorMax = new Vector2(s > 0 ? 1 : 0, .5f);
+            rect.pivot = new Vector2(s > 0 ? 0 : 1, .5f);
+            rect.anchoredPosition = new Vector2(s * 8, 0);
+            price.alignment = s > 0 ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight;
         }
 
         public void OnPointerClick(PointerEventData eventData)

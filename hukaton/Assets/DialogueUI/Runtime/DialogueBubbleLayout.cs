@@ -25,10 +25,13 @@ namespace Hakaton.DialogueUI
         public float MaximumWidth => maximumWidth;
         public Vector4 Padding => padding;
 
-        public void SetText(string value)
+        public void SetText(string value) => SetText(value, 1);
+
+        /// <summary>The line typed <paramref name="speed"/> times faster than usual.</summary>
+        public void SetText(string value, float speed)
         {
             if (!dialogue) return;
-            TypedLine.Say(dialogue, value ?? string.Empty);
+            TypedLine.Say(dialogue, value ?? string.Empty, speed);
             RefreshLayout();
         }
 

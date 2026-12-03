@@ -18,12 +18,20 @@ namespace Hakaton.DialogueUI
         /// <summary>Letters are still appearing.</summary>
         public bool IsTyping => typewriter && typewriter.isActiveAndEnabled && typewriter.IsShowingText;
 
-        public void Show(string text)
+        public void Show(string text) => Show(text, 1);
+
+        /// <summary>As <see cref="Show(string)"/>, typed <paramref name="speed"/> times faster than the typewriter's own pace.</summary>
+        public void Show(string text, float speed)
         {
             text ??= string.Empty;
             if (text == line) return;
             line = text;
-            if (typewriter && typewriter.isActiveAndEnabled) typewriter.ShowText(text);
+            if (typewriter && typewriter.isActiveAndEnabled)
+            {
+                typewriter.SetTypewriterSpeed(speed);
+                typewriter.ShowText(text);
+                typewriter.SetTypewriterSpeed(speed);
+            }
             else GetComponent<TMP_Text>().text = text;
         }
 
@@ -45,10 +53,10 @@ namespace Hakaton.DialogueUI
         }
 
         /// <summary>Prints the line on <paramref name="label"/>: typed if it carries a <see cref="TypedLine"/>, plain otherwise.</summary>
-        public static void Say(TMP_Text label, string text)
+        public static void Say(TMP_Text label, string text, float speed = 1)
         {
             if (!label) return;
-            if (label.TryGetComponent(out TypedLine typed)) typed.Show(text);
+            if (label.TryGetComponent(out TypedLine typed)) typed.Show(text, speed);
             else label.text = text;
         }
 
