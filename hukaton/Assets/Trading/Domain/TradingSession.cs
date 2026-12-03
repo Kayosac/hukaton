@@ -254,6 +254,12 @@ namespace Hakaton.Trading
         /// <see cref="Close"/> (closing from outside: the tutorial, leaving the counter).
         /// </summary>
         public Func<CustomerTerms> ClosingVisitor { get; set; }
+        /// <summary>
+        /// Asked for every ordinary visitor the shop makes up (not the tutorial's, the bulk buyer or a talker): a remark he
+        /// says before naming his item (<see cref="CustomerTerms.Aside"/>), or null. It draws on its own chance, not on the
+        /// session's random sequence, so the visitors' terms stay as they were.
+        /// </summary>
+        public Func<string> VisitorAside { get; set; }
         // Asked this shift already; the terms waiting for the counter to free up; what the shop says once he is gone.
         bool closingVisitorAsked;
         CustomerTerms closingVisitor;
@@ -976,7 +982,8 @@ namespace Hakaton.Trading
                 AsksPrice = asksPrice,
                 OpeningRatio = openingRatio,
                 MaxPrice = Math.Max(asksPrice ? referencePrice : Math.Max(1, TradeDeal.RoundMoney(referencePrice * openingRatio)), TradeDeal.RoundMoney(referencePrice * ceilingRatio)),
-                Patience = random.Next(Settings.MinPatience, Settings.MaxPatience + 1)
+                Patience = random.Next(Settings.MinPatience, Settings.MaxPatience + 1),
+                Aside = VisitorAside?.Invoke()
             };
         }
 

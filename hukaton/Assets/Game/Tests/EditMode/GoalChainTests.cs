@@ -193,6 +193,7 @@ namespace Hakaton.Game.Tests
             Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.GoFar));
             Assert.That(GoalChain.Side(MainGoal.ThirdRevenue, facts), Is.EqualTo(SideGoal.GoFar));
             facts.wentFar = true;
+            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FindAnthill), "The anthill already with 808.");
             Assert.That(GoalChain.Side(MainGoal.ThirdRevenue, facts), Is.EqualTo(SideGoal.FindAnthill));
             Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.FindAnthill));
             Assert.That(GoalChain.Side(MainGoal.LastRevenue, facts), Is.EqualTo(SideGoal.None));

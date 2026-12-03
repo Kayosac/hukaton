@@ -193,10 +193,14 @@ namespace Hakaton.Game
         /// <summary>Where the stranger and the end of the demo stand.</summary>
         string StrangerProgress()
         {
+            if (game.StrangerReturned)
+                return game.FinaleShown ? "Незнакомец приходил дважды, «Конец демо» показан." : "Незнакомец вернулся, «Конец демо» вот-вот.";
             if (game.StrangerVisited)
-                return game.FinaleShown ? "Незнакомец приходил, «Конец демо» показан." : "Незнакомец уже приходил, «Конец демо» ещё впереди.";
+                return "Незнакомец вернётся (конец демо) при выручке от " + game.finaleRevenue + " (сейчас " + game.trade.Session.GrossRevenue
+                    + ") или после вылазок: " + game.OutingsSinceStranger + "/" + game.finaleOutingsAfterStranger + ".";
             return "Незнакомец: придёт последним в смену, закрытую при выручке от " + game.strangerRevenue + " (сейчас "
-                + game.trade.Session.GrossRevenue + ").";
+                + game.trade.Session.GrossRevenue + ")" + (game.GodMet ? " или после вылазок с бога: " + game.OutingsSinceGod + "/"
+                + game.strangerOutingsAfterGod : "") + ".";
         }
 
         /// <summary>
@@ -207,7 +211,7 @@ namespace Hakaton.Game
         {
             if (!game.Ready || game.Phase != GamePhase.Shop) { status = "Незнакомец приходит только в лавку."; return false; }
             game.ForceStrangerNext();
-            status = "Незнакомец придёт в конце смены (любое закрытие лавки).";
+            status = game.StrangerVisited ? "Незнакомец вернётся в конце смены: после него — конец демо." : "Незнакомец придёт в конце смены (любое закрытие лавки).";
             return true;
         }
 

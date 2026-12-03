@@ -4,7 +4,7 @@
 
 ## Как появляется
 
-- Аккаунт — спецпредмет `SpecialItems/Data/Account.asset` (id `hapay_account`, 1500 монет, `unlock: AfterStranger`, `use: NotOnOutings`). На вылазку не берётся: в меню Q и в руке его нет.
+- Аккаунт — спецпредмет `SpecialItems/Data/Account.asset` (id `hapay_account`, 1000 монет, `unlock: AfterStranger`, `use: NotOnOutings`). На вылазку не берётся: в меню Q и в руке его нет.
 - У гоблина-карточника он появляется после Незнакомца (облик кузнеца) в конце смены — когда гоблин на прилавке договорил свои реплики, последняя: «И загляни ко мне. Нашёл тут кое-что от прежнего хозяина.» (`GameLoop.strangerGoblinLines`, в сцене).
 - После покупки на рабочем столе ПК, в «Пуске» и на панели задач появляется хаPAY (`PcDesktop.SetAvailable`).
 

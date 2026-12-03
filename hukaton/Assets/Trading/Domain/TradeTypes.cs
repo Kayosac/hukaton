@@ -234,6 +234,11 @@ namespace Hakaton.Trading
         public string[] Talk { get; set; }
         /// <summary>His face (and voice) on each line of <see cref="Talk"/>; missing entries are neutral.</summary>
         public CustomerMood[] TalkMoods { get; set; }
+        /// <summary>
+        /// An ordinary visitor's remark before he names his item (a rare word about the shop's previous owner), said as the
+        /// first sentence of his opening line. Null or empty: none. Ignored for the bulk buyer and the talker.
+        /// </summary>
+        public string Aside { get; set; }
     }
 
     /// <summary>
@@ -264,6 +269,8 @@ namespace Hakaton.Trading
         public int MaxPrice { get; }
         public int InitialPatience { get; }
         public ScriptedHaggle Script { get; }
+        /// <summary>His remark before he names the item (<see cref="CustomerTerms.Aside"/>); null when he has none.</summary>
+        public string Aside { get; }
         internal float OpeningRatio { get; }
         /// <summary>The bulk buyer («Скупщик»): no deal, one offer for the whole display.</summary>
         public bool IsBulkBuyer { get; }
@@ -299,6 +306,7 @@ namespace Hakaton.Trading
             RequestedSlot = noDeal ? -1 : terms.RequestedSlot; AsksPrice = terms.AsksPrice;
             MaxPrice = terms.MaxPrice; InitialPatience = terms.Patience; OpeningRatio = terms.OpeningRatio;
             Script = noDeal ? null : terms.Script;
+            Aside = noDeal || string.IsNullOrWhiteSpace(terms.Aside) ? null : terms.Aside.Trim();
             if (IsTalker)
             {
                 Lines = Array.AsReadOnly((string[])terms.Talk.Clone());
@@ -346,6 +354,7 @@ namespace Hakaton.Trading
             // The visitor names the item himself; the name leads the line as is (no Russian case endings needed).
             Reaction = customer.AsksPrice ? $"{item.Definition.Name} — сколько стоит?"
                 : $"{item.Definition.Name} — дам {B} монет. Договорились?";
+            if (customer.Aside != null) Reaction = customer.Aside + " " + Reaction;
             Comfort = customer.AsksPrice ? R : B;
         }
 

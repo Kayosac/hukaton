@@ -67,12 +67,29 @@ namespace Hakaton.Game
             "Но ладно, в этот раз прощаю, я видел по бухгалтерии. От тебя есть польза.",
             "А у меня есть для тебя кое-что интересное. Заглядывай."
         };
+        [Header("Visitors about the previous owner")]
+        [Tooltip("Now and then an ordinary visitor says one of these before naming his item (after the first revenue goal, " +
+                 "never in the tutorial): the shop had an owner before. Empty: never.")]
+        [TextArea] public string[] previousOwnerAsides =
+        {
+            "А где прежний хозяин? Он мне скидку обещал.",
+            "Новенький? Прежний тоже начинал со шляпок.",
+            "О, лавка снова открыта. Давно её не было.",
+            "Тут раньше другой стоял. Вежливый был.",
+            "Прежнему я тоже носил… ладно, неважно.",
+            "Ты не видел того, кто тут торговал до тебя?"
+        };
+        [Tooltip("Chance that an ordinary visitor has a word about the previous owner.")]
+        [Range(0, 1)] public float previousOwnerAsideChance = .08f;
         [Header("The stranger at the end of a shift, the end of the demo")]
         [Tooltip("Once per game the shift that closes with this much revenue (or more) — by itself, by the player, or by the " +
                  "bulk buyer taking everything — brings one more visitor as its last: a stranger (Visitor roster → Stranger, " +
                  "the blacksmith's look) who buys nothing and only talks, his lines read on like any visitor's. Revenue passed " +
                  "mid-shift: he comes at the end of that shift.")]
-        [Min(1)] public int strangerRevenue = 1616;
+        [Min(1)] public int strangerRevenue = 808;
+        [Tooltip("He also comes, whatever the revenue, at the end of the first shift closed after this many outings since the " +
+                 "god was met: a slow trader still meets him (the demo has to end within 90 minutes for anyone).")]
+        [Min(0)] public int strangerOutingsAfterGod = 2;
         [TextArea] public string[] strangerLines =
         {
             "Странно, эта лавка так давно пустовала.",
@@ -97,6 +114,36 @@ namespace Hakaton.Game
             "За работу, партнёр!",
             "И загляни ко мне. Нашёл тут кое-что от прежнего хозяина."
         };
+        [Header("The stranger again: the end of the demo")]
+        [Tooltip("He comes back once as the last visitor of the shift that closes with this much revenue (or more)...")]
+        [Min(1)] public int finaleRevenue = 1616;
+        [Tooltip("...or of the first shift closed after this many outings since his first visit, whichever comes first.")]
+        [Min(0)] public int finaleOutingsAfterStranger = 2;
+        [TextArea] public string[] strangerReturnLines =
+        {
+            "Опять ты.",
+            "Значит, остался. Он тоже остался.",
+            "Он тоже сначала просто торговал.",
+            "Я ещё зайду.",
+            "Если он вернётся — дверь не открывай."
+        };
+        public CustomerMood[] strangerReturnMoods =
+        {
+            CustomerMood.Displeased, CustomerMood.Neutral, CustomerMood.Neutral, CustomerMood.Displeased, CustomerMood.Angry
+        };
+        [Tooltip("The goblin's word after the stranger's second visit; then the knock and the end of the demo.")]
+        [TextArea] public string[] strangerReturnGoblinLines =
+        {
+            "Опять этот?",
+            "Что он тебе наплёл? А, неважно.",
+            "Дверь как дверь. Ходил через неё и будешь ходить.",
+            "За работу, партнёр."
+        };
+        [Tooltip("After the goblin's last word: a knock on the shop's door (2D cue) and this notice, then the title.")]
+        public SfxCue knockCue;
+        public string knockLine = "Кто-то стучит. С той стороны двери.";
+        [Tooltip("Seconds from the knock to the title.")]
+        [Min(0)] public float knockSeconds = 3;
         [Tooltip("Seconds from the shift's end (the view back from the counter) to the goblin's puff.")]
         [Min(0)] public float strangerGoblinDelay = .6f;
         [Tooltip("Once the goblin has had his word after the stranger and gone: the end of the demo, once per game (ScreenFade " +
@@ -255,11 +302,23 @@ namespace Hakaton.Game
         // The stranger: an endless outing is back (the card pool); he has come (saved); sent for this closing; the
         // goblin's word after him; the end of the demo waiting for the screen.
         bool endlessVisited, strangerVisited, strangerSent, strangerForced, strangerGoblinDue, strangerLectureRunning, finalePending;
-        float strangerGoblinAt, finaleHoldUntil;
+        float strangerGoblinAt, finaleHoldUntil, finaleAt;
+        // The stranger's second visit (saved), sent for this closing, the goblin's word after it; the outings counted at
+        // the god and at the first visit (saved; -1: not yet).
+        bool strangerReturned, strangerReturnSent, goblinAfterReturn;
+        int journeysAtGod = -1, journeysAtStranger = -1;
+        string lastAside;
         // The old chance's count of shifts (saved as it was, so older saves keep it; no longer used).
         int strangerChances;
         /// <summary>The stranger has come (saved): he does not come again.</summary>
         public bool StrangerVisited => strangerVisited;
+        /// <summary>The stranger has come back (saved): the end of the demo has been set going.</summary>
+        public bool StrangerReturned => strangerReturned;
+        int Journeys => workshop && workshop.Model != null ? workshop.Model.Journeys : 0;
+        /// <summary>Outings since the god was met (0 before).</summary>
+        public int OutingsSinceGod => godMet && journeysAtGod >= 0 ? Math.Max(0, Journeys - journeysAtGod) : 0;
+        /// <summary>Outings since the stranger's first visit (0 before).</summary>
+        public int OutingsSinceStranger => strangerVisited && journeysAtStranger >= 0 ? Math.Max(0, Journeys - journeysAtStranger) : 0;
         /// <summary>An outing into the endless world has come back (saved): the card pool's third stage.</summary>
         public bool EndlessVisited => endlessVisited;
         /// <summary>The end of the demo has been shown (saved): once per game.</summary>
@@ -337,6 +396,7 @@ namespace Hakaton.Game
             trade.Session.BulkBuyerUnlockRevenue = revenueGoal;
             // A shift that closes with the stranger's revenue brings him as its last visitor (once per game).
             trade.Session.ClosingVisitor = StrangerAtClosing;
+            trade.Session.VisitorAside = PreviousOwnerAside;
             // The goblin's word at the counter holds the shift clock like any story visitor's.
             trade.ShiftClockHold = () => LectureActive;
             // The shop's room tone is not heard on the god's mountain (that trip has no expedition of its own).
@@ -517,8 +577,8 @@ namespace Hakaton.Game
                 cardShop.Visits.ShiftClosed(trade.Session.SalesCount > salesAtOpen);
                 // A save from before the end of the demo, where the stranger had come already: the title comes at the end
                 // of the first shift closed with his revenue, without a second visit.
-                if (strangerVisited && !finaleShown && !finalePending && !strangerGoblinDue && !strangerLectureRunning
-                    && trade.Session.GrossRevenue >= strangerRevenue) finalePending = true;
+                if (strangerReturned && !finaleShown && !finalePending && !strangerGoblinDue && !strangerLectureRunning)
+                    finalePending = true;
             }
             shopWasOpen = open;
         }
@@ -543,10 +603,24 @@ namespace Hakaton.Game
         CustomerTerms StrangerAtClosing()
         {
             if (tutorial.Active || InCave || strangerLines == null || strangerLines.Length == 0) return null;
-            if (!strangerForced && !StrangerDue(strangerVisited, trade.Session.GrossRevenue, strangerRevenue)) return null;
+            if (!strangerVisited)
+            {
+                if (!strangerForced && !StrangerFirstDue(strangerVisited, trade.Session.GrossRevenue, strangerRevenue, godMet,
+                        OutingsSinceGod, strangerOutingsAfterGod)) return null;
+                strangerForced = false;
+                strangerSent = true;
+                strangerReturnSent = false;
+                return new CustomerTerms { Name = "Незнакомец", Talk = strangerLines, TalkMoods = strangerMoods };
+            }
+            // Again, once: the end of the demo. Not while his first visit's word is still going on.
+            if (strangerReturned || strangerGoblinDue || strangerLectureRunning || strangerReturnLines == null
+                || strangerReturnLines.Length == 0) return null;
+            if (!strangerForced && !StrangerReturnDue(strangerReturned, trade.Session.GrossRevenue, finaleRevenue, OutingsSinceStranger,
+                    finaleOutingsAfterStranger)) return null;
             strangerForced = false;
             strangerSent = true;
-            return new CustomerTerms { Name = "Незнакомец", Talk = strangerLines, TalkMoods = strangerMoods };
+            strangerReturnSent = true;
+            return new CustomerTerms { Name = "Незнакомец", Talk = strangerReturnLines, TalkMoods = strangerReturnMoods };
         }
 
         /// <summary>
@@ -560,7 +634,9 @@ namespace Hakaton.Game
             {
                 strangerSent = false;
                 strangerGoblinDue = true;
-                if (!strangerVisited) { strangerVisited = true; dirty = true; }
+                goblinAfterReturn = strangerReturnSent;
+                if (strangerReturnSent) { if (!strangerReturned) { strangerReturned = true; dirty = true; } }
+                else if (!strangerVisited) { strangerVisited = true; journeysAtStranger = Journeys; dirty = true; }
             }
             if (!strangerGoblinDue) return;
             if (Phase != GamePhase.Shop || trade.Session.IsOpen || trade.ViewTransitioning || services.IsOpen || LectureActive
@@ -571,14 +647,52 @@ namespace Hakaton.Game
             }
             if (Time.unscaledTime < strangerGoblinAt) return;
             strangerGoblinDue = false;
-            if (lecture && tutorial.goblin && !tutorial.Active && strangerGoblinLines != null && strangerGoblinLines.Length > 0)
-                strangerLectureRunning = lecture.Play(strangerGoblinLines, tutorial.goblin, true);
-            // No goblin to have his word: the end of the demo straight away.
-            if (!strangerLectureRunning && !finaleShown) finalePending = true;
+            var goblinLines = goblinAfterReturn ? strangerReturnGoblinLines : strangerGoblinLines;
+            if (lecture && tutorial.goblin && !tutorial.Active && goblinLines != null && goblinLines.Length > 0)
+                strangerLectureRunning = lecture.Play(goblinLines, tutorial.goblin, true);
+            // No goblin to have his word: after the second visit the end of the demo straight away.
+            if (!strangerLectureRunning && goblinAfterReturn) Knock();
         }
 
         /// <summary>Does the stranger come as the last visitor of a closing shift? Not yet come and the revenue made.</summary>
         public static bool StrangerDue(bool visited, long revenue, long threshold) => !visited && revenue >= threshold;
+
+        /// <summary>His first visit: the revenue made, or (once the god is met) the outings since the god done.</summary>
+        public static bool StrangerFirstDue(bool visited, long revenue, long threshold, bool godMet, int outingsSinceGod, int outings) =>
+            !visited && (revenue >= threshold || godMet && outingsSinceGod >= outings);
+
+        /// <summary>Does the stranger come back (the end of the demo)? Not yet back, and the revenue made or the outings since
+        /// his first visit done, whichever first.</summary>
+        public static bool StrangerReturnDue(bool returned, long revenue, long threshold, int outingsSince, int outings) =>
+            !returned && (revenue >= threshold || outingsSince >= outings);
+
+        /// <summary>
+        /// The goblin is gone after the stranger's second visit: a knock on the shop's door and a line, then (after
+        /// <see cref="knockSeconds"/>) the end of the demo.
+        /// </summary>
+        void Knock()
+        {
+            if (finaleShown) return;
+            if (sfx && knockCue) sfx.Play(knockCue);
+            if (!string.IsNullOrEmpty(knockLine)) Notify(knockLine, knockSeconds + 1);
+            finaleAt = Time.unscaledTime + knockSeconds;
+            finalePending = true;
+        }
+
+        /// <summary>
+        /// A word about the shop's previous owner for an ordinary visitor now and then (after the first revenue goal, not
+        /// in the tutorial or the cave), never the same twice in a row. Its own chance: the visitors' terms are untouched.
+        /// </summary>
+        string PreviousOwnerAside()
+        {
+            if (tutorial.Active || InCave || !GoalReached || previousOwnerAsides == null || previousOwnerAsides.Length == 0) return null;
+            if (UnityEngine.Random.value >= previousOwnerAsideChance) return null;
+            string line = previousOwnerAsides[UnityEngine.Random.Range(0, previousOwnerAsides.Length)];
+            if (line == lastAside && previousOwnerAsides.Length > 1)
+                line = previousOwnerAsides[(Array.IndexOf(previousOwnerAsides, line) + 1) % previousOwnerAsides.Length];
+            lastAside = line;
+            return line;
+        }
 
         /// <summary>
         /// The goblin has had his word after the stranger and is gone: «Конец демо» comes up once nothing holds the screen,
@@ -588,6 +702,7 @@ namespace Hakaton.Game
         {
             if (!finalePending) return;
             if (finaleShown) { finalePending = false; return; }
+            if (Time.unscaledTime < finaleAt) return;
             if (Phase != GamePhase.Shop || trade.Session.IsOpen || trade.ViewTransitioning || services.IsOpen || LectureActive
                 || GamePause.Suspended || expedition.Returning || departing || fade && fade.Busy) return;
             finalePending = false;
@@ -840,6 +955,7 @@ namespace Hakaton.Game
             if (met)
             {
                 godMet = true;
+                journeysAtGod = Journeys;
                 // Back from the god like from any outing: the goblin's next call brings a new table.
                 cardShop.Visits.OutingReturned();
                 if (outingMap) outingMap.Forget(outingMap.SiteFor(OutingPlace.God));
@@ -867,6 +983,7 @@ namespace Hakaton.Game
         public void MarkGodMet()
         {
             godMet = true;
+            if (journeysAtGod < 0) journeysAtGod = Journeys;
             if (outingMap) outingMap.Forget(outingMap.SiteFor(OutingPlace.God));
             MarkDirty();
         }
@@ -962,7 +1079,9 @@ namespace Hakaton.Game
             if (strangerLectureRunning)
             {
                 strangerLectureRunning = false;
-                if (!finaleShown) finalePending = true;
+                // After the first visit the хаPAY account opens (UnlockCheck); after the second, the knock and the end.
+                if (goblinAfterReturn) Knock();
+                dirty = true;
                 return;
             }
             // The goblin's word after the god: the special items open now (UnlockCheck), not the drowning lecture.
@@ -1116,6 +1235,7 @@ namespace Hakaton.Game
             map = outingMap ? outingMap.Save() : null, godMet = godMet, queenSlain = queenSlain,
             anthillPrizeOpened = Hakaton.Expeditions.DungeonProgress.AnthillPrizeOpened,
             endlessVisited = endlessVisited, strangerVisited = strangerVisited, strangerChances = strangerChances,
+            strangerReturned = strangerReturned, journeysAtGod = journeysAtGod, journeysAtStranger = journeysAtStranger,
             specialItems = specialItems ? specialItems.Inventory.Save() : null,
             guides = guides ? guides.Progress.Save() : null,
             hapay = hapay ? hapay.Market.Save() : null,
@@ -1166,6 +1286,11 @@ namespace Hakaton.Game
             SyncPoolStage();
             strangerVisited = save.strangerVisited;
             strangerChances = Math.Max(0, save.strangerChances);
+            // Saves from before the second visit: the end shown means he has been back; the outings are counted from now.
+            strangerReturned = save.strangerReturned || save.strangerVisited && save.goals != null && save.goals.finaleShown;
+            int journeysNow = save.cards != null ? save.cards.journeys : Journeys;
+            journeysAtGod = !godMet ? -1 : save.journeysAtGod >= 0 ? save.journeysAtGod : journeysNow;
+            journeysAtStranger = !strangerVisited ? -1 : save.journeysAtStranger >= 0 ? save.journeysAtStranger : journeysNow;
             if (outingMap)
             {
                 outingMap.Restore(save.map);

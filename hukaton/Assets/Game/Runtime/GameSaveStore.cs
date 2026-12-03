@@ -35,6 +35,12 @@ namespace Hakaton.Game
         public bool endlessVisited;
         /// <summary>The stranger at the end of a shift has come (once per save). False in older saves.</summary>
         public bool strangerVisited;
+        /// <summary>The stranger has come back (his second visit, the end of the demo). False in older saves (worked out from
+        /// the end shown).</summary>
+        public bool strangerReturned;
+        /// <summary>Outings made (the workshop's journeys) when the god was met, and at the stranger's first visit: the slow
+        /// player's way to the stranger and to the end. -1: not yet, or an older save (counted from its load).</summary>
+        public int journeysAtGod = -1, journeysAtStranger = -1;
         /// <summary>An anthill's Queen has been slain (the ant compass is on the goblin's table). False in older saves.</summary>
         public bool queenSlain;
         /// <summary>An anthill's prize chest has been opened (from now on an anthill may be the large one, with the Queen).

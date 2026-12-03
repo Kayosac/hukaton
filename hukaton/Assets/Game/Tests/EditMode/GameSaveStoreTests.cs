@@ -303,6 +303,27 @@ namespace Hakaton.Game.Tests
             Assert.That(GameLoop.StrangerDue(false, 0, 1616), Is.False, "The first endless outing alone no longer brings him.");
         }
 
+        /// <summary>
+        /// The narrative pacing: his first visit at 808 or, for a slow trader, after two outings since the god; his return
+        /// (the end of the demo) at 1616 or two outings after the first visit, whichever comes first.
+        /// </summary>
+        [Test]
+        public void TheStrangerComesByRevenueOrByOutingsAndComesBackOnce()
+        {
+            Assert.That(GameLoop.StrangerFirstDue(false, 808, 808, false, 0, 2), Is.True);
+            Assert.That(GameLoop.StrangerFirstDue(false, 807, 808, false, 9, 2), Is.False, "Outings count only after the god.");
+            Assert.That(GameLoop.StrangerFirstDue(false, 300, 808, true, 1, 2), Is.False);
+            Assert.That(GameLoop.StrangerFirstDue(false, 300, 808, true, 2, 2), Is.True, "The slow trader's way.");
+            Assert.That(GameLoop.StrangerFirstDue(true, 5000, 808, true, 9, 2), Is.False, "Once.");
+            Assert.That(GameLoop.StrangerReturnDue(false, 1616, 1616, 0, 2), Is.True);
+            Assert.That(GameLoop.StrangerReturnDue(false, 1000, 1616, 1, 2), Is.False);
+            Assert.That(GameLoop.StrangerReturnDue(false, 1000, 1616, 2, 2), Is.True);
+            Assert.That(GameLoop.StrangerReturnDue(true, 5000, 1616, 9, 2), Is.False, "Once.");
+            var older = JsonUtility.FromJson<GameSave>("{\"version\":1,\"coins\":0,\"strangerVisited\":true}");
+            Assert.That((older.strangerReturned, older.journeysAtGod, older.journeysAtStranger), Is.EqualTo((false, -1, -1)),
+                "An older save has no record of the outings: they are counted from its load.");
+        }
+
         /// <summary>«Выносливость» is the player's own section; saves from before it load as nothing bought.</summary>
         [Test]
         public void StaminaLevelRoundTripsAndOlderSavesHaveNoneBought()

@@ -36,7 +36,7 @@ namespace Hakaton.Game
         FullDisplay = 2,
         /// <summary>«+ Отойди от холма на 250 м» — while the main goal is 6 or 7, after the display.</summary>
         GoFar = 3,
-        /// <summary>«+ Найди Муравейник» — while the main goal is 7 or 8, after the 250 m.</summary>
+        /// <summary>«+ Найди Муравейник» — while the main goal is 6, 7 or 8, after the 250 m.</summary>
         FindAnthill = 4
     }
 
@@ -180,7 +180,7 @@ namespace Hakaton.Game
                 case SideGoal.TrophyCard: return main == MainGoal.BringLoot || main == MainGoal.FirstRevenue;
                 case SideGoal.FullDisplay: return main == MainGoal.SecondRevenue;
                 case SideGoal.GoFar: return main == MainGoal.SecondRevenue || main == MainGoal.ThirdRevenue;
-                case SideGoal.FindAnthill: return main == MainGoal.ThirdRevenue || main == MainGoal.WorkShift;
+                case SideGoal.FindAnthill: return main == MainGoal.SecondRevenue || main == MainGoal.ThirdRevenue || main == MainGoal.WorkShift;
                 default: return false;
             }
         }

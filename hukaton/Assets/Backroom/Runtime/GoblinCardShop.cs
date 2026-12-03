@@ -191,6 +191,11 @@ namespace Hakaton.Backroom
         /// <summary>The special item he is introducing now (its lines wait for E), or null.</summary>
         SpecialItemDefinition introducing;
         int introducingLine;
+        /// <summary>
+        /// A special item's introduction has been heard through on this visit: he introduces one new item a visit, the
+        /// next waits on the table for the next call (so the items opened after the god do not come as one long talk).
+        /// </summary>
+        bool introducedThisVisit;
         /// <summary>The special item just bought: its bought line, then how it works (each waits for E), or null.</summary>
         SpecialItemDefinition explaining;
         int explainingLine, explainStartedFrame = -1;
@@ -258,6 +263,7 @@ namespace Hakaton.Backroom
             // The first goal was reached while he was on his way down: the friendly table goes, a usual one is laid.
             if (Visits.NeedsNewTable(FriendlyNow)) TryCall(Environment.TickCount);
             IsOpen = true;
+            introducedThisVisit = false;
             if (control) control.SetBlocked(this, true);
             SetVisible(true);
             var offer = Visits.Offer;
@@ -407,7 +413,7 @@ namespace Hakaton.Backroom
                 if (introducingLine < introducing.introduction.Length) { Say(introducing.introduction[introducingLine], true); Refresh(); return; }
                 SpecialItems.Inventory.MarkIntroduced(introducing.id);
                 introducing = null;
-                if (StartItemIntroduction()) { Refresh(); return; }
+                introducedThisVisit = true;
             }
             HideBubble();
             // The click that closed the last line must not also buy the card under it.
@@ -459,7 +465,7 @@ namespace Hakaton.Backroom
         /// <summary>Starts introducing the first item on the table he has not introduced yet. False when there is none.</summary>
         bool StartItemIntroduction()
         {
-            if (!SpecialItems) return false;
+            if (!SpecialItems || introducedThisVisit) return false;
             foreach (var slot in ItemSlots)
             {
                 var item = slot.Item;

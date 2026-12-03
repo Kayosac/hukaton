@@ -10,8 +10,9 @@ using UnityEngine.TestTools;
 namespace Hakaton.Game.Tests
 {
     /// <summary>
-    /// Balance stage 6, the end of the demo: the stranger comes once, as the last visitor of the shift that closes with 1616
-    /// revenue — however it closes; then the goblin has his word and «Конец демо» comes up once; the game goes on.
+    /// The end of the demo: the stranger comes first as the last visitor of the shift that closes with 808 revenue (the
+    /// goblin has his word, хаPAY opens), then once more with 1616 — however that shift closes; the goblin has his word, a
+    /// knock on the door, and «Конец демо» comes up once; the game goes on.
     /// </summary>
     public sealed class DemoFinalePlayTests
     {
@@ -74,13 +75,14 @@ namespace Hakaton.Game.Tests
         }
 
         /// <summary>The stranger walks in and says everything; the shift ends after him.</summary>
-        static IEnumerator ReadTheStranger(GameLoop game)
+        static IEnumerator ReadTheStranger(GameLoop game, bool returning = false)
         {
             var session = game.trade.Session;
             yield return WaitFor(() => session.CurrentCustomer != null && session.CurrentCustomer.IsTalker, 20);
             Assert.That(session.CurrentCustomer != null && session.CurrentCustomer.IsTalker, Is.True, "The stranger is the last visitor.");
+            Assert.That(session.CurrentCustomer.Lines, Is.EqualTo(returning ? game.strangerReturnLines : game.strangerLines));
             yield return null;
-            Assert.That(game.StrangerVisited, Is.True);
+            Assert.That((game.StrangerVisited, game.StrangerReturned), Is.EqualTo((true, returning)));
             float end = Time.realtimeSinceStartup + 30;
             while (session.IsOpen && Time.realtimeSinceStartup < end)
             {
@@ -111,12 +113,21 @@ namespace Hakaton.Game.Tests
             var game = Game();
             game.SkipTutorial();
             yield return null;
-            Assert.That(game.strangerRevenue, Is.EqualTo(1616));
+            Assert.That((game.strangerRevenue, game.finaleRevenue), Is.EqualTo((808, 1616)));
             Assert.That(game.EndlessVisited, Is.False, "No endless outing is needed any more.");
-            yield return OpenShift(game, 1616, how == Closing.BulkBuyer);
-            yield return CloseShift(game, how);
+            // The first visit: no end yet.
+            yield return OpenShift(game, 808);
+            yield return CloseShift(game, Closing.Player);
             yield return ReadTheStranger(game);
             yield return HearTheGoblin(game);
+            yield return WaitFor(() => game.FinalePending || game.FinaleShown, 2);
+            Assert.That((game.FinalePending, game.FinaleShown), Is.EqualTo((false, false)), "After his first visit the demo goes on.");
+            // The return: the end.
+            yield return OpenShift(game, 1616, how == Closing.BulkBuyer);
+            yield return CloseShift(game, how);
+            yield return ReadTheStranger(game, true);
+            yield return HearTheGoblin(game);
+            Assert.That(game.FinalePending, Is.True, "The knock: the title follows.");
             yield return WaitFor(() => game.FinaleShown, 10);
             Assert.That(game.FinaleShown, Is.True, "«Конец демо» comes once the goblin is gone.");
             Assert.That((game.finaleTitle, game.finaleCaption), Is.EqualTo(("Конец демо", "Спасибо за игру · лавка остаётся открытой")));
@@ -130,7 +141,7 @@ namespace Hakaton.Game.Tests
             Assert.That(game.trade.Session.GrossRevenue, Is.GreaterThanOrEqualTo(1616));
             Assert.That(game.CurrentGoal, Is.Not.EqualTo(MainGoal.WorkShift));
             Assert.That(GameSaveStore.Load(game.SavePath, game.ValidateSave, out var save, out var warning), Is.True, warning);
-            Assert.That((save.strangerVisited, save.goals.finaleShown), Is.EqualTo((true, true)));
+            Assert.That((save.strangerVisited, save.strangerReturned, save.goals.finaleShown), Is.EqualTo((true, true, true)));
 
             if (how != Closing.Player) yield break;
             // Once per game: the next closing with the revenue brings neither him nor the title.
@@ -147,7 +158,7 @@ namespace Hakaton.Game.Tests
             var game = Game();
             game.SkipTutorial();
             yield return null;
-            yield return OpenShift(game, 1615);
+            yield return OpenShift(game, 807);
             yield return CloseShift(game, Closing.Player);
             Assert.That(game.trade.Session.IsOpen, Is.False, "The shop closes at once.");
             yield return WaitFor(() => game.LectureActive || game.FinalePending, 3);
@@ -156,7 +167,7 @@ namespace Hakaton.Game.Tests
         }
 
         [UnityTest]
-        public IEnumerator AnOlderSaveWithTheStrangerGetsTheTitleWithoutASecondVisit()
+        public IEnumerator AnOlderSaveWithTheStrangerButNoTitleGetsHisReturn()
         {
             var game = Game();
             game.SkipTutorial();
@@ -172,10 +183,31 @@ namespace Hakaton.Game.Tests
             yield return null;
             yield return OpenShift(game, 1700);
             yield return CloseShift(game, Closing.Player);
-            Assert.That(game.trade.Session.IsOpen, Is.False, "No second visit: the shop closes at once.");
+            yield return ReadTheStranger(game, true);
+            yield return HearTheGoblin(game);
             yield return WaitFor(() => game.FinaleShown, 10);
-            Assert.That(game.FinaleShown, Is.True, "The title comes at the end of the first shift closed with his revenue.");
-            Assert.That(game.LectureActive, Is.False, "Without the goblin's word again.");
+            Assert.That(game.FinaleShown, Is.True, "The title comes after his return.");
+        }
+
+        [UnityTest]
+        public IEnumerator AnOlderSaveWithTheTitleShownGetsNoMoreVisits()
+        {
+            var game = Game();
+            game.SkipTutorial();
+            yield return null;
+            game.trade.Session.CompleteRevenueGoal(1700);
+            var older = game.Capture();
+            older.strangerVisited = true;
+            older.godMet = true;
+            older.goals.finaleShown = true;
+            Assert.That(game.Restore(older), Is.True);
+            Assert.That((game.StrangerReturned, game.FinaleShown), Is.EqualTo((true, true)));
+            yield return null;
+            yield return OpenShift(game, 1700);
+            yield return CloseShift(game, Closing.Player);
+            Assert.That(game.trade.Session.IsOpen, Is.False, "No visit: the shop closes at once.");
+            yield return WaitFor(() => game.LectureActive || game.FinalePending, 3);
+            Assert.That((game.LectureActive, game.FinalePending), Is.EqualTo((false, false)));
         }
 
         static IEnumerator WaitFor(System.Func<bool> condition, float seconds)
