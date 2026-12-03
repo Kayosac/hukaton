@@ -36,8 +36,8 @@ namespace Hakaton.Expeditions
         }
 
         /// <summary>
-        /// The water under it, and its surface made no floor for it: things land on the water's surface (Default and
-        /// Water collide), a hull goes into the water.
+        /// The water under it, and its surface made no floor for it: a hull goes into the water. The Water layer
+        /// collides with nothing in the physics matrix now; the ignore stays so a hull never rests on a surface.
         /// </summary>
         bool FindWater()
         {
