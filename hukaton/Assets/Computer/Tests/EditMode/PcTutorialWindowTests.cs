@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using Hakaton.Decks.Unity;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -330,21 +331,29 @@ namespace Hakaton.Computer.Tests
         }
 
         [Test]
-        public void TutorialTypographyUsesSavedPixelFontsAtNativeSizesWithoutScaling()
+        public void TutorialUsesPangolinOnCardsAndNativePixelFontsForItsInterface()
         {
             Inspect(TutorialPath, prefab =>
             {
                 var app = App(prefab);
                 var heading = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontsPath + "Ithaca Pixel.asset");
                 var body = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontsPath + "PixeloidSans Pixel.asset");
+                var cardFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Decks/Fonts/Pangolin Card.asset");
                 Assert.That(heading, Is.Not.Null);
                 Assert.That(body, Is.Not.Null);
+                Assert.That(cardFont, Is.Not.Null);
                 var labels = app.GetComponentsInChildren<TMP_Text>(true);
                 Assert.That(labels, Is.Not.Empty);
                 foreach (var label in labels)
                 {
-                    Assert.That(label.font == heading || label.font == body, Is.True, label.name);
                     Assert.That(label.enableAutoSizing, Is.False, label.name);
+                    if (label.GetComponentInParent<CardFaceLabels>(true))
+                    {
+                        Assert.That(label.font, Is.SameAs(cardFont), label.name);
+                        Assert.That(label.fontSharedMaterial, Is.SameAs(cardFont.material), label.name);
+                        continue;
+                    }
+                    Assert.That(label.font == heading || label.font == body, Is.True, label.name);
                     if (label.font == body) Assert.That(label.fontSize, Is.EqualTo(9), label.name);
                     else Assert.That(label.fontSize, Is.EqualTo(16).Or.EqualTo(32), label.name);
                     for (var transform = label.transform; transform && transform != app.transform.parent; transform = transform.parent)

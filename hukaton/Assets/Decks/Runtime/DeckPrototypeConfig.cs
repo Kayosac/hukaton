@@ -42,6 +42,41 @@ namespace Hakaton.Decks.Unity
                  "table, before the shop's first goal).")]
         [Range(0, 1)] public float dummyChance = .1f;
         public Sprite returnArtwork;
+        public CardFaceLine[] returnFaceText = Array.Empty<CardFaceLine>();
+
+        public event Action FaceTextChanged;
+        /// <summary>Rebind visible faces after replacing the catalogue's printed strings.</summary>
+        public void RefreshFaceText() => FaceTextChanged?.Invoke();
+
+        /// <summary>Images, world cards and the illustrated guide all receive the same printed copy for a face.</summary>
+        public bool TryGetFace(Texture texture, out string title, out CardFaceLine[] lines)
+        {
+            title = string.Empty;
+            lines = null;
+            if (!texture) return false;
+            if (returnArtwork && returnArtwork.texture == texture)
+            {
+                title = CardCopy.ReturnTitle;
+                lines = returnFaceText;
+                return true;
+            }
+            var definition = WithArtwork(cards, texture) ?? WithArtwork(storyCards, texture)
+                ?? WithArtwork(trophyCards, texture);
+            if (!definition && dummyCard && dummyCard.artwork && dummyCard.artwork.texture == texture) definition = dummyCard;
+            if (!definition) return false;
+            title = definition.displayName;
+            lines = definition.faceText;
+            return true;
+        }
+
+        static CardDefinition WithArtwork(CardDefinition[] definitions, Texture texture)
+        {
+            if (definitions != null)
+                foreach (var card in definitions)
+                    if (card && card.artwork && card.artwork.texture == texture) return card;
+            return null;
+        }
+
         [Tooltip("Deck limit at the start. The collection holds twice the current deck limit.")]
         [Min(1)]
         public int deckLimit = 12;

@@ -98,7 +98,8 @@ namespace Hakaton.Decks
         }
 
         internal CardCopy Snapshot() => new CardCopy(Id, Spec, Level, PaidPrice, Protected);
-        internal static CardCopy Return() => new CardCopy(-1, new CardSpec("return", "Пора домой", 0));
+        public const string ReturnTitle = "Пора домой";
+        internal static CardCopy Return() => new CardCopy(-1, new CardSpec("return", ReturnTitle, 0));
 
         /// <summary>Corner upgrade mark: the base card is unmarked; level 2 is I, level 3 is II.</summary>
         public static string UpgradeMark(int level)

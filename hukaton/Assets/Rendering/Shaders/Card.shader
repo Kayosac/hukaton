@@ -55,6 +55,9 @@ Shader "Hakaton/Card"
         _ShineSpeed ("Shine sweeps per second", Range(0,2)) = 0.3
         _ShineAngle ("Shine angle", Range(-180,180)) = -30
 
+        [HideInInspector] _CardTitleFont ("Card title TMP atlas", 2D) = "black" {}
+        [HideInInspector] _CardBodyFont ("Card body TMP atlas", 2D) = "black" {}
+        [HideInInspector] _CardTextInk ("Card lettering", Color) = (0,0,0,1)
         [HideInInspector] _LevelFont ("Upgrade font atlas", 2D) = "black" {}
         [HideInInspector] _LevelGlyphCount ("Upgrade glyph count", Float) = 0
         [HideInInspector] _LevelMarkColor ("Upgrade ink", Color) = (1,1,1,1)
@@ -89,6 +92,9 @@ Shader "Hakaton/Card"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "CardSurface.hlsl"
 
+            TEXTURE2D(_CardTitleFont); SAMPLER(sampler_CardTitleFont);
+            TEXTURE2D(_CardBodyFont); SAMPLER(sampler_CardBodyFont);
+            half4 _CardTextInk;
             TEXTURE2D(_LevelFont); SAMPLER(sampler_LevelFont);
             float _LevelGlyphCount;
             float4 _LevelGlyphUVs[16], _LevelGlyphRects[16];
@@ -121,6 +127,7 @@ Shader "Hakaton/Card"
             {
                 float3 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
+                float3 glyph : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
@@ -128,6 +135,7 @@ Shader "Hakaton/Card"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float3 viewOS : TEXCOORD1;
+                float3 glyph : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -138,7 +146,8 @@ Shader "Hakaton/Card"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 // Extend the authored unit quad for the corner mark without scaling the card art.
                 float2 uv = input.uv;
-                if (_LevelGlyphCount > 0.5)
+                output.glyph = input.glyph;
+                if (_LevelGlyphCount > 0.5 && input.glyph.z < 0.5)
                 {
                     float2 low = min(0.0, _LevelMarkRect.xy);
                     float2 high = max(1.0, _LevelMarkRect.xy + _LevelMarkRect.zw);
@@ -159,6 +168,17 @@ Shader "Hakaton/Card"
                 half4 original = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
                 original.a *= all(input.uv >= 0.0) && all(input.uv <= 1.0);
                 half4 mark = front && _FrontIsBack < 0.5 ? LevelMark(input.uv) : half4(0,0,0,0);
+                if (input.glyph.z > 0.5)
+                {
+                    if (!front || _FrontIsBack > 0.5) discard;
+                    half ink = input.glyph.z < 1.5
+                        ? SAMPLE_TEXTURE2D(_CardTitleFont, sampler_CardTitleFont, input.glyph.xy).a
+                        : SAMPLE_TEXTURE2D(_CardBodyFont, sampler_CardBodyFont, input.glyph.xy).a;
+                    clip(original.a - _Cutoff);
+                    clip(ink - 1.0h / 255.0h);
+                    half3 printed = lerp(_CardTextInk.rgb, mark.rgb, mark.a);
+                    return half4(CardFeedback(printed * _Tint.rgb, input.uv), _Alpha * _Tint.a * _CardTextInk.a * ink);
+                }
                 // The mark may extend outside the physical card, on the front only.
                 clip(max(original.a, mark.a) - _Cutoff);
                 half3 colour = 0;

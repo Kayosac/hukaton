@@ -58,6 +58,7 @@ namespace Hakaton.Decks.Unity
         public string id, displayName;
         public CardAction action;
         public Sprite artwork;
+        public CardFaceLine[] faceText = System.Array.Empty<CardFaceLine>();
         public Color accent = Color.white;
         [Tooltip("What the card does on impact (asset under Assets/Game/Data/Effects).")]
         public ScriptableObject effectAsset;
