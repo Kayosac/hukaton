@@ -19,7 +19,13 @@ namespace Hakaton.WorldAssembly.Unity
         Rigidbody body;
         public bool Afloat { get; private set; }
 
+        /// <summary>Settling on the bed when it is put there (the physics easing it out of the silt) is not a pull.</summary>
+        const float SettleSeconds = 1.5f;
+        float settledAt;
+
         void Awake() => body = GetComponent<Rigidbody>();
+
+        void OnEnable() => settledAt = Time.time + SettleSeconds;
 
         void FixedUpdate()
         {
@@ -27,7 +33,7 @@ namespace Hakaton.WorldAssembly.Unity
             var centre = body.worldCenterOfMass;
             float depth = level - centre.y;
             // Pulled out of the silt: it floats from now on.
-            if (!Afloat && body.linearVelocity.sqrMagnitude > .3f)
+            if (!Afloat && Time.time >= settledAt && body.linearVelocity.sqrMagnitude > .3f)
             {
                 Afloat = true;
                 if (bubbles) Destroy(bubbles);

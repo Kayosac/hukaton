@@ -863,6 +863,7 @@ namespace Hakaton.WorldAssembly.Unity
             if (mem != null && mem.sunkenOpened) chest.SetEmpty();
             else chest.ResetForOuting();
             chest.CoinMultiplier = content.sunkenRiches;
+            KeepOnBed(chest, true);
             var body = chest.GetComponent<Rigidbody>();
             if (!body) body = chest.gameObject.AddComponent<Rigidbody>();
             body.isKinematic = false;
@@ -948,7 +949,25 @@ namespace Hakaton.WorldAssembly.Unity
             }
             else if (mem != null && mem.chestOpened) chest.SetEmpty();
             else chest.ResetForOuting();
+            KeepOnBed(chest, false);
             entry.chest = chest;
+        }
+
+        /// <summary>
+        /// A chest set down under water stays on the bed: its wood does not lift it (Kayosac). <paramref name="always"/>
+        /// for the sunken chest; any other only when the water's surface is over it where it is put. One knocked into
+        /// water from land still floats; the sunken chest still comes up when «Притяжение» tears it loose (SunkenChest).
+        /// </summary>
+        static void KeepOnBed(TreasureChest chest, bool always)
+        {
+            if (!chest || !chest.TryGetComponent(out Buoyant buoyant)) return;
+            if (!always)
+            {
+                var at = chest.transform.position + Vector3.up * .2f;
+                if (!Physics.Raycast(at + Vector3.up * 8, Vector3.down, 8, 1 << 4, QueryTriggerInteraction.Ignore)) return;
+            }
+            buoyant.enabled = false;
+            Destroy(buoyant);
         }
 
         /// <summary>

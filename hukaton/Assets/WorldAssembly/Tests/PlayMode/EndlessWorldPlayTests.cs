@@ -2044,7 +2044,11 @@ namespace Hakaton.WorldAssembly.Tests
                 var chest = sunken.GetComponent<TreasureChest>();
                 Assert.That(chest.transform.position.y, Is.LessThan(sunken.level - .5f), "under water");
                 Assert.That(chest.CoinMultiplier, Is.GreaterThan(1.5f), "rich");
-                for (int f = 0; f < 30; f++) yield return null;
+                // Left alone it stays on the bed: its wood does not lift it.
+                float bed = chest.transform.position.y;
+                yield return new WaitForSeconds(2f);
+                Assert.That(chest.transform.position.y, Is.LessThan(bed + .1f), "stays on the bed");
+                Assert.That(sunken.Afloat, Is.False, "still in the silt");
                 // «Притяжение» tears it out of the silt: it floats up.
                 CardPhysics.Push(chest.GetComponent<Rigidbody>(), Vector3.up * 8);
                 yield return new WaitForSeconds(2.5f);
