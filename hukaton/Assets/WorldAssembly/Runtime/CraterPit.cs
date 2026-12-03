@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Hakaton.Decks;
+using Hakaton.Decks.Unity;
 using Hakaton.Expeditions;
 using Hakaton.Expeditions.Cards;
 using Hakaton.Feel;
@@ -12,7 +13,7 @@ namespace Hakaton.WorldAssembly.Unity
     /// <summary>What a crater pit does once its prize is in reach (one per pit, from the seed).</summary>
     public enum PitTwist
     {
-        /// <summary>Taking the prize: the dead dig out from under the standing stones and the gravestones.</summary>
+        /// <summary>Taking the prize: fly agarics burst out of the earth at the foot of the standing stones and the gravestones.</summary>
         Ambush,
         /// <summary>Nothing at all: the pit only looked like a trap.</summary>
         Silence,
@@ -54,7 +55,7 @@ namespace Hakaton.WorldAssembly.Unity
         const float StoneSearch = 8.5f;
         /// <summary>The rim (the crater is 12.4 m across to its ridge at 12.6): the ghost lets go past it.</summary>
         const float RimRadius = 12.6f;
-        /// <summary>Ambush: the stones shake this long before the dead come out; the next stone starts this much later.</summary>
+        /// <summary>Ambush: the earth at a stone heaves this long before the agaric bursts out; the next stone starts this much later.</summary>
         const float AmbushShake = 1.1f, AmbushStagger = .45f;
         /// <summary>Lightning: telegraph, waves, pause between waves, how near a line hurts, damage in ½ hearts.</summary>
         const float BoltWarn = .85f, BoltGap = .7f, BoltReach = .9f;
@@ -65,19 +66,25 @@ namespace Hakaton.WorldAssembly.Unity
         /// <summary>Element stones: how close to a stone a card's impact counts as a hit on it.</summary>
         const float GlyphHitReach = 1.1f;
 
-        public static readonly string[] ElementNames = { "огонь", "вода", "воздух", "земля" };
+        /// <summary>The element words as cards print them on their face, in Element order.</summary>
+        public static readonly string[] ElementNames = { "ОГОНЬ", "ВОДА", "ВОЗДУХ", "ЗЕМЛЯ" };
 
-        /// <summary>Which element a card is, by its id (the cards' own lines: fire burns, water soaks, air blows, stone falls).</summary>
-        public static Element? ElementOf(string cardId)
+        /// <summary>
+        /// Which element a card is: the first word of the category line printed on its face ("ВОЗДУХ · ПУТЬ" is air).
+        /// Nothing else counts: a card whose face names another school (БОЙ, ТЬМА, ЗВЕРИ, ТОРГ) has no element.
+        /// </summary>
+        public static Element? ElementOf(CardDefinition card)
         {
-            switch (cardId)
+            if (!card || card.faceText == null) return null;
+            foreach (var line in card.faceText)
             {
-                case "fire": case "powder_barrel": return Element.Fire;
-                case "water_jet": case "rain_cloud": case "bubble": case "ice": return Element.Water;
-                case "fan": case "draft": case "updraft": case "lightning": return Element.Air;
-                case "rockfall": case "stone_cube": case "mushroom_trampoline": case "tree_awakening": return Element.Earth;
-                default: return null;
+                if (line.kind != CardFaceLine.Kind.Category || string.IsNullOrEmpty(line.text)) continue;
+                int dot = line.text.IndexOf('·');
+                var word = (dot < 0 ? line.text : line.text.Substring(0, dot)).Trim().ToUpperInvariant();
+                int i = System.Array.IndexOf(ElementNames, word);
+                return i < 0 ? (Element?)null : (Element)i;
             }
+            return null;
         }
 
         /// <summary>The pit's twist from a roll in [0, 1): the ambush and the element stones most often, silence now and then.</summary>
@@ -91,7 +98,10 @@ namespace Hakaton.WorldAssembly.Unity
             return PitTwist.Silence;
         }
 
-        /// <summary>How many of the dead dig out: two in the centre ring, three further out (where the crater has its own guards too).</summary>
+        /// <summary>Ambush: what bursts out from under the stones. Fly agarics grow in the hollows and sinkholes and are
+        /// angry by nature; nothing about them needs changing.</summary>
+        public const string AmbushCreature = "raging-fly-agaric";
+        /// <summary>How many burst out: two in the centre ring, three further out (where the crater has its own guards too).</summary>
         public static int AmbushCount(int ring) => ring >= 1 ? 3 : 2;
 
         // ---------- set by the streamer ----------
@@ -148,7 +158,7 @@ namespace Hakaton.WorldAssembly.Unity
 
         void OnDestroy()
         {
-            if (subscribed && world) world.Impacted -= OnImpact;
+            if (subscribed && world) world.ImpactedBy -= OnImpact;
             if (Ghost) Destroy(Ghost.gameObject);
         }
 
@@ -179,8 +189,22 @@ namespace Hakaton.WorldAssembly.Unity
             tall.Sort((a, b) => Angle(a.position).CompareTo(Angle(b.position)));
             stones.AddRange(tall);
             graves.AddRange(find(Centre, 11, "Gravestone"));
+            foreach (var t in stones) Pin(t);
+            foreach (var t in graves) Pin(t);
             Armed = true;
             if (Twist == PitTwist.Elements) LayElements();
+        }
+
+        /// <summary>
+        /// The pit's stones are built as dormant loose props (a card could knock them over): here they are set fast for
+        /// good. No body, no breaking; they stand where they were drawn whatever hits them.
+        /// </summary>
+        void Pin(Transform stone)
+        {
+            if (!stone) return;
+            foreach (var prop in stone.GetComponentsInChildren<PhysicsProp>(true)) { world.props.Remove(prop); DestroyImmediate(prop); }
+            foreach (var breakable in stone.GetComponentsInChildren<Breakable>(true)) DestroyImmediate(breakable);
+            foreach (var body in stone.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(body);
         }
 
         float Angle(Vector3 p) => Mathf.Atan2(p.z - Centre.z, p.x - Centre.x);
@@ -243,38 +267,28 @@ namespace Hakaton.WorldAssembly.Unity
 
         IEnumerator DigOut(Transform stone, int index)
         {
-            MergedLooks.Unmerge(stone.gameObject);
-            var rest = stone.localRotation;
+            // The stone itself never moves: the earth at its foot heaves, then bursts open towards the middle.
             var restAt = stone.position;
             var toCentre = Flat(Centre - restAt).normalized;
             if (toCentre == Vector3.zero) toCentre = Vector3.forward;
-            Dust(restAt + toCentre * .5f, .8f);
-            world.Play(content.pitCrumble, restAt, .8f);
-            for (float t = 0; t < AmbushShake; t += Time.deltaTime)
-            {
-                if (!stone) yield break;
-                float k = t / AmbushShake;
-                float wobble = Mathf.Sin(t * 55) * Mathf.Lerp(1.5f, 5, k);
-                stone.localRotation = rest * Quaternion.Euler(wobble, 0, Mathf.Cos(t * 47) * Mathf.Lerp(1, 4, k));
-                yield return null;
-            }
-            if (!stone) yield break;
-            // The stone leans away from the hole the dead one came out of, and sinks a little.
-            var side = Vector3.Cross(Vector3.up, toCentre);
-            stone.rotation = Quaternion.AngleAxis(-16 - index * 3, side) * stone.rotation;
-            stone.position = restAt - Vector3.up * .18f - toCentre * .12f;
             var at = restAt + toCentre * 1.1f;
             if (Physics.Raycast(at + Vector3.up * 3, Vector3.down, out var ground, 8, ~0, QueryTriggerInteraction.Ignore)) at = ground.point;
+            world.Play(content.pitCrumble, at, .8f);
+            for (float t = 0; t < AmbushShake; t += .28f)
+            {
+                Dust(at + Flat(UnityEngine.Random.insideUnitSphere) * .4f, Mathf.Lerp(.5f, 1, t / AmbushShake));
+                yield return new WaitForSeconds(.28f);
+            }
+            if (content.pitDigOut) VfxBurst.Spawn(content.pitDigOut, at, Quaternion.identity, null, Color.white, 1.2f);
             Dust(at, 1.4f);
             world.Play(content.pitCrash, at);
             Shake(.18f);
-            var dead = spawnCreature("zombie-beekeeper", at + Vector3.up * .1f, Roll(40 + index));
-            if (dead)
+            var risen = spawnCreature(AmbushCreature, at + Vector3.up * .1f, Roll(40 + index));
+            if (risen)
             {
-                // Out of a grave nobody is peaceful (the beekeeper is, out in the apiaries).
-                dead.temperament = Temperament.Aggressive;
-                dead.transform.rotation = Quaternion.LookRotation(Flat(Player - at).normalized == Vector3.zero ? toCentre : Flat(Player - at).normalized);
-                dead.MarkPlayer(20);
+                var toPlayer = Flat(Player - at).normalized;
+                risen.transform.rotation = Quaternion.LookRotation(toPlayer == Vector3.zero ? toCentre : toPlayer);
+                risen.MarkPlayer(20);
             }
         }
 
@@ -474,7 +488,7 @@ namespace Hakaton.WorldAssembly.Unity
 
         void LayElements()
         {
-            if (!subscribed) { world.Impacted += OnImpact; subscribed = true; }
+            if (!subscribed) { world.ImpactedBy += OnImpact; subscribed = true; }
             // Four stones, four elements, in a turn of the circle from the seed; one of them lit.
             int turn = (int)(Roll(70) % 4);
             for (int i = 0; i < stones.Count; i++) elements.Add((Element)((i + turn) % 4));
@@ -532,17 +546,17 @@ namespace Hakaton.WorldAssembly.Unity
             }
         }
 
-        void OnImpact(CardCopy copy, Collider target, Vector3 point)
+        void OnImpact(CardCopy copy, CardDefinition card, Collider target, Vector3 point)
         {
-            if (!Armed || Solved || copy == null || copy.Spec == null) return;
+            if (!Armed || Solved || !card) return;
             int stone = StoneAt(target, point);
             if (stone < 0) return;
-            var element = ElementOf(copy.Spec.Id);
+            var element = ElementOf(card);
             if (stone == Marked && element == elements[stone])
             {
                 Solved = true;
                 world.Play(content.pitChime, stones[stone].position);
-                if (world.vfx) VfxBurst.Spawn(world.vfx.pickupSparkle, point, Quaternion.identity, null, Lit[(int)element], 1.5f);
+                if (world.vfx) VfxBurst.Spawn(world.vfx.pickupSparkle, point, Quaternion.identity, null, Lit[(int)element.Value], 1.5f);
                 Douse(stone);
                 GiveBonus();
                 return;

@@ -117,6 +117,8 @@ namespace Hakaton.WorldAssembly.Unity
         public Material[] pitStones = new Material[4];
         [Tooltip("Lightning grid: sparks at the stones while a line crackles; the flash where the bolt ends.")]
         public Hakaton.Feel.VfxBurst pitSpark, pitStrike;
+        [Tooltip("Ambush: the earth bursting open at a stone's foot as an agaric comes out.")]
+        public Hakaton.Feel.VfxBurst pitDigOut;
         [Tooltip("The ground giving way (the ambush, the landslide); a stone breaking loose; a boulder or a stone landing.")]
         public Hakaton.Feel.SfxCue pitRumble, pitCrumble, pitCrash;
         [Tooltip("Element stones: the right card; a wrong one. Lightning: the crackle before a strike. Cursed prize: the ghost letting go.")]

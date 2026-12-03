@@ -127,6 +127,8 @@ namespace Hakaton.Expeditions
         public event Action<Vector3> PlayerLaunched;
         /// <summary>Every card landing: the copy and what it hit (the tutorial watches its bush).</summary>
         public event Action<CardCopy, Collider, Vector3> Impacted;
+        /// <summary>The same impact, with the card's definition (its face: name, category line).</summary>
+        public event Action<CardCopy, CardDefinition, Collider, Vector3> ImpactedBy;
         /// <summary>The Return card was used in the cave prologue and the screen is dark: the tutorial takes the player on.</summary>
         public event Action PrologueReturned;
         /// <summary>The cave prologue runs instead of an outing to the valley.</summary>
@@ -518,6 +520,7 @@ namespace Hakaton.Expeditions
             }
             else Debug.LogWarning($"Card '{definition.id}' has no effect asset assigned.", definition);
             Impacted?.Invoke(copy, target, point);
+            ImpactedBy?.Invoke(copy, definition, target, point);
         }
 
         public void OnPlayerLaunched(Vector3 push)
