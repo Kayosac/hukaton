@@ -1929,7 +1929,6 @@ namespace Hakaton.WorldAssembly.EditorTools
 
         static readonly Dictionary<string, (string clip, float volume, float min, float max)> SoundCues = new Dictionary<string, (string, float, float, float)>
         {
-            ["campfire"] = ("Assets/Audio/Sfx/impacts/fire_crackle_loop.wav", .5f, 1.5f, 14),
             ["fire-small"] = ("Assets/Plugins/Retro Arsenal/Sound/Fire/retro_fire_tiny_loop.wav", .3f, 1.5f, 11),
             ["bubbles"] = ("Assets/Plugins/Retro Arsenal/Sound/Misc/retro_bubble_loop.wav", .22f, 1.5f, 10),
             ["hum"] = ("Assets/Audio/Sfx/backroom/magic_hum_loop.wav", .3f, 2, 13),

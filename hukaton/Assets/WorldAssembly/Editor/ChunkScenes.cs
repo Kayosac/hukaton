@@ -59,7 +59,7 @@ namespace Hakaton.WorldAssembly.EditorTools
         public readonly List<Pool> Pools = new List<Pool>();
         /// <summary>Plank decks on posts over water and mud: (line, deck height over the base).</summary>
         public readonly List<(Vector2[] line, float deck)> Boardwalks = new List<(Vector2[], float)>();
-        /// <summary>Places that sound: spot, cue ("campfire", "fire-small", "bubbles", "hum"), height over the ground.</summary>
+        /// <summary>Places that sound: spot, cue ("fire-small", "bubbles", "hum"), height over the ground.</summary>
         public readonly List<(Vector2 at, string cue, float lift)> Sounds = new List<(Vector2, string, float)>();
         public Vector2[] Finds = Array.Empty<Vector2>();
         public Vector2[] Creatures = Array.Empty<Vector2>();
@@ -115,14 +115,6 @@ namespace Hakaton.WorldAssembly.EditorTools
         /// <summary>A ramp 2 m wide (full height over the middle 2 m, gone 2.5 m out): set its middle 0.6 m off the face it climbs.</summary>
         void Slope(Vector2 a, float heightA, Vector2 b, float heightB, float half = 1.5f) =>
             Ramps.Add(new Ramp { A = a, B = b, HeightA = heightA, HeightB = heightB, Half = half, Run = .5f });
-
-        /// <summary>A campfire: flame, a wisp of smoke and its crackle.</summary>
-        void Fire(float x, float y, float scale = 1)
-        {
-            Deco("VFX/Fire/Torch/FireTorch", x, y, 0, .7f * scale, .05f);
-            Deco("VFX/Smoke/Grey/SmokeTinyGrey", x, y, 0, scale, 1.1f);
-            Sounds.Add((V(x, y), "campfire", .4f));
-        }
 
         // ---------- the scenes ----------
 
@@ -272,13 +264,10 @@ namespace Hakaton.WorldAssembly.EditorTools
             Grass = 9; Ferns = 3;
         }
 
-        /// <summary>Someone's camp: a shelter, seats round a fire ring, crates, a fence with a wide gate and a sign at the fork.</summary>
+        /// <summary>Someone's camp: a shelter, two log seats, crates, a fence with a wide gate and a sign at the fork. No campfire (Kayosac).</summary>
         void Camp()
         {
             Put("Structures/FA_ST13_Shelter", 8.6f, 10.4f, 180);
-            Put("Markers/FA_MK16_StoneCircle", 8, 7, 0, .6f);
-            Deco("Deadwood/FA_DW10_SticksLarge", 8, 7, 30, .8f);
-            Fire(8, 7);
             PutScaled("Deadwood/FA_DW01_LogWhole", 5.9f, 7, 0, new Vector3(.8f, .8f, .7f));
             PutScaled("Deadwood/FA_DW01_LogWhole", 10.1f, 6.8f, 10, new Vector3(.8f, .8f, .7f));
             Put("Props/FA_PR13_CrateClosed", 11.4f, 10.8f, 20);
@@ -573,8 +562,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Put("Props/FA_PR02_LanternGround", 20.2f, 14.2f, 0);
             PutScaled("Structures/FA_ST04_Post", 21.6f, 20.4f, 0, new Vector3(1, 3.6f, 1));
             Put("Markers/FA_MK08_ClothLong", 21.6f, 20.4f, 0, 1.4f, 2.8f);
-            Deco("Markers/FA_MK16_StoneCircle", 20.4f, 20.4f, 0, .7f);
-            Fire(20.4f, 20.4f, .9f);
             Trails.Add(new[] { V(19.6f, 1), V(19.6f, 6), V(19.6f, 12), V(14, 18), V(10, 24.6f) });
             Trails.Add(new[] { V(31, 11.4f), V(26, 11.4f), V(21, 12) });
             TreeRing(V(16, 16), 14.4f, 12, .3f);
@@ -1140,7 +1127,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Put("Props/FA_PR13_CrateClosed", 24.4f, 28.4f, 20);
             Put("Props/FA_PR12_SackLarge", 28.4f, 24.6f, 0);
             Put("Props/FA_PR02_LanternGround", 23, 25.8f, 0);
-            Fire(28.2f, 22.2f, .8f);
             foreach (float a in new[] { 10f, 70f, 120f, 160f, 200f, 250f, 290f, 330f })
             {
                 var p = OnCircle(c, 10.6f, a);
