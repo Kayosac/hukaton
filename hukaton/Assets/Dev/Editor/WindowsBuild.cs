@@ -8,8 +8,8 @@ namespace Hakaton.Dev
 {
     /// <summary>
     /// Windows build of the game (menu Hakaton/Build/Windows, or the bridge: invoke Hakaton.Dev.WindowsBuild.Build):
-    /// the scenes of Build Settings into Builds/Windows next to Assets, 64-bit, Hakaton.exe. Copy the whole folder
-    /// to the Windows machine and run Hakaton.exe.
+    /// the scenes of Build Settings into Builds/Windows next to Assets, 64-bit, LURK.exe. Copy the whole folder
+    /// to the Windows machine and run LURK.exe.
     /// </summary>
     static class WindowsBuild
     {
@@ -29,7 +29,7 @@ namespace Hakaton.Dev
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
-                locationPathName = Path.Combine(output, "Hakaton.exe"),
+                locationPathName = Path.Combine(output, PlayerSettings.productName + ".exe"),
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
                 options = BuildOptions.None,

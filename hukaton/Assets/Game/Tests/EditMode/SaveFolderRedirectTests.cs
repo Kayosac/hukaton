@@ -39,6 +39,39 @@ namespace Hakaton.Game.Tests
         }
 
         [Test]
+        public void AProductRenameCopiesOneExistingSlotAndNeverRevivesAnIntentionallyDiscardedSave()
+        {
+            var company = Directory.CreateDirectory(Path.Combine(GameSaveFolder.UseTemporaryForTests("product-rename"), "Studio"));
+            string previous = Path.Combine(company.FullName, "Original", "Hakaton", "hakaton-v1.json");
+            string current = Path.Combine(company.FullName, "LURK", "Hakaton", "hakaton-v1.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(previous));
+            File.WriteAllText(previous, "progress");
+            File.WriteAllText(previous + ".bak", "backup");
+
+            GameSaveFolder.ImportPreviousDesktopSlot(current, company.Name);
+            Assert.That(File.ReadAllText(current), Is.EqualTo("progress"));
+            Assert.That(File.ReadAllText(current + ".bak"), Is.EqualTo("backup"));
+            GameSaveStore.Discard(current);
+            GameSaveFolder.ImportPreviousDesktopSlot(current, company.Name);
+            Assert.That(File.Exists(current) || File.Exists(current + ".bak"), Is.False);
+            Assert.That(File.ReadAllText(previous), Is.EqualTo("progress"));
+        }
+
+        [Test]
+        public void AProductRenameLeavesAmbiguousSlotsAlone()
+        {
+            var company = Directory.CreateDirectory(Path.Combine(GameSaveFolder.UseTemporaryForTests("product-profiles"), "Studio"));
+            foreach (string product in new[] { "First", "Second" })
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(company.FullName, product, "Hakaton"));
+                File.WriteAllText(Path.Combine(folder.FullName, "hakaton-v1.json.bak"), "backup");
+            }
+            string current = Path.Combine(company.FullName, "LURK", "Hakaton", "hakaton-v1.json");
+            GameSaveFolder.ImportPreviousDesktopSlot(current, company.Name);
+            Assert.That(Directory.Exists(Path.GetDirectoryName(current)), Is.False);
+        }
+
+        [Test]
         public void EveryTestThatLoadsTheGameSavesIntoATemporaryFolder()
         {
             string self = nameof(SaveFolderRedirectTests) + ".cs";

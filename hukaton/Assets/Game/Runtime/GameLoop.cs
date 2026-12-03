@@ -367,6 +367,8 @@ namespace Hakaton.Game
             bool loaded = false;
             if (persistProgress)
             {
+                if (!GameSaveFolder.IsRedirected && EditorSaveFile == null)
+                    GameSaveFolder.ImportPreviousDesktopSlot(SavePath, Application.companyName);
                 if (GameSaveStore.Load(SavePath, ValidateSave, out var save, out warning)) loaded = Restore(save);
                 else if (warning != null)
                 {

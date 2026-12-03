@@ -27,6 +27,46 @@ namespace Hakaton.Game
         /// <summary>A test has pointed the save somewhere else.</summary>
         public static bool IsRedirected => Redirect != null;
 
+        /// <summary>A desktop product rename gives Unity a new data directory. Adopt this game's existing slot on first launch.</summary>
+        public static void ImportPreviousDesktopSlot(string destination, string companyName)
+        {
+            var slot = new FileInfo(destination);
+            var folder = slot.Directory;
+            var product = folder?.Parent;
+            var company = product?.Parent;
+            // Web storage is keyed by the hosting URL and doesn't use the company/product directory layout.
+            if (folder == null || folder.Exists || company?.Name != companyName || !company.Exists) return;
+            string staging = null;
+            try
+            {
+                string previous = null;
+                foreach (var sibling in company.EnumerateDirectories())
+                {
+                    string candidate = Path.Combine(sibling.FullName, folder.Name, slot.Name);
+                    if (!File.Exists(candidate) && !File.Exists(candidate + ".bak")) continue;
+                    if (previous != null) return; // Multiple matching profiles: leave the choice to the player.
+                    previous = candidate;
+                }
+                if (previous == null) return;
+                staging = Path.Combine(product.FullName, ".save-import-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(staging);
+                foreach (string suffix in new[] { "", ".bak" })
+                    if (File.Exists(previous + suffix)) File.Copy(previous + suffix, Path.Combine(staging, slot.Name + suffix));
+                Directory.Move(staging, folder.FullName); // Publish the slot and its backup together, without overwriting.
+                staging = null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("Не удалось перенести сохранение предыдущей версии: " + e.Message);
+            }
+            finally
+            {
+                if (staging != null && Directory.Exists(staging))
+                    try { Directory.Delete(staging, true); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            }
+        }
+
         /// <summary>Parent of every test folder: the project's own Temp (wiped when the Editor closes), or the cache in a player.</summary>
         public static string TemporaryRoot
         {

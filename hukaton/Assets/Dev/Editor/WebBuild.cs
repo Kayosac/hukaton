@@ -89,7 +89,8 @@ namespace Hakaton.Dev
                 return $"FAILED {summary.result}, {summary.totalErrors} errors\n" + string.Join("\n", errors);
             }
 
-            File.WriteAllText(Path.Combine(project, "Builds", "Web-report.txt"), Report(report));
+            File.WriteAllText(Path.Combine(project, "Builds", "Web-report.md"),
+                $"# Состав веб-сборки {PlayerSettings.productName}\n\n```text\n{Report(report).TrimEnd()}\n```\n");
             FitPage(Path.Combine(output, "index.html"), Path.Combine(output, "TemplateData", "style.css"));
 
             // The launcher.
@@ -162,17 +163,17 @@ namespace Hakaton.Dev
         }
 
         /// <summary>
-        /// The default page shows the game in a 960 × 600 box: make it fill the browser window on dark ground, call it
-        /// Hakaton, and keep saves between visits (persistent data synced to the browser's storage).
+        /// The default page shows the game in a 960 × 600 box: make it fill the browser window on dark ground, use the
+        /// product name as its title, and keep saves between visits (persistent data synced to the browser's storage).
         /// </summary>
         static void FitPage(string page, string style)
         {
             if (File.Exists(page))
             {
                 string html = File.ReadAllText(page)
-                    .Replace("<title>Unity Web Player | " + PlayerSettings.productName + "</title>", "<title>Hakaton</title>")
+                    .Replace("<title>Unity Web Player | " + PlayerSettings.productName + "</title>", "<title>" + PlayerSettings.productName + "</title>")
                     .Replace("canvas.style.width = \"960px\";\n        canvas.style.height = \"600px\";",
-                        "// Hakaton: the game fills the browser window.\n        document.querySelector(\"#unity-container\").className = \"unity-mobile\";\n        canvas.className = \"unity-mobile\";")
+                        "// The game fills the browser window.\n        document.querySelector(\"#unity-container\").className = \"unity-mobile\";\n        canvas.className = \"unity-mobile\";")
                     .Replace("// config.autoSyncPersistentDataPath = true;", "config.autoSyncPersistentDataPath = true;")
                     .Replace("var canvas = document.querySelector(\"#unity-canvas\");",
                         "var canvas = document.querySelector(\"#unity-canvas\");\n" + RawMouseScript)

@@ -1,4 +1,3 @@
-# Local server for the Hakaton web build when Python is not installed (Windows PowerShell).
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript'; '.wasm' = 'application/wasm';
             '.data' = 'application/octet-stream'; '.json' = 'application/json'; '.css' = 'text/css';

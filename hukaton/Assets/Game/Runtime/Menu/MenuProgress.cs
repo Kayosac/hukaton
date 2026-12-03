@@ -8,7 +8,7 @@ namespace Hakaton.Game
     /// </summary>
     public static class MenuProgress
     {
-        const string TutorialKey = "penus.tutorialCompleted";
+        const string TutorialKey = "lurk.tutorialCompleted";
         static bool? tutorialCompleted;
 
         public static bool TutorialCompleted => tutorialCompleted ??= PlayerPrefs.GetInt(TutorialKey, 0) == 1;

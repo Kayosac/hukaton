@@ -434,7 +434,7 @@ namespace Hakaton.SpecialItems
         }
 
         /// <summary>
-        /// Three cards: a card of the player's current pool stage. <paramref name="rare"/> (card, PENUS, card): a card of
+        /// Three cards: a card of the player's current pool stage. <paramref name="rare"/> (card, LURK, card): a card of
         /// rank III or higher from the whole catalogue, whatever the stage (<see cref="PhoneCardRules"/>), with a brighter
         /// win: the win jingle over the card sound, golden sparkles and confetti, a small punch of the view.
         /// </summary>

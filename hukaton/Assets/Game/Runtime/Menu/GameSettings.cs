@@ -13,8 +13,8 @@ namespace Hakaton.Game
         public const float DefaultMaster = .8f, DefaultMusic = .6f, DefaultEffects = .8f, DefaultSensitivity = 1;
         public const float MinSensitivity = .2f, MaxSensitivity = 3;
         public const bool DefaultShowFps = false;
-        const string MasterKey = "penus.settings.master", MusicKey = "penus.settings.music",
-            EffectsKey = "penus.settings.effects", SensitivityKey = "penus.settings.sensitivity", FpsKey = "penus.settings.fps";
+        const string MasterKey = "lurk.settings.master", MusicKey = "lurk.settings.music",
+            EffectsKey = "lurk.settings.effects", SensitivityKey = "lurk.settings.sensitivity", FpsKey = "lurk.settings.fps";
 
         static bool loaded, showFps;
         static float master, music, effects, sensitivity;

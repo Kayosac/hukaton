@@ -11,8 +11,8 @@ namespace Hakaton.Dev
 {
     /// <summary>
     /// macOS build of the game (menu Hakaton/Build/macOS, or the bridge: invoke Hakaton.Dev.MacBuild.Build):
-    /// the scenes of Build Settings into Builds/macOS/PENUS.app next to Assets, one Universal app for Apple silicon
-    /// and Intel Macs, plus Builds/Hakaton-macOS.zip packed with ditto so the app keeps its executable bit and
+    /// the scenes of Build Settings into Builds/macOS/LURK.app next to Assets, one Universal app for Apple silicon
+    /// and Intel Macs, plus Builds/LURK-macOS.zip packed with ditto so the app keeps its executable bit and
     /// signature. On another Mac: unzip, then the first launch goes through Right click → Open (or System Settings →
     /// Privacy &amp; Security → Open Anyway), because the app is not notarized.
     /// </summary>
@@ -28,11 +28,11 @@ namespace Hakaton.Dev
                 return "FAILED the macOS build module is not installed for this Unity version";
             string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             string output = Path.Combine(project, "Builds", "macOS");
-            string zip = Path.Combine(project, "Builds", "Hakaton-macOS.zip");
+            string zip = Path.Combine(project, "Builds", PlayerSettings.productName + "-macOS.zip");
             if (Directory.Exists(output)) Directory.Delete(output, true);
             if (File.Exists(zip)) File.Delete(zip);
             Directory.CreateDirectory(output);
-            string app = Path.Combine(output, "PENUS.app");
+            string app = Path.Combine(output, PlayerSettings.productName + ".app");
 
             // Universal binary; the user's own setting is put back after the build.
             object previous = SwapArchitecture("x64ARM64");
