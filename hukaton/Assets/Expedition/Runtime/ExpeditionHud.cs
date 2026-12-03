@@ -207,6 +207,10 @@ namespace Hakaton.Expeditions
                 // The outing is over (the fade home): a completed hold must not leave its full ring on screen.
                 if (holdRing) holdRing.enabled = false;
                 holding = false;
+                // Nor the low-health heartbeat and red pulse: home is safe, whatever state the outing ended in.
+                if (world && world.sfx) world.sfx.StopLoop(this);
+                vignetteAmount = 0;
+                if (vignette && vignette.color.a > 0) vignette.color = Color.clear;
                 return;
             }
             float dt = Time.unscaledDeltaTime;
