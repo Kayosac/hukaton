@@ -13,13 +13,13 @@ namespace Hakaton.Expeditions
         [Min(0)] public float healthSeconds = 2.5f;
         [Tooltip("Closer than this the marks shrink with distance, so they never swallow the screen.")]
         [Min(.1f)] public float fullSizeDistance = 7;
-        [Tooltip("Health pip (heart) size in metres at Full Size Distance, the same on every creature whatever its Overhead's scale.")]
-        [Min(.01f)] public float pipMetres = .32f;
-        [Tooltip("Farther than Full Size Distance the pips keep growing up to this factor, so they stay readable on screen.")]
-        [Min(1)] public float pipsMaxGrowth = 1.2f;
 
         // Pips are authored at half size; half a pip's height at size 1 (the 32 px heart, light rim included).
         const float AuthoredSize = .5f, PipHalf = .16f;
+        // Heart size in metres at Full Size Distance, the same on every creature whatever its Overhead's scale; farther
+        // away the hearts keep growing up to PipsMaxGrowth (to 8.4 m), then shrink with distance like the creature.
+        // Constants, not Inspector fields: the 39 prefabs share one look, and a serialized default would not refresh.
+        const float PipMetres = .24f, PipsMaxGrowth = 1.2f;
 
         int alertLevel;
         float healthUntil;
@@ -78,7 +78,7 @@ namespace Hakaton.Expeditions
                 transform.rotation = Quaternion.LookRotation(toMarks);
                 float away = toMarks.magnitude / fullSizeDistance;
                 near = Mathf.Clamp(away, .35f, 1);
-                pipsNear = Mathf.Clamp(away, .35f, pipsMaxGrowth);
+                pipsNear = Mathf.Clamp(away, .35f, PipsMaxGrowth);
             }
             Apply(near, pipsNear);
         }
@@ -110,7 +110,7 @@ namespace Hakaton.Expeditions
             alert.enabled = a > .02f;
             if (pips.Length == 0) return;
             KnowRow();
-            float size = pipMetres / (2 * PipHalf * Mathf.Max(.001f, transform.lossyScale.y));
+            float size = PipMetres / (2 * PipHalf * Mathf.Max(.001f, transform.lossyScale.y));
             float p = Mathf.Max(0, pipsScale.Value) * pipsNear * size, grow = p / AuthoredSize;
             // A single row is centred on the pips actually shown (a 6 HP dog shows 6 of 8).
             float shift = oneRow && shownPips > 0 ? -(pipHomes[0].x + pipHomes[shownPips - 1].x) * .5f : 0;
