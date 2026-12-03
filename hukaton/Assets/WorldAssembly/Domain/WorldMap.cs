@@ -148,7 +148,7 @@ namespace Hakaton.WorldAssembly
 
         /// <summary>
         /// The reward chunk of every landmark within <paramref name="radius"/> m of <paramref name="here"/>, with its
-        /// ground level: read from the district plans alone, so far ones cost no chunk plans (markers, lookouts).
+        /// ground level: read from the district plans alone, so far ones cost no chunk plans.
         /// </summary>
         public List<(ChunkCoord focus, LandmarkKind kind, int level)> LandmarkFoci(ChunkCoord here, float radius)
         {

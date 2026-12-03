@@ -39,8 +39,6 @@ namespace Hakaton.WorldAssembly.Unity
         public AwakenableTree[] trees = new AwakenableTree[0];
         [Tooltip("Places that sound (a campfire, a chimney): the streamer keeps the nearest few looping.")]
         public AmbientSpot[] ambient = new AmbientSpot[0];
-        [Tooltip("High places that show far landmarks for a while.")]
-        public Lookout[] lookouts = new Lookout[0];
         [Tooltip("Rotten swamp: gas vents (the streamer hands them the outing so Fire and Lightning find them).")]
         public GasVent[] gasVents = new GasVent[0];
         [Tooltip("The deepest spot of the chunk's water (local, on its bed): where a sunken chest may lie.")]

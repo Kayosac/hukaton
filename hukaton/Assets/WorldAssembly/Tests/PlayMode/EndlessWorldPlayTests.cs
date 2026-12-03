@@ -613,14 +613,12 @@ namespace Hakaton.WorldAssembly.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheStartIsALookoutAndCampfiresCrackle()
+        public IEnumerator TheStartShowsNoLandmarkMarkersAndCampfiresCrackle()
         {
             var silhouettes = streamer.GetComponent<FarSilhouettes>();
-            yield return WaitFor(() => silhouettes.Revealed, 2);
-            Assert.That(silhouettes.Revealed, Is.True, "the top of the start hill shows far landmarks");
-            Assert.That(silhouettes.MarkerRange, Is.GreaterThan(silhouettes.farRadius));
-            yield return null;
-            Assert.That(world.viewCamera.farClipPlane, Is.GreaterThanOrEqualTo(silhouettes.MarkerRange), "the camera sees as far as the markers");
+            for (int f = 0; f < 10; f++) yield return null;
+            Assert.That(silhouettes.transform.Find("Landmark markers"), Is.Null, "no markers over far landmarks (removed 03.12.2026)");
+            Assert.That(world.viewCamera.farClipPlane, Is.GreaterThanOrEqualTo(silhouettes.farRadius), "the camera sees as far as the silhouettes");
             Assert.That(streamer.RoadsPainted, Is.GreaterThan(0), "roads lead away from the start");
 
             // The nearest camp: its fire loops once the player stands by it.
@@ -885,7 +883,7 @@ namespace Hakaton.WorldAssembly.Tests
                 var eye = hits[0].point + Vector3.up * 1.7f;
                 yield return Shot(dir, "play-walk-" + ++walk, eye, eye + look.normalized * 10 - Vector3.up * .6f);
             }
-            // Far away, looking back at the start: the beacon and mountains through the fog.
+            // Far away, looking back at the start: the mountains through the fog.
             var back = home + new Vector3(140, 0, 0);
             world.motor.Teleport(back + Vector3.up * 20, Quaternion.identity);
             for (int f = 0; f < 60; f++) yield return null;
@@ -1006,7 +1004,7 @@ namespace Hakaton.WorldAssembly.Tests
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
 
         [UnityTest]
-        public IEnumerator TheGreatTreeHasALookoutHollowTrunksLetTheLaneThroughFireOpensTheDeadfall()
+        public IEnumerator TheGreatTreeHasAStairHollowTrunksLetTheLaneThroughFireOpensTheDeadfall()
         {
             var map = streamer.Map;
             float size = map.Rules.ChunkSize;
@@ -1033,7 +1031,7 @@ namespace Hakaton.WorldAssembly.Tests
                 return NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
             }
 
-            // The heart: a stair of shelf fungi up the great tree to its lookout, walked from the ring below.
+            // The heart: a stair of shelf fungi up the great tree to the cap on top, walked from the ring below.
             var heart = Nearest(TileShapes.ForestHeart);
             Assert.That(heart, Is.Not.Null, "a forest's heart within 480 m");
             world.motor.Teleport(Centre(heart) + new Vector3(4.6f, 3, 0), Quaternion.identity);
@@ -1041,8 +1039,9 @@ namespace Hakaton.WorldAssembly.Tests
             Assert.That(streamer.IsLoaded(heart.Coord), Is.True, $"{heart} loads");
             for (int f = 0; f < 40; f++) yield return null;
             var view = ViewAt(heart.Coord);
-            Assert.That(view.lookouts.Length, Is.EqualTo(1), "a lookout on the great tree");
-            var lookout = view.lookouts[0].transform.position;
+            var cap = view.GetComponentsInChildren<Transform>().FirstOrDefault(c => c.name == "Lookout cap");
+            Assert.That(cap, Is.Not.Null, "a cap to stand on at the top of the great tree");
+            var lookout = cap.position + Vector3.up * .15f;
             Assert.That(lookout.y - view.transform.position.y, Is.GreaterThan(6), "high up the tree");
             var ring = view.creatureSockets[0].position;
             Assert.That(Walk(ring, lookout), Is.True, "the stair leads up from the ring");

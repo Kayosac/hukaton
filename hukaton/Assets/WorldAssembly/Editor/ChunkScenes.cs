@@ -61,8 +61,6 @@ namespace Hakaton.WorldAssembly.EditorTools
         public readonly List<(Vector2[] line, float deck)> Boardwalks = new List<(Vector2[], float)>();
         /// <summary>Places that sound: spot, cue ("campfire", "fire-small", "bubbles", "hum"), height over the ground.</summary>
         public readonly List<(Vector2 at, string cue, float lift)> Sounds = new List<(Vector2, string, float)>();
-        /// <summary>Lookouts: standing here shows far landmarks out to this many metres.</summary>
-        public readonly List<(Vector2 at, float radius)> Lookouts = new List<(Vector2, float)>();
         public Vector2[] Finds = Array.Empty<Vector2>();
         public Vector2[] Creatures = Array.Empty<Vector2>();
         /// <summary>Card-only pocket: the reward's spot and the thicket around it or the pillar under it.</summary>
@@ -221,7 +219,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Put("Trees/FA_TR14_KnottyGiant", 9.8f, 6.8f, 120);
             Put("Structures/FA_ST12_Bench", 7.6f, 9, 200);
             Put("Markers/FA_MK06_StoneMarkGroup", 6.4f, 6.2f, 40);
-            Lookouts.Add((V(8.4f, 8), 400));
             Trails.Add(new[] { V(15, 3), V(11.6f, 4.6f), V(8.4f, 8), V(4, 6.4f), V(1, 5.6f) });
             Finds = new[] { V(8.2f, 7.2f), V(13, 12.4f) };
             Creatures = new[] { V(12.6f, 3.6f), V(3.2f, 3.4f) };
@@ -398,7 +395,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Bumps.Add(new Bump { Centre = V(4.2f, 11.6f), Radius = .9f, Height = 1.3f, Run = .4f });
             Bumps.Add(new Bump { Centre = V(12, 4.4f), Radius = .8f, Height = 1.1f, Run = .4f });
             Pocket = V(8, 8);
-            Lookouts.Add((V(8, 8), 500));
             Put("Markers/FA_MK09_ClothPennants", 8.6f, 7.4f, 30, 1, 0);
             Put("Trees/FA_TR10_DeadBare", 11.6f, 11.8f, 200);
             Put("Rocks/FA_RK06_BoulderSplit", 4.2f, 11.6f, 10, .8f, -.3f);
@@ -461,7 +457,7 @@ namespace Hakaton.WorldAssembly.EditorTools
             centre + new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad)) * radius;
 
         /// <summary>
-        /// The start: a hill 9 m high over 3 × 3 chunks with the beacon on top and a view all round. Trails run down to
+        /// The start: a hill 9 m high over 3 × 3 chunks with a view all round from the top. Trails run down to
         /// the middle of every side; crags and a rock lip on the slopes, old trees round the foot.
         /// </summary>
         void StartHill()
@@ -480,14 +476,10 @@ namespace Hakaton.WorldAssembly.EditorTools
             Trails.Add(new[] { c, V(33, 24.6f), V(40, 23.4f), V(47, 24) });
             Trails.Add(new[] { c, V(24.6f, 15), V(23.4f, 8), V(24, 1) });
             Trails.Add(new[] { c, V(15, 24.4f), V(9.6f, 24.2f), V(1, 24) });
-            // The top: beacon behind the start, a ring of stones, a bench to look out from.
-            PutScaled("Structures/FA_ST04_Post", 24, 20.4f, 0, new Vector3(1.4f, 9, 1.4f));
-            Put("Props/FA_PR01_LanternHanging", 24, 20.4f, 0, 2.2f, 13);
+            // The top: a ring of stones, a bench to look out from (no beacon since 03.12.2026).
             Deco("Markers/FA_MK16_StoneCircle", 24, 24, 0, 1.4f);
             Put("Structures/FA_ST12_Bench", 27.2f, 26.2f, 225);
             Put("Markers/FA_MK06_StoneMarkGroup", 20.6f, 27, 30);
-            // The view from the top: every landmark for a long way round shows its marker.
-            Lookouts.Add((V(24, 24.4f), 600));
             Put("Markers/FA_MK09_ClothPennants", 21, 21, 45);
             Put("Markers/FA_MK01_SignArrow", 26.4f, 21.2f, 135);
             foreach (var crag in Bumps) Put("Rocks/FA_RK08_RocksTallGroup", crag.Centre.x, crag.Centre.y, crag.Centre.x * 31, crag.Radius * .85f, -.4f);
@@ -515,7 +507,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Put("Markers/FA_MK08_ClothLong", 22.6f, 21.4f, 0, 1.3f, 2.6f);
             PutScaled("Structures/FA_ST04_Post", 22.6f, 21.4f, 0, new Vector3(1, 3.4f, 1));
             Put("Structures/FA_ST12_Bench", 19, 18, 160);
-            Lookouts.Add((V(19.6f, 17.4f), 600));
             TreeRing(c, 14.2f, 12, .5f);
             Finds = new[] { V(17.6f, 18.6f), V(5.2f, 26.6f) };
             Creatures = new[] { V(21.6f, 17.8f), V(8.4f, 9.4f) };
@@ -601,7 +592,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Bumps.Add(new Bump { Centre = V(4, 12), Radius = 1, Height = 1.4f, Run = .4f });
             Bumps.Add(new Bump { Centre = V(12.4f, 4.4f), Radius = .9f, Height = 1.2f, Run = .4f });
             Pocket = V(8, 8.4f);
-            Lookouts.Add((V(8, 8.4f), 550));
             PutScaled("Structures/FA_ST04_Post", 8.7f, 9, 0, new Vector3(.9f, 1.8f, .9f));
             Put("Markers/FA_MK08_ClothLong", 8.7f, 9, 0, 1.2f, 1.2f);
             Deco("Structures/FA_ST09_BridgeDamaged", 10.6f, 9.6f, 70, .8f);
@@ -800,7 +790,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             Put("Props/FA_PR02_LanternGround", 14.4f, 18.4f, 0);
             Deco("Structures/FA_ST14_StoneWallRuin", 15.6f, 19, 180, .9f, -.4f);
             Deco("Structures/FA_ST14_StoneWallRuin", 17.6f, 15.8f, 270, .9f, -.4f);
-            Lookouts.Add((V(15, 14.6f), 650));
             // Rocks and old trees on the tiers.
             // The first tier's ring is the way round: rocks and trees stand on the second tier's corners instead.
             Put("Rocks/FA_RK08_RocksTallGroup", 10.4f, 21.6f, 40, .6f, -.3f);
@@ -1295,7 +1284,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             foreach (var prop in Props) if (!prop.NoCollider && Vector2.Distance(p, prop.At) < 1.4f * prop.Scale.x) return true;
             foreach (var spot in Finds) if (Vector2.Distance(p, spot) < .9f) return true;
             if (OnBoardwalk(p, 1.4f) || OnRamp(p, 1)) return true;
-            foreach (var l in Lookouts) if (Vector2.Distance(p, l.at) < 1.2f) return true;
             return false;
         }
 

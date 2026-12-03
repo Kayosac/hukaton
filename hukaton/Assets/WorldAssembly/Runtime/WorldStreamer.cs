@@ -178,7 +178,6 @@ namespace Hakaton.WorldAssembly.Unity
             // editor, several times that in a browser).
             Stream(player.position, Application.platform == RuntimePlatform.WebGLPlayer ? 1 : loadsPerFrame);
             Ambience();
-            LookOut();
         }
 
         // ---------- roads ----------
@@ -336,13 +335,12 @@ namespace Hakaton.WorldAssembly.Unity
             return mesh;
         }
 
-        // ---------- places that sound, lookouts ----------
+        // ---------- places that sound ----------
 
         [Tooltip("At most this many places sound at once (each takes one of the sound player's sources).")]
         [Min(0)] public int ambientVoices = 2;
         readonly List<AmbientSpot> sounding = new List<AmbientSpot>();
         readonly List<(float distance, AmbientSpot spot)> heard = new List<(float, AmbientSpot)>();
-        FarSilhouettes silhouettes;
 
         /// <summary>The nearest few places in earshot loop through the expedition's sound player; the rest are quiet.</summary>
         void Ambience()
@@ -386,31 +384,6 @@ namespace Hakaton.WorldAssembly.Unity
                 if (sfx) sfx.StopLoop(spot);
                 sounding.Remove(spot);
             }
-        }
-
-        /// <summary>Standing by a lookout shows the far landmarks for a while (and chimes once when it starts).</summary>
-        void LookOut()
-        {
-            if (!silhouettes) silhouettes = GetComponent<FarSilhouettes>();
-            if (!silhouettes) return;
-            var at = player.position;
-            foreach (var entry in loaded.Values)
-                foreach (var lookout in entry.view.lookouts)
-                {
-                    if (!lookout) continue;
-                    var d = at - lookout.transform.position;
-                    if (Mathf.Abs(d.y) > 3) continue;
-                    d.y = 0;
-                    if (d.sqrMagnitude > lookout.reach * lookout.reach) continue;
-                    bool fresh = !silhouettes.Revealed;
-                    silhouettes.Reveal(lookout.revealRadius, lookout.seconds);
-                    if (fresh && world)
-                    {
-                        if (world.sfx && content && content.lookoutCue) world.sfx.Play(content.lookoutCue);
-                        world.Announce("С высоты видны дальние ориентиры", 3);
-                    }
-                    return;
-                }
         }
 
         // ---------- streaming ----------

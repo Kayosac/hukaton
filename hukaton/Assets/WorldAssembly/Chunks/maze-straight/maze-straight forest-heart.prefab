@@ -317,7 +317,6 @@ Transform:
   - {fileID: 5112056785619781332}
   - {fileID: 7979897366321491}
   - {fileID: 6362680369483217088}
-  - {fileID: 6733003815122464578}
   m_Father: {fileID: 4775640810092071369}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &542491104412417188
@@ -1161,53 +1160,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 2, y: 0.25, z: 0.86890393}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!1 &2555515819396558341
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 6733003815122464578}
-  - component: {fileID: 7238950774996620333}
-  m_Layer: 0
-  m_Name: Lookout
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &6733003815122464578
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2555515819396558341}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16675663, y: 6.218107, z: 3.3959084}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8750884364552782189}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7238950774996620333
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2555515819396558341}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 72b7d6772672049fda84132f5a463b57, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hakaton.WorldAssembly::Hakaton.WorldAssembly.Unity.Lookout
-  reach: 3.5
-  revealRadius: 650
-  seconds: 90
 --- !u!1 &2728433161550943449
 GameObject:
   m_ObjectHideFlags: 0
@@ -5448,8 +5400,6 @@ MonoBehaviour:
   - {fileID: 9012213083735454419}
   - {fileID: 975579294739780833}
   ambient: []
-  lookouts:
-  - {fileID: 7238950774996620333}
   gasVents: []
   hasSunkenSpot: 0
   sunkenSpot: {x: 0, y: 0, z: 0}

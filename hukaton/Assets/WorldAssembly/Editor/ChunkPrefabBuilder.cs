@@ -138,7 +138,6 @@ namespace Hakaton.WorldAssembly.EditorTools
                 ForestWalls(go.transform, terrain, rng);
                 if (terrain.Forest.Deadfall && terrain.Forest.Alcove.HasValue) obstacles.Add(DeadfallPiece(go.transform, terrain, rng));
                 if (terrain.Forest.Hollow) HollowTrunk(go.transform, terrain);
-                view.lookouts = go.GetComponentsInChildren<Lookout>();
             }
             else if (shape.Kind == ShapeKind.Maze) StoneWalls(go.transform, terrain, rng);
             if (terrain.Scene != null) ScenePieces(go.transform, terrain, rng, obstacles);
@@ -158,7 +157,7 @@ namespace Hakaton.WorldAssembly.EditorTools
 
             if (shape.Id == Landmarks.StartHill.PartId(1, 1))
             {
-                // The top of the start hill, facing north; the beacon stands behind (a prop of the hill's scene).
+                // The top of the start hill, facing north.
                 var pose = new GameObject("Departure pose").transform;
                 pose.SetParent(go.transform, false);
                 pose.localPosition = new Vector3(0, GroundY(terrain, new Vector2(8, 8.6f)) + .1f, .6f);
@@ -1586,10 +1585,6 @@ namespace Hakaton.WorldAssembly.EditorTools
                 var spot = At(top + .25f, radius + .9f);
                 lantern.transform.localPosition = new Vector3(spot.x - 8, h0 + rise, spot.y - 8);
             }
-            var lookout = new GameObject("Lookout");
-            lookout.transform.SetParent(stair, false);
-            lookout.transform.localPosition = new Vector3(platform.x - 8, h0 + rise, platform.y - 8);
-            lookout.AddComponent<Lookout>().revealRadius = 650;
             stair.SetParent(tree, true);
         }
 
@@ -1969,7 +1964,7 @@ namespace Hakaton.WorldAssembly.EditorTools
             return cue;
         }
 
-        /// <summary>The scene's places that sound and its lookouts, in this part.</summary>
+        /// <summary>The scene's places that sound, in this part.</summary>
         static void Places(ChunkView view, TileTerrain t)
         {
             var scene = t.Scene;
@@ -1989,19 +1984,6 @@ namespace Hakaton.WorldAssembly.EditorTools
                 ambient.Add(spot);
             }
             view.ambient = ambient.ToArray();
-            var lookouts = new List<Lookout>();
-            foreach (var (at, radius) in scene.Lookouts)
-            {
-                if (!t.InPart(at)) continue;
-                var local = t.Local(at);
-                var go = new GameObject("Lookout");
-                go.transform.SetParent(group, false);
-                go.transform.localPosition = new Vector3(local.x - 8, GroundY(t, local), local.y - 8);
-                var lookout = go.AddComponent<Lookout>();
-                lookout.revealRadius = radius;
-                lookouts.Add(lookout);
-            }
-            view.lookouts = lookouts.ToArray();
         }
 
         /// <summary>Height of whatever stands under a canonical point in the chunk being built (a deck over water), or the ground.</summary>
@@ -3055,23 +3037,6 @@ namespace Hakaton.WorldAssembly.EditorTools
 
         // ---------- content ----------
 
-        /// <summary>The chime a lookout plays when it shows the far landmarks (made once).</summary>
-        static SfxCue LookoutCue()
-        {
-            string path = $"{CueFolder}/world_lookout.asset";
-            var cue = AssetDatabase.LoadAssetAtPath<SfxCue>(path);
-            if (cue) return cue;
-            Directory.CreateDirectory(CueFolder);
-            cue = ScriptableObject.CreateInstance<SfxCue>();
-            cue.clips = new[] { AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Plugins/Retro Arsenal/Sound/Misc/retro_bling.wav") };
-            cue.volume = .55f;
-            cue.pitch = new Vector2(1, 1);
-            cue.spatialBlend = 0;
-            cue.cooldown = 1;
-            AssetDatabase.CreateAsset(cue, path);
-            return cue;
-        }
-
         /// <summary>Asset ids of the common, the special (was Assets/Game/Prefabs/Trophy …) and the crystal find prefab.</summary>
         const string CommonFind = "e63587611541a43df91765f109770ab8", SpecialFind = "3ce5eb435103343309e6c134c49adce5",
             CrystalFind = "efbf809b7e0ce489daf3213edd5297e6";
@@ -3106,7 +3071,6 @@ namespace Hakaton.WorldAssembly.EditorTools
             const string sparkle = "Assets/Plugins/Retro Arsenal/Prefabs/Environment/Sparkle/Mini/";
             content.hardGlow = AssetDatabase.LoadAssetAtPath<GameObject>(sparkle + "SparkleMiniYellowLoop.prefab");
             content.crystalGlow = AssetDatabase.LoadAssetAtPath<GameObject>(sparkle + "SparkleMiniPurpleLoop.prefab");
-            content.lookoutCue = LookoutCue();
             content.roadMaterial = GroundMat("OA_Ground_Path");
             content.creatures.Clear();
             foreach (var id in CreatureThemes.AllCreatures())

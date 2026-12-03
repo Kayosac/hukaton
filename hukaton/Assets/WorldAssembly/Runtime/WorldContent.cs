@@ -52,8 +52,6 @@ namespace Hakaton.WorldAssembly.Unity
 
         [Tooltip("Ground of the roads between landmarks (the world's path ground).")]
         public Material roadMaterial;
-        [Tooltip("Played once when a lookout shows the far landmarks.")]
-        public Hakaton.Feel.SfxCue lookoutCue;
 
         [Header("Chests")]
         [Tooltip("Treasure chests of the endless world by ring (0 centre, 1 middle, 2 far): the chance a chunk has one and its tier. Richer further out.")]
