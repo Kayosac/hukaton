@@ -63,6 +63,9 @@ namespace Hakaton.Expeditions
         void Record()
         {
             if (recorded) return;
+            // The finds placed in the Old Apiary lost the reference to their own body. Left unset, the interpolated
+            // body pulled a moved find back to its spot on the next physics step.
+            if (!body) body = GetComponent<Rigidbody>();
             origin = transform.position;
             rotation = transform.rotation;
             recorded = true;
@@ -133,7 +136,12 @@ namespace Hakaton.Expeditions
             var point = spawnPoints != null && spawnPoints.Length > 0 ? spawnPoints[random.Next(spawnPoints.Length)] : null;
             transform.SetPositionAndRotation(point ? point.position : origin, point ? point.rotation : rotation);
             if (wander > 0) Wander(random);
-            if (body) { body.position = transform.position; body.rotation = transform.rotation; body.linearVelocity = body.angularVelocity = Vector3.zero; }
+            if (body)
+            {
+                body.position = transform.position;
+                body.rotation = transform.rotation;
+                if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
+            }
             if (visual) visual.localScale = Vector3.one;
             gameObject.SetActive(guaranteed || random.NextDouble() < spawnChance);
         }
