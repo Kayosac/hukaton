@@ -23,6 +23,8 @@ namespace Hakaton.ShopBlockout
         [Header("First-use hint")]
         [Tooltip("The «Потяни меня» sign (its origin is where it hangs from).")]
         public Transform sign;
+        [Tooltip("The lettering fades together with the wooden sign on the first pull.")]
+        public CanvasGroup signLettering;
         [Tooltip("Renderers whose hint outline pulses while the sign hangs.")]
         public SpriteRenderer[] outlined = new SpriteRenderer[0];
         [Min(.05f)] public float vanishSeconds = .5f;
@@ -98,6 +100,7 @@ namespace Hakaton.ShopBlockout
 
         void ShowHint(float scale, float alpha, float outline)
         {
+            if (signLettering) signLettering.alpha = Mathf.Clamp01(alpha);
             if (sign)
             {
                 sign.localScale = signScale * Mathf.Max(0, scale);

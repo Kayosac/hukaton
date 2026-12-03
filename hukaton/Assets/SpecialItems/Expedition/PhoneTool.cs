@@ -59,6 +59,7 @@ namespace Hakaton.SpecialItems
         [Tooltip("Empty to full: the battery's five drawings.")]
         public Sprite[] batteryLevels = new Sprite[5];
         public Image bet;
+        public TMP_Text betAmount;
         public RectTransform tabKey;
 
         [Header("Win and jackpot")]
@@ -102,6 +103,7 @@ namespace Hakaton.SpecialItems
         // The way in or out: 0 away, 1 in place.
         float slide;
         Color betColour = Color.white;
+        Color betInk = Color.white;
 
         PhoneSettings Settings => Items ? Items.phone : null;
         public override bool IsOut => state != State.Hidden && state != State.Stowing;
@@ -126,6 +128,7 @@ namespace Hakaton.SpecialItems
             ringOwner = new GameObject("Phone ring sound owner");
             ringOwner.transform.SetParent(transform, false);
             if (bet) betColour = bet.color;
+            if (betAmount) betInk = betAmount.color;
             HideAll();
         }
 
@@ -628,6 +631,7 @@ namespace Hakaton.SpecialItems
 
         void RefreshReelsScreen()
         {
+            if (betAmount && Settings) betAmount.text = Settings.bet.ToString();
             if (!battery || batteryLevels == null || batteryLevels.Length == 0) return;
             int top = batteryLevels.Length - 1;
             int level = charges <= 0 ? 0 : Mathf.Clamp(Mathf.CeilToInt(top * charges / (float)Mathf.Max(1, capacity)), 1, top);
@@ -652,13 +656,16 @@ namespace Hakaton.SpecialItems
 
         IEnumerator BlinkBet()
         {
-            if (!bet) yield break;
+            var warning = new Color(1, .35f, .3f);
             for (int i = 0; i < 6; i++)
             {
-                bet.color = i % 2 == 0 ? new Color(1, .35f, .3f, betColour.a) : betColour;
+                bool flash = i % 2 == 0;
+                if (bet) bet.color = flash ? betColour * warning : betColour;
+                if (betAmount) betAmount.color = flash ? betInk * warning : betInk;
                 yield return new WaitForSeconds(.08f);
             }
-            bet.color = betColour;
+            if (bet) bet.color = betColour;
+            if (betAmount) betAmount.color = betInk;
         }
 
         IEnumerator PressKey()

@@ -14,6 +14,8 @@ namespace Hakaton.Computer
         [TextArea] public string text = "";
         [Tooltip("The picture's frames (two blink in turn; one stays still; none hides the picture).")]
         public Sprite[] frames = Array.Empty<Sprite>();
+        [Tooltip("Editable text laid over the picture, in the same pixel coordinates.")]
+        public PcAdLettering lettering;
         [Tooltip("The window's 9-slice frame; empty keeps the prefab's.")]
         public Sprite skin;
         [Tooltip("Window size in PC pixels; zero keeps the prefab's.")]
@@ -58,6 +60,8 @@ namespace Hakaton.Computer
         public Vector2 Drift { get; set; }
 
         Sprite[] frames = Array.Empty<Sprite>();
+        PcAdLettering lettering;
+        int shownFrame = -1;
         float clock, collapseAt = -1;
         Vector2 closeAt, fakeAt, yesAt, noAt;
         float titleWidth;
@@ -89,10 +93,18 @@ namespace Hakaton.Computer
         {
             ReadPlaces();
             Tricks = tricks;
+            if (lettering)
+            {
+                lettering.gameObject.SetActive(false);
+                Destroy(lettering.gameObject);
+                lettering = null;
+            }
+            frames = ad?.frames ?? Array.Empty<Sprite>();
+            shownFrame = -1;
+            clock = 0;
             if (ad != null)
             {
                 if (title) title.text = ad.title ?? "";
-                // Ads with all their words baked into the picture have no text: the text block goes.
                 if (body)
                 {
                     body.text = ad.text ?? "";
@@ -100,12 +112,14 @@ namespace Hakaton.Computer
                 }
                 if (frame && ad.skin) frame.sprite = ad.skin;
                 if (ad.size.x > 0 && ad.size.y > 0) Rect.sizeDelta = ad.size;
-                frames = ad.frames ?? Array.Empty<Sprite>();
+                if (picture && ad.lettering && frames.Length > 0 && frames[0])
+                    lettering = Instantiate(ad.lettering, picture.rectTransform, false);
             }
             if (picture)
             {
-                picture.enabled = frames.Length > 0 && frames[0];
-                if (picture.enabled) picture.sprite = frames[0];
+                bool hasPicture = frames.Length > 0 && frames[0];
+                picture.enabled = hasPicture && !(lettering && lettering.background);
+                if (hasPicture) ShowFrame(0);
             }
             bool fake = (tricks & PcPopupTrick.FakeClose) != 0 && fakeCloseButton;
             if (fakeCloseButton) fakeCloseButton.gameObject.SetActive(fake);
@@ -165,8 +179,16 @@ namespace Hakaton.Computer
             }
             if (!picture || frames.Length < 2) return;
             clock += dt;
-            int index = (int)(clock / frameSeconds) % frames.Length;
-            if (frames[index] && picture.sprite != frames[index]) picture.sprite = frames[index];
+            ShowFrame((int)(clock / frameSeconds) % frames.Length);
+        }
+
+        void ShowFrame(int index)
+        {
+            if (shownFrame == index || !frames[index]) return;
+            shownFrame = index;
+            var surface = lettering && lettering.background ? lettering.background : picture;
+            surface.sprite = frames[index];
+            if (lettering) lettering.ShowFrame(index);
         }
 
         public void OnPointerDown(PointerEventData eventData) => Pressed?.Invoke(this);
