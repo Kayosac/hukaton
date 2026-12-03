@@ -65,6 +65,7 @@ namespace Hakaton.WorldAssembly.Unity
             public readonly List<GameObject> patch = new List<GameObject>();
             public BeastBrawl brawl;
             public Oddity oddity;
+            public CraterPit pit;
         }
 
         sealed class Memory
@@ -91,6 +92,7 @@ namespace Hakaton.WorldAssembly.Unity
             public ChestMimic.Snapshot? mimic;
             public BeastBrawl.Save brawl;
             public Oddity.State? oddity;
+            public CraterPit.Save? pit;
         }
 
         const int PocketIndex = 1000;
@@ -599,6 +601,7 @@ namespace Hakaton.WorldAssembly.Unity
             SpawnWisp(entry);
             SpawnEvent(entry, mem);
             SpawnCreatures(entry, mem);
+            SpawnPit(entry, mem);
             LayPatches(entry);
             // The patches are laid again the same way: what was broken stays broken, what was moved lies where it was left.
             for (int i = 0; i < entry.patch.Count && mem != null; i++)
@@ -1088,6 +1091,74 @@ namespace Hakaton.WorldAssembly.Unity
             return loot;
         }
 
+        /// <summary>The loot index of an element stone's find (CraterPit): past any the plan can make.</summary>
+        const int PitBonusIndex = 950;
+        /// <summary>Creature indices of what a pit lets out: past any group of the plan.</summary>
+        const int PitCreatureIndex = 1000;
+
+        /// <summary>
+        /// A crater's focus part: its pit (CraterPit). The prize lies on the scene's first find spot near the bottom
+        /// (rule one: always there); the pit adds one twist from the seed and remembers having gone off.
+        /// </summary>
+        void SpawnPit(Loaded entry, Memory mem)
+        {
+            var plan = entry.plan;
+            if (!content || !world || plan.Shape.Kind != ShapeKind.Landmark) return;
+            var (kind, i, j) = Landmarks.Parse(plan.Shape.Id);
+            if (kind.Id != "crater" || !kind.HasFocus || i != kind.FocusI || j != kind.FocusJ) return;
+            WorldLoot prize = null;
+            foreach (var (index, loot) in entry.loot)
+                if (index < plan.Loot.Count && plan.Loot[index] != "find") { prize = loot; break; }
+            var twist = CraterPit.ForcedTwist ?? CraterPit.Pick(Hash.Unit(Seed, Salt.Loot, plan.Coord.X, plan.Coord.Y, 31));
+            var pit = entry.view.gameObject.AddComponent<CraterPit>();
+            int let = 0;
+            pit.Begin(world, content, twist, prize, plan.Ring, Pick(plan.Coord, 31), mem?.pit,
+                (at, radius, name) => NamedNear(at, radius, name),
+                (role, at, pick) =>
+                {
+                    var prefab = content.Creature(role, pick);
+                    if (!prefab) return null;
+                    var creature = Instantiate(prefab, at, Quaternion.identity, entry.view.transform);
+                    creature.world = world;
+                    creature.spawnPoints = null;
+                    creature.ResetForOuting(null);
+                    entry.creatures.Add((PitCreatureIndex + let++, creature));
+                    world.creatures.Add(creature);
+                    return creature;
+                },
+                (id, at, pick) =>
+                {
+                    var socket = new GameObject("Pit find").transform;
+                    socket.SetParent(entry.view.transform, false);
+                    socket.position = at;
+                    var loot = PlaceLoot(id, socket, pick);
+                    if (loot) entry.loot.Add((PitBonusIndex, loot));
+                    return loot;
+                });
+            entry.pit = pit;
+        }
+
+        /// <summary>The loaded chunks' scene objects whose name has <paramref name="name"/> in it, within a radius (seen from above).</summary>
+        List<Transform> NamedNear(Vector3 at, float radius, string name)
+        {
+            var found = new List<Transform>();
+            foreach (var entry in loaded.Values)
+            {
+                if (!entry.view) continue;
+                var centre = entry.view.transform.position;
+                if (new Vector2(centre.x - at.x, centre.z - at.z).magnitude > radius + Size) continue;
+                foreach (var t in entry.view.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t.name.Contains(name)) continue;
+                    // The scene object itself, not a child of it with a like name.
+                    if (t.parent && t.parent.name.Contains(name)) continue;
+                    var d = t.position - at;
+                    if (new Vector2(d.x, d.z).magnitude <= radius) found.Add(t);
+                }
+            }
+            return found;
+        }
+
         /// <summary>
         /// The chunk's creature groups: each group round one of the chunk's creature sockets, the leader on it and the
         /// rest in a loose ring on the navigation. Remembered creatures come back as left; dead ones stay dead.
@@ -1229,6 +1300,7 @@ namespace Hakaton.WorldAssembly.Unity
                 if (entry.chest && entry.chest.TryGetComponent<ChestMimic>(out var mimic)) mem.mimic = mimic.Capture();
                 if (entry.brawl) mem.brawl = entry.brawl.Capture();
                 if (entry.oddity) mem.oddity = entry.oddity.Capture();
+                if (entry.pit) mem.pit = entry.pit.Capture();
                 foreach (var (index, creature) in entry.creatures)
                     mem.creatures[index] = creature && creature.gameObject.activeSelf && creature.Alive
                         ? (true, creature.Health, creature.transform.position)

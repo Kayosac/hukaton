@@ -105,6 +105,11 @@ namespace Hakaton.Expeditions
 
         public int Health { get; private set; }
         public bool Alive => Health > 0 && !dying;
+        /// <summary>
+        /// Nothing hurts it (a crater pit's cursed prize, CraterPit): hits flash and shove it, its health stays.
+        /// Set from code for one life only, never saved.
+        /// </summary>
+        [System.NonSerialized] public bool undying;
         public CreatureState State { get; private set; }
         /// <summary>Presentation modules clear their per-encounter state when this saved creature is reused.</summary>
         public event System.Action OutingReset;
@@ -791,6 +796,13 @@ namespace Hakaton.Expeditions
         public void Damage(int amount, Vector3 impulse, Vector3 point, float burnSeconds, DamageKind kind)
         {
             if (!Alive) return;
+            if (undying)
+            {
+                flashUntil = Time.time + .1f;
+                squash.Kick(-6);
+                if (impulse.sqrMagnitude > 0) CardPhysics.Push(body, impulse);
+                return;
+            }
             // In its shell or under the ground nothing reaches it (WorldCreature.Tricks.cs).
             if (InShell) { ShellKnock(point); return; }
             if (burrowed && sunk >= .6f) return;
