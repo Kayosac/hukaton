@@ -277,6 +277,10 @@ namespace Hakaton.Backroom
             rect.pivot = new Vector2(s > 0 ? 0 : 1, .5f);
             rect.anchoredPosition = new Vector2(s * 8, 0);
             price.alignment = s > 0 ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight;
+            // white with a black outline, so it does not melt into the yellow plate
+            price.color = Color.white;
+            price.outlineWidth = .28f;
+            price.outlineColor = Color.black;
         }
 
         public void OnPointerClick(PointerEventData eventData)

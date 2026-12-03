@@ -113,10 +113,8 @@ namespace Hakaton.Backroom
         [TextArea] public string askToBuy = "{0} за {1} {2}. Берёшь, партнёр?";
         [TextArea] public string[] declineLines = { "Как знаешь, партнёр.", "Передумаешь — я тут.", "Ну и ладно. Полежит, не испортится." };
         public string yesLabel = "Беру", noLabel = "Не надо";
-        [Tooltip("Seconds between his remarks on the special items under the pointer, and before the same item again.")]
-        [Min(0)] public float hoverLineEvery = 7, sameItemAgain = 25;
-        [Tooltip("How long the pointer rests on a special item before he says something about it.")]
-        [Min(0)] public float hoverRest = .45f;
+        /// <summary>How long the pointer rests on a special item before he says something about it (passing over does not count).</summary>
+        const float HoverRest = .15f;
         /// <summary>His remarks on an item under the pointer type this many times faster than his other lines.</summary>
         public const float HoverTypeSpeed = 2.6f;
 
@@ -205,8 +203,7 @@ namespace Hakaton.Backroom
         SpecialItemOfferView remarkOn;
         AudioSource remarkVoice;
         Coroutine remarkFade;
-        float restingSince, nextHoverLine;
-        readonly Dictionary<string, float> hoverSaidAt = new Dictionary<string, float>();
+        float restingSince;
         readonly Dictionary<string, int> hoverNext = new Dictionary<string, int>();
         float lineUntil;
         int lineSeed, talkEndedFrame = -1;
@@ -488,9 +485,9 @@ namespace Hakaton.Backroom
         }
 
         /// <summary>
-        /// Now and then, when the pointer rests on a special item, he drops a line about it (its <see cref="SpecialItemDefinition.hoverLines"/>
-        /// in turn): never over another line or a talk, not more often than <see cref="hoverLineEvery"/>, the same item
-        /// not again before <see cref="sameItemAgain"/>.
+        /// Every time the pointer comes to rest on a special item he drops a line about it (its
+        /// <see cref="SpecialItemDefinition.hoverLines"/> in turn), over any short line of his; never during a talk, the
+        /// bought item's show or the «берёшь?» question.
         /// </summary>
         void HoverLine()
         {
@@ -498,14 +495,13 @@ namespace Hakaton.Backroom
             if (!view || !view.Hovering || !view.Item) { restingOn = null; return; }
             var item = view.Item;
             float now = Time.unscaledTime;
-            if (now - restingSince < hoverRest || now < nextHoverLine || lineUntil > 0 && now < lineUntil) return;
+            if (now - restingSince < HoverRest) return;
             if (inspecting || itemShown || confirming || item.hoverLines == null || item.hoverLines.Length == 0) return;
-            if (hoverSaidAt.TryGetValue(item.id, out float said) && now - said < sameItemAgain) return;
             hoverNext.TryGetValue(item.id, out int next);
             hoverNext[item.id] = next + 1;
-            hoverSaidAt[item.id] = now;
-            nextHoverLine = now + hoverLineEvery;
             restingOn = null;
+            // the same line again is typed again, from its first letter
+            if (bubble) bubble.ForgetLine();
             Say(item.hoverLines[next % item.hoverLines.Length], false, false, HoverTypeSpeed);
             remarkOn = view;
             if (voice != null && voice.Length > 0) Remark(voice[(lineSeed++ * 3 + 1) % voice.Length]);
