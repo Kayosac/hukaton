@@ -670,7 +670,7 @@ namespace Hakaton.Expeditions
         // in beats (a heart a beat, at most DrownBeats beats) with a hurt sound, a kick and a gasp of bubbles each, and
         // the view sinks into the dark. Timings are here, not in the settings asset, so they can be tuned by feel.
         // The body goes under fast (the eyes below the surface within about a second), then drifts down slowly.
-        const float DrownFirstBeat = .7f, DrownBeatEvery = .6f, DrownAfterLastBeat = .7f, DrownSinkFast = 3f, DrownSinkSlow = .35f;
+        const float DrownFirstBeat = .7f, DrownBeatEvery = .6f, DrownAfterLastBeat = .7f, DrownSinkFast = 3f, DrownSinkSlow = .35f, DrownSinkDepth = 2.6f;
         const int DrownBeats = 5;
 
         DrowningOverlay drowningView;
@@ -699,6 +699,10 @@ namespace Hakaton.Expeditions
             hand.ScatterAll(settings.drownCardsSpeed, 1.2f, viewCamera.transform);
             float time = 0, nextBeat = DrownFirstBeat;
             int beat = 0;
+            float startY = motor.transform.position.y;
+            var controller = motor.characterController;
+            bool controllerWasOn = controller && controller.enabled;
+            if (sinking && controller) controller.enabled = false;
             float start = fade ? fade.Amount : 0;
             while (time < total)
             {
@@ -716,9 +720,16 @@ namespace Hakaton.Expeditions
                 if (time >= total - DrownAfterLastBeat * .6f) dark = Mathf.Lerp(dark, 1, Mathf.Clamp01((time - (total - DrownAfterLastBeat * .6f)) / (DrownAfterLastBeat * .6f)));
                 if (fade) fade.Set(Mathf.Max(start, dark), settings.drownColour);
                 if (sinking && motor.ExternalOwner == (IExternalMotorControl)this)
-                    motor.MoveExternally(Vector3.down * Mathf.Lerp(DrownSinkFast, DrownSinkSlow, Mathf.Clamp01(time / 1.1f)) * Time.deltaTime);
+                {
+                    // The body goes under a fixed depth whatever the bed: knee-deep water still swallows the player whole.
+                    // The collider is off so the shallow ground does not stop the fall; the murk hides what is passed.
+                    float sunk = startY - motor.transform.position.y;
+                    float step = Mathf.Min(Mathf.Lerp(DrownSinkFast, DrownSinkSlow, Mathf.Clamp01(time / 1.1f)) * Time.unscaledDeltaTime, DrownSinkDepth - sunk);
+                    if (step > 0) motor.transform.position += Vector3.down * step;
+                }
                 yield return null;
             }
+            if (controller) controller.enabled = controllerWasOn;
             // Whatever the beats left, the drowning took it all.
             if (vitals.HalfHearts > 0) vitals.DrownBeat(vitals.HalfHearts, true);
             if (fade) fade.Set(1, settings.drownColour);

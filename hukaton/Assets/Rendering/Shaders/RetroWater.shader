@@ -75,7 +75,8 @@ Shader "Hukaton/Water/Retro Water"
             // Opaque result: the scene below is composited from the opaque texture.
             Blend One Zero
             ZWrite On
-            Cull Back
+            // Both sides: from under the water (a drowning) the surface is seen from below (the underside branch in frag).
+            Cull Off
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -215,7 +216,7 @@ Shader "Hukaton/Water/Retro Water"
                 return rounded / depth;
             }
 
-            float4 frag(Varyings i) : SV_Target
+            float4 frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float time = _AnimFPS > 0.0 ? floor(_Time.y * _AnimFPS) / _AnimFPS : _Time.y;
@@ -243,6 +244,28 @@ Shader "Hukaton/Water/Retro Water"
                 // Mire is thick: barely a ripple.
                 float rippleK = _RippleStrength * 0.1 * saturate(1.0 - viewDistance / _RippleFade) * (1.0 - 0.8 * mire);
                 float3 N = normalize(float3(-grad.x * rippleK, 1.0, -grad.y * rippleK));
+
+                // From below: the surface as a diver sees it. Straight up, a bright window onto the world above, bent
+                // by the ripples (Snell's window); further out the surface mirrors the deep water back. Ripple light
+                // and pixel sparkles move on the same world grid as on top.
+                if (!IS_FRONT_VFACE(face, true, false))
+                {
+                    float2 underUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                    float3 up = -V;
+                    float window = smoothstep(0.55, 0.8, up.y);
+                    float3 above = SampleSceneColor(underUV + N.xz * _Refraction * 0.8);
+                    Light sun = GetMainLight();
+                    // The water's own murk seen from inside: dark teal, a little brighter by day.
+                    float3 sky = SampleSH(float3(0, 1, 0)) + sun.color * 0.35;
+                    float3 deep = float3(0.05, 0.25, 0.27) * (0.5 + 0.5 * saturate(dot(sky, float3(0.3, 0.6, 0.1))));
+                    float ripple = saturate(0.5 + (grad.x + grad.y) * rippleK * 1.6);
+                    float3 under = lerp(deep * (0.75 + 0.5 * ripple), above * _ShallowTint.rgb * 1.15 + deep * 0.25, window);
+                    float sparkle = step(0.86, ValueNoise(cell * 2.3 + float2(0.21, -0.13) * t)) * step(0.5, ripple);
+                    under += sun.color * sparkle * (0.15 + 0.35 * window);
+                    under = Quantize(under, i.positionCS.xy);
+                    under = MixFog(under, i.fog);
+                    return float4(WorldGrade(under), 1.0);
+                }
 
                 // Scene below: depth and colour, refracted along the ripple normal.
                 float2 screenUV = GetNormalizedScreenSpaceUV(i.positionCS);
