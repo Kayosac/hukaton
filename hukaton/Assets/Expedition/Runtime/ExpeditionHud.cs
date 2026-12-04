@@ -113,8 +113,13 @@ namespace Hakaton.Expeditions
         Color[][] heartFrameColours;
         readonly StringBuilder rows = new StringBuilder(), shadowRows = new StringBuilder();
 
+        /// <summary>The sides of the world across the top (built here, in the notice's font).</summary>
+        public CompassStrip Compass { get; private set; }
+
         void Awake()
         {
+            if (notice && notice.transform.parent is RectTransform top)
+                Compass = CompassStrip.Create(top, world, notice.font);
             heartScales = new SpringFloat[heartFills.Length];
             for (int i = 0; i < heartScales.Length; i++) heartScales[i].Snap(1);
             ringScale.Snap(1);
