@@ -119,6 +119,19 @@ namespace Hakaton.WorldAssembly
         /// and none in ring 0 (no anthill within <see cref="InnerRadius"/> of the start: the first outings are not met by
         /// its garrison; the nearest ones stand just beyond, in ring 1).</summary>
         public double[] DungeonChance = { 0, .03, .03 };
+        /// <summary>Just past ring 0, out to <see cref="NearDungeonBand"/> metres beyond its edge, anthills are this much
+        /// likelier (in place of ring 1's <see cref="DungeonChance"/>): whichever way the player first walks out of the calm
+        /// start, an anthill stands not far off (the first ones were met only after the demo's end).</summary>
+        public double NearDungeonChance = .09;
+        public float NearDungeonBand = 112f;
+
+        /// <summary>Chance of a dungeon entrance on a fitting chunk <paramref name="c"/> of ring <paramref name="ring"/>.</summary>
+        public double DungeonChanceAt(ChunkCoord c, int ring)
+        {
+            if (ring != 1) return DungeonChance[ring];
+            double d = Math.Sqrt((double)c.X * c.X + (double)c.Y * c.Y) * ChunkSize;
+            return d < InnerRadius + NearDungeonBand ? NearDungeonChance : DungeonChance[1];
+        }
         /// <summary>Chance of a find on a chunk of the plainer forms (rivers, canyons, mazes, slopes…), by ring: the further
         /// from the start, the richer (with <see cref="SceneFindChance"/> finds are worth ~17 / 30 / 37 a chunk by ring).</summary>
         public double[] FindChance = { .20, .45, .55 };

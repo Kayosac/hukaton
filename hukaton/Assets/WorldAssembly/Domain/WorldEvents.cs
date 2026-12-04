@@ -33,7 +33,7 @@ namespace Hakaton.WorldAssembly
         {
             var c = plan.Coord;
             if (WorldRules.IsStartArea(c)) return null;
-            if (FitsDungeon(plan) && Hash.Unit(seed, Salt.Dungeon, c.X, c.Y) < rules.DungeonChance[plan.Ring]) return Dungeon;
+            if (FitsDungeon(plan) && Hash.Unit(seed, Salt.Dungeon, c.X, c.Y) < rules.DungeonChanceAt(c, plan.Ring)) return Dungeon;
             if (FitsBrawl(plan) && Hash.Unit(seed, Salt.Event, c.X, c.Y) < rules.BrawlChance[plan.Ring]) return Brawl;
             if (FitsOddity(plan) && Hash.Unit(seed, Salt.EventKind, c.X, c.Y) < rules.OddityChance[plan.Ring])
                 return Hash.Unit(seed, Salt.EventKind + 1, c.X, c.Y) < .5 ? Payphone : Television;
