@@ -621,6 +621,8 @@ namespace Hakaton.Backroom
             button.interactable = true;
             var text = button.GetComponentInChildren<TMP_Text>(true);
             if (text) text.text = label;
+            // «Уйти» is the red linen; «Беру» takes the green of every other yes in the game (buy, burn, start).
+            if (yes && button is Hakaton.DialogueUI.StitchedLinenButton linen) linen.Configure(linen.Density, Hakaton.DialogueUI.StitchedLinenButton.Tone.Positive);
             var rect = (RectTransform)button.transform;
             float apart = Mathf.Max(rect.rect.width * .6f, 70);
             rect.anchoredPosition = new Vector2(yes ? -apart : apart, leaveHome.y);
