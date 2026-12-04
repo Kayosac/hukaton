@@ -562,6 +562,7 @@ namespace Hakaton.WorldAssembly.Unity
             current = null;
             currentEntrance = null;
             NotePrize();
+            DungeonProgress.NewOuting();
             foreach (var b in built.Values) if (b) Destroy(b.gameObject);
             built.Clear();
             prizes.Clear();

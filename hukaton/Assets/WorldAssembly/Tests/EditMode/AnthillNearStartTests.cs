@@ -1,4 +1,5 @@
 using System;
+using Hakaton.WorldAssembly.Unity;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -18,6 +19,30 @@ namespace Hakaton.WorldAssembly.Tests
         {
             var rules = new WorldRules();
             Assert.That(rules.NearDungeonChance, Is.GreaterThan(rules.DungeonChance[1]), "likelier just past ring 0");
+            var (covered, worst) = Survey(rules, "later outings");
+            Assert.That(covered, Is.GreaterThanOrEqualTo(.75), "most directions out of the start have an anthill within reach");
+            Assert.That(worst, Is.GreaterThanOrEqualTo(4), "every world has anthills in at least half the directions");
+        }
+
+        [Test]
+        public void UntilTheFirstIsFoundTheyStandThickJustPastTheStart()
+        {
+            var go = new GameObject("first anthill");
+            try
+            {
+                var streamer = go.AddComponent<WorldStreamer>();
+                var rules = new WorldRules();
+                Assert.That(streamer.firstAnthillChance, Is.GreaterThan(rules.NearDungeonChance), "the first time is an exception");
+                rules.NearDungeonChance = streamer.firstAnthillChance;
+                var (covered, worst) = Survey(rules, "until the first is found");
+                Assert.That(covered, Is.GreaterThanOrEqualTo(.95), "nearly every direction out of the start has an anthill within reach");
+                Assert.That(worst, Is.GreaterThanOrEqualTo(6));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        static (double covered, int worst) Survey(WorldRules rules, string what)
+        {
             int sectors = 0, count = 0, worst = 8;
             int reach = (int)Math.Ceiling(Reach / rules.ChunkSize);
             for (int seed = 1; seed <= Worlds; seed++)
@@ -38,9 +63,8 @@ namespace Hakaton.WorldAssembly.Tests
                 worst = Math.Min(worst, n);
             }
             double covered = sectors / (8.0 * Worlds);
-            Debug.Log($"[World] anthills within {Reach} m: {count / (double)Worlds:0.0} a world; of 8 directions {covered:P0} have one (worst world {worst})");
-            Assert.That(covered, Is.GreaterThanOrEqualTo(.75), "most directions out of the start have an anthill within reach");
-            Assert.That(worst, Is.GreaterThanOrEqualTo(4), "every world has anthills in at least half the directions");
+            Debug.Log($"[World] {what}: anthills within {Reach} m: {count / (double)Worlds:0.0} a world; of 8 directions {covered:P0} have one (worst world {worst})");
+            return (covered, worst);
         }
     }
 }

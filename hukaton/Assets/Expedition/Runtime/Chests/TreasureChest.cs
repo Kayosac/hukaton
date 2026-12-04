@@ -42,6 +42,9 @@ namespace Hakaton.Expeditions
         public Transform mouth;
         [Tooltip("Set by whoever spawns the chest (the outing's location).")]
         public ExpeditionWorld world;
+        [Tooltip("Poured out with the rest while DungeonProgress.KeepsakeDue (the anthill's prize chest: the previous " +
+                 "owner's apron, until it has been brought home), once an outing.")]
+        public LootItem keepsake;
 
         public bool Opened { get; private set; }
         public bool Available => !Opened && isActiveAndEnabled && (Occupant == null || Occupant.CanBeOpened);
@@ -316,6 +319,11 @@ namespace Hakaton.Expeditions
             tier.Split(LastPayout, next, pieces, coinMultiplier > 1 ? Mathf.CeilToInt(tier.maxPieces * coinMultiplier) : tier.maxPieces);
             extras.Clear();
             if (tier.bonus != null) for (int roll = 0; roll < bonusRolls; roll++) tier.bonus.Roll(next, extras);
+            if (keepsake && DungeonProgress.KeepsakeDue)
+            {
+                extras.Insert(0, keepsake);
+                DungeonProgress.NoteKeepsakeOut();
+            }
 
             // Now and then a trophy card flies out with the coins (a killed mimic gives its own: ChestMimic).
             if (world.trophies && !(Occupant is ChestMimic mimic && !mimic.Alive)) world.trophies.ChestOpened(tier, Mouth);

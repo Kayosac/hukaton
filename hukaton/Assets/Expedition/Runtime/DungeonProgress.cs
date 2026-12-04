@@ -19,8 +19,38 @@ namespace Hakaton.Expeditions
         /// <summary>The progress changed during play (the game marks its save dirty).</summary>
         public static event Action Changed;
 
+        /// <summary>
+        /// The previous owner's keepsake (TreasureChest.keepsake: his apron, in the anthill's prize chest) has been
+        /// brought home (saved). Until then every prize chest pours it out, once an outing.
+        /// </summary>
+        public static bool KeepsakeHome { get; private set; }
+
+        static bool keepsakeOut;
+
+        /// <summary>A prize chest opened now pours out the keepsake.</summary>
+        public static bool KeepsakeDue => !KeepsakeHome && !keepsakeOut;
+
         /// <summary>From the save (or false for a new game): no <see cref="Changed"/>.</summary>
-        public static void Restore(bool anthillPrizeOpened) => AnthillPrizeOpened = anthillPrizeOpened;
+        public static void Restore(bool anthillPrizeOpened, bool keepsakeHome = false)
+        {
+            AnthillPrizeOpened = anthillPrizeOpened;
+            KeepsakeHome = keepsakeHome;
+            keepsakeOut = false;
+        }
+
+        /// <summary>A prize chest has poured the keepsake out: not again this outing.</summary>
+        public static void NoteKeepsakeOut() => keepsakeOut = true;
+
+        /// <summary>A new outing: a prize chest may pour the keepsake out again (if it has not reached home).</summary>
+        public static void NewOuting() => keepsakeOut = false;
+
+        /// <summary>The keepsake has been brought home: no prize chest pours it out any more.</summary>
+        public static void NoteKeepsakeHome()
+        {
+            if (KeepsakeHome) return;
+            KeepsakeHome = true;
+            Changed?.Invoke();
+        }
 
         /// <summary>An anthill's prize chest has just been opened.</summary>
         public static void NoteAnthillPrizeOpened()
