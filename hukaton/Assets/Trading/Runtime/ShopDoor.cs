@@ -83,6 +83,7 @@ namespace Hakaton.Trading.Unity
         /// <summary>Somebody knocks from the street, series after series, until this is cleared.</summary>
         public bool KnockingWanted { get; set; }
 
+        const float RattleStep = 1f / 240;
         float yaw, yawVelocity, rattle, rattleVelocity, nextBlowIn, lastTarget;
         bool closeDue;
         int blowsLeft, blowIndex;
@@ -116,9 +117,15 @@ namespace Hakaton.Trading.Unity
                 Play(closeCue);
             }
             TickKnock(dt);
-            // The rattle: a damped spring around the leaf's angle.
-            rattleVelocity += (-rattleStiffness * rattle - rattleDamping * rattleVelocity) * dt;
-            rattle += rattleVelocity * dt;
+            // The rattle: a damped spring around the leaf's angle, in small steps so a long frame (a hitch, a capture)
+            // cannot make it blow up.
+            for (float left = Mathf.Min(dt, .25f); left > 0; left -= RattleStep)
+            {
+                float step = Mathf.Min(left, RattleStep);
+                rattleVelocity += (-rattleStiffness * rattle - rattleDamping * rattleVelocity) * step;
+                rattle += rattleVelocity * step;
+            }
+            if (float.IsNaN(rattle) || float.IsInfinity(rattle)) rattle = rattleVelocity = 0;
             Apply();
         }
 
