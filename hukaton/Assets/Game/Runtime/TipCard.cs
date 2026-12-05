@@ -53,6 +53,7 @@ namespace Hakaton.Game
         RectTransform plate;
         TMP_Text body, heading, hint;
         float openedAt, plateRest;
+        int releaseAfterFrame = -1;
         SpringFloat hop;
 
         /// <summary>The lesson on screen now, or null.</summary>
@@ -167,12 +168,16 @@ namespace Hakaton.Game
         {
             if (!IsOpen) return;
             Current = null;
-            Freeze(false);
+            FreezeTime(false);
+            // The key that closed the card is still "pressed this frame" for everyone else: the counter takes E as
+            // "close the shop", Space/Enter as "deal". Keep the player held and the keys waiting until the next frame.
+            releaseAfterFrame = Time.frameCount;
         }
 
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            if (releaseAfterFrame >= 0 && Time.frameCount > releaseAfterFrame) { releaseAfterFrame = -1; Hold(false); }
             if (IsOpen)
             {
                 // The pause menu over the card unfreezes time as it resumes: the card holds it while it is up.
@@ -236,17 +241,30 @@ namespace Hakaton.Game
 
         void Freeze(bool frozen)
         {
+            FreezeTime(frozen);
+            releaseAfterFrame = -1;
+            Hold(frozen);
+        }
+
+        void FreezeTime(bool frozen)
+        {
             // An open pause menu keeps the world frozen after the card closes.
             bool menu = GamePause.Paused;
             if (time) { if (frozen || !menu) time.SetPaused(frozen || menu); }
             else Time.timeScale = frozen || menu ? 0 : 1;
-            if (control) control.SetBlocked(this, frozen);
-            GamePause.Suspend(this, frozen);
+        }
+
+        // Only this card's own claims: whatever else holds the player (the counter, a window) keeps its hold.
+        void Hold(bool held)
+        {
+            if (control) control.SetBlocked(this, held);
+            GamePause.Suspend(this, held);
         }
 
         void OnDestroy()
         {
             if (IsOpen) { Current = null; Freeze(false); }
+            else if (releaseAfterFrame >= 0) { releaseAfterFrame = -1; Hold(false); }
         }
     }
 }
