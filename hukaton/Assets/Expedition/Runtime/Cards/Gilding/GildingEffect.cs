@@ -8,8 +8,8 @@ namespace Hakaton.Expeditions.Cards
     /// «Позолота». A hit on a shut treasure chest raises its tier: +1 (I), +1 and coins ×1.5 (II), +2 (III), never above
     /// the richest tier. The chest takes the new tier's payout, effects and marker at once and its model in a short show
     /// (<see cref="ChestGildingShow"/>). Gilding the same chest again raises it further; the coin multiplier does not
-    /// stack (the larger stays). A mimic is not made richer: the gold gives it away — it wakes, shows what it is and hops
-    /// off without biting (<see cref="ChestMimic.Expose"/>). Anything else (a miss, an opened chest): nothing.
+    /// stack (the larger stays). A mimic is not made richer: the gold gives it away — it wakes, shows what it is and
+    /// then comes for the player (<see cref="ChestMimic.Expose"/>). Anything else (a miss, an opened chest): nothing.
     /// The gilding lasts while the chest exists: chests are rolled anew every outing (and when a far chunk comes back).
     /// </summary>
     public sealed class GildingEffect : CardEffect, ICardStatLine

@@ -1,6 +1,7 @@
 using System.Collections;
 using Hakaton.Feel;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Hakaton.Expeditions
 {
@@ -8,10 +9,13 @@ namespace Hakaton.Expeditions
     /// A chest that bites. It sits on a <see cref="TreasureChest"/> (same prefab, same tier, same marker) and looks like
     /// one; only close up (<see cref="tellDistance"/>) the box gives a small shiver now and then (the lid stays shut) and it breathes.
     /// E without ice: a warning like every creature attack (red «!!», the lid gapes, the body jerks, a growl), the bite
-    /// (half hearts and a shove), then it hops away with coins rattling inside and, after a while, plays chest again
-    /// nearby — this time on guard, so the next E ends the same way. Killed by cards it pours out more than a plain
-    /// chest of its tier; frozen by Ice it can be opened with E for the plain payout. It never leaves the circle of
-    /// <see cref="leash"/> around where it appeared, and stands on uneven ground by itself.
+    /// (half hearts and a shove). Awake it hunts: hops after the player along the walkable ground (navmesh paths round
+    /// obstacles), faster than a walk and slower than a sprint, pounces and bites again every
+    /// <see cref="HuntBiteEvery"/> seconds, keeps the trail for a few seconds when it loses sight. It gives up when the
+    /// player outruns it (<see cref="GiveUpDistance"/>) or leaves its hunting ground (<see cref="HuntLeash"/> around
+    /// where it appeared), hops home and plays chest again — on guard: then it springs at a player who comes close,
+    /// E or not. Hits never scare it off. Killed by cards it pours out more than a plain chest of its tier; frozen by
+    /// Ice it can be opened with E for the plain payout. It stands on uneven ground by itself.
     /// Its state can be taken and given back (<see cref="Capture"/> / <see cref="Restore"/>) for a world that unloads.
     /// </summary>
     [DisallowMultipleComponent]
@@ -31,7 +35,33 @@ namespace Hakaton.Expeditions
             public Vector3 home;
         }
 
-        enum Mode { Disguised, Warning, Biting, Fleeing, Recovering, Dead, Opened }
+        enum Mode { Disguised, Warning, Biting, Hunting, Returning, Dazed, Dead, Opened }
+
+        // Hunting numbers are constants on purpose: a changed serialized default does not reach prefabs already loaded.
+        /// <summary>Chase speed, m/s. The player walks at 4 and sprints at 6.5: walking away does not save him.</summary>
+        public const float HuntSpeed = 5.1f;
+        /// <summary>Hops a second while hunting.</summary>
+        public const float HuntHops = 3.3f;
+        /// <summary>Hops home at this speed, m/s.</summary>
+        public const float ReturnSpeed = 3f;
+        /// <summary>Within this distance (feet to feet) it gapes for the next bite, m.</summary>
+        public const float AttackRange = 2.1f;
+        /// <summary>The warning before a bite while hunting (the first one, from the disguise, is <see cref="warnSeconds"/>).</summary>
+        public const float HuntWarnSeconds = .42f;
+        /// <summary>From one bite to the next while hunting at least, s.</summary>
+        public const float HuntBiteEvery = 1.35f;
+        /// <summary>How far it pounces at the player while hunting, m.</summary>
+        public const float Pounce = 1.3f;
+        /// <summary>The player farther than this from it: it gives up, m.</summary>
+        public const float GiveUpDistance = 15f;
+        /// <summary>Never farther from where it appeared, m (the chase and the wind included).</summary>
+        public const float HuntLeash = 20f;
+        /// <summary>Out of sight this long: it gives up, s.</summary>
+        public const float LoseTrailSeconds = 3.5f;
+        /// <summary>On guard and shut, it springs at a player who comes this close (feet to feet), m.</summary>
+        public const float AmbushRange = 2.3f;
+        /// <summary>Hopping home, it turns back for a player seen this close, m.</summary>
+        public const float ReaggroRange = 7f;
 
         [Header("Parts")]
         public TreasureChest chest;
@@ -76,16 +106,8 @@ namespace Hakaton.Expeditions
         public VfxBurst biteBurst;
         [Min(.01f)] public float biteBurstScale = .5f;
 
-        [Header("Running off")]
-        [Tooltip("Never farther from where it appeared, m (fight and flight included).")]
-        [Min(1)] public float leash = 7;
-        [Min(.5f)] public float fleeSpeed = 4.5f;
-        [Min(.5f)] public float hopsPerSecond = 3;
+        [Header("Hopping (speeds and ranges: the Hunt* constants)")]
         [Min(0)] public float hopHeight = .3f;
-        [Tooltip("Seconds after running off before it plays chest again: from and to.")]
-        public Vector2 hideAfter = new Vector2(10, 15);
-        [Tooltip("Running off again when the player comes this close while it is still catching its breath, m.")]
-        [Min(0)] public float spookDistance = 3.5f;
         public SfxCue hopCue, rattleCue;
 
         [Header("Body")]
@@ -110,7 +132,11 @@ namespace Hakaton.Expeditions
         public Vector3 Home => home;
         /// <summary>Bites landed on the player (tests, debug).</summary>
         public int Bites { get; private set; }
-        public bool Busy => mode == Mode.Warning || mode == Mode.Biting || mode == Mode.Fleeing || mode == Mode.Recovering;
+        public bool Busy => mode == Mode.Warning || mode == Mode.Biting || mode == Mode.Hunting || mode == Mode.Returning || mode == Mode.Dazed;
+        /// <summary>Awake and after the player (tests, debug).</summary>
+        public bool Hunting => mode == Mode.Hunting || mode == Mode.Warning || mode == Mode.Biting;
+        /// <summary>Giving up and hopping home to play chest again (tests, debug).</summary>
+        public bool Returning => mode == Mode.Returning;
 
         // Отвлечение (Вороньё): пока отвлечён, не кусает — от удара и открытия только убегает, начатый укус щёлкает впустую.
         float distractedUntil;
@@ -142,6 +168,16 @@ namespace Hakaton.Expeditions
         Quaternion shiverBase;
         float nextTwitch, frozenUntil = -1, recoverAt, tilt;
         bool registered, startled;
+        // The hunt: the hop under way, the trail, the path round obstacles.
+        bool hopping;
+        Vector3 hopFrom, hopTo, lastSeen;
+        float hopTime, hopSeconds, unseenFor, nextBiteAt, nextPathAt, stuckSince, modeSince;
+        float yaw;
+        Vector3 progressFrom;
+        NavMeshPath path;
+        readonly Vector3[] corners = new Vector3[16];
+        int cornerCount;
+        Vector3 pathGoal;
         MaterialPropertyBlock block;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly RaycastHit[] Hits = new RaycastHit[12];
@@ -214,9 +250,9 @@ namespace Hakaton.Expeditions
             }
             if (mode != Mode.Disguised) return true;
             EndShiver();
-            // Отвлечён воронами: не кусает, а удирает.
-            if (Distracted) { alert = true; StartCoroutine(Flee()); }
-            else StartCoroutine(Bite());
+            // Отвлечён воронами: не кусает, а просыпается и щёлкает по воронам, пока не отстанут.
+            if (Distracted) StartHunt();
+            else StartCoroutine(Bite(warnSeconds));
             return true;
         }
 
@@ -228,14 +264,14 @@ namespace Hakaton.Expeditions
 
         /// <summary>
         /// Something gives it away (the Gilding card): it wakes, shows what it is — the lid chatters open a crack under a
-        /// white «!» — and hops off as after a hit, without biting; later it plays chest again, on guard. Caught catching
-        /// its breath it just runs again. False when it cannot react (frozen, dead, already busy).
+        /// white «!» — and then hunts the player like after a hit (a far player it soon gives up on, and plays chest
+        /// again, on guard). Hopping home, it turns back to hunt. False when it cannot react (frozen, dead, already busy).
         /// </summary>
         public bool Expose()
         {
             var world = World;
             if (!Alive || Frozen || !world || !world.Running) return false;
-            if (mode == Mode.Recovering) { StartCoroutine(Flee()); return true; }
+            if (mode == Mode.Returning) { StartHunt(); return true; }
             if (mode != Mode.Disguised) return false;
             EndShiver();
             alert = true;
@@ -262,7 +298,7 @@ namespace Hakaton.Expeditions
             }
             SetTongue(0);
             if (overhead) overhead.SetAlert(0);
-            StartCoroutine(Flee());
+            StartHunt();
         }
 
         /// <summary>
@@ -282,7 +318,7 @@ namespace Hakaton.Expeditions
         /// <summary>
         /// Blown away by the wind («Сквозняк»): it tumbles <paramref name="distance"/> along the wind (inside its circle,
         /// out of card barriers). Shut and unsuspecting, it is now on guard and runs off as after a hit; frozen, it slides
-        /// in its ice and stays frozen. False when it cannot be blown (dead, opened).
+        /// in its ice and stays frozen. Landed, it hunts. False when it cannot be blown (dead, opened).
         /// </summary>
         public bool Blow(Vector3 direction, float distance)
         {
@@ -293,13 +329,14 @@ namespace Hakaton.Expeditions
             StopAllCoroutines();
             EndShiver();
             SetTongue(0);
+            hopping = false;
             if (overhead) overhead.SetAlert(0);
             if (!frozen)
             {
                 alert = true;
-                mode = Mode.Fleeing;
+                mode = Mode.Dazed;
+                recoverAt = float.MaxValue; // the tumble itself ends the daze
                 if (world.sfx) world.sfx.StopLoop(this);
-                if (recoverAt < Time.time + 4) recoverAt = Time.time + Random.Range(hideAfter.x, hideAfter.y);
             }
             StartCoroutine(Tumble(direction.normalized * distance, frozen));
             return true;
@@ -330,8 +367,8 @@ namespace Hakaton.Expeditions
             world.Play(hopCue, transform.position, .9f);
             if (frozen) yield break;
             SetLid(0, true);
-            // Landed: on guard, it runs off as after a hit.
-            StartCoroutine(Flee());
+            // Landed: furious, it comes for the player.
+            StartHunt();
         }
 
         public void OnChestReset()
@@ -341,6 +378,7 @@ namespace Hakaton.Expeditions
             Pose();
             mode = Mode.Disguised;
             alert = false;
+            hopping = false;
             Health = maxHealth;
             frozenUntil = -1;
             IceEncasement.Remove(this);
@@ -409,20 +447,14 @@ namespace Hakaton.Expeditions
             StartCoroutine(Flinch());
             if (Health == 0) { Die(); return true; }
             if (Frozen) return true;
-            // A hit wakes it: it bites when the player stands close, otherwise it runs.
-            if (mode == Mode.Disguised)
-            {
-                alert = true;
-                if (!Distracted && PlayerDistance() <= biteReach + .4f) StartCoroutine(Bite());
-                else StartCoroutine(Flee());
-            }
-            else if (mode == Mode.Recovering) StartCoroutine(Flee());
+            // A hit wakes it and makes it angry: it bites a player standing close, otherwise it comes for him.
+            Wake();
             return true;
         }
 
         /// <summary>
         /// The player's kick (<see cref="PlayerKick"/>). Shut and playing chest, it never dies of it: it wakes and goes
-        /// for the player (bites when he is close, which a kick means, otherwise runs). Awake, a kick is a plain physical
+        /// for the player (bites when he is close, which a kick means, otherwise hunts). Awake, a kick is a plain physical
         /// hit of <see cref="KickRules.Damage"/>. Frozen and shut, it only rattles. False when it is gone.
         /// </summary>
         public bool Kicked(Vector3 point, Vector3 direction)
@@ -435,9 +467,7 @@ namespace Hakaton.Expeditions
                 world.Play(hurtCue, Centre);
                 EndShiver();
                 StartCoroutine(Flinch());
-                alert = true;
-                if (!Distracted && PlayerDistance() <= biteReach + .4f) StartCoroutine(Bite());
-                else StartCoroutine(Flee());
+                Wake();
                 return true;
             }
             // Awake: a kick is a hit like any other (with no instigator a shut mimic would die: it is not shut here).
@@ -461,7 +491,8 @@ namespace Hakaton.Expeditions
             EndShiver();
             // Caught mid-move: everything stops where it is, mouth shut.
             StopAllCoroutines();
-            if (mode != Mode.Disguised) { mode = Mode.Recovering; recoverAt = Mathf.Max(recoverAt, frozenUntil + 1); }
+            hopping = false;
+            if (mode != Mode.Disguised) { mode = Mode.Dazed; recoverAt = frozenUntil + 1; }
             if (overhead) overhead.SetAlert(0);
             SetLid(0, true);
             SetTongue(0);
@@ -476,7 +507,7 @@ namespace Hakaton.Expeditions
             if (frozenUntil < 0) return;
             frozenUntil = -1;
             Tint(false);
-            if (Alive && mode == Mode.Recovering) recoverAt = Mathf.Min(recoverAt, Time.time + 1);
+            if (Alive && mode == Mode.Dazed) recoverAt = Mathf.Min(recoverAt, Time.time + 1);
         }
 
         void Die()
@@ -529,55 +560,88 @@ namespace Hakaton.Expeditions
             if (overhead) overhead.SetAlert(0);
         }
 
-        /// <summary>Warning (like every creature attack), the bite, then running off.</summary>
-        IEnumerator Bite()
+        /// <summary>
+        /// Wakes it angry (a hit, a kick, a cracked-open disguise): it bites a player standing close, otherwise hunts him.
+        /// Already hunting it just keeps on; hopping home, it turns back.
+        /// </summary>
+        void Wake()
+        {
+            alert = true;
+            if (mode == Mode.Disguised)
+            {
+                if (!Distracted && PlayerDistance() <= biteReach + .4f) StartCoroutine(Bite(warnSeconds));
+                else StartHunt();
+            }
+            else if (mode == Mode.Returning) StartHunt();
+        }
+
+        /// <summary>Warning (like every creature attack), the pounce and the bite, then back to the hunt.</summary>
+        IEnumerator Bite(float warn)
         {
             var world = World;
+            hopping = false;
+            yaw = transform.eulerAngles.y;
             mode = Mode.Warning;
             alert = true;
             if (world.sfx) world.sfx.StopLoop(this);
             if (overhead) overhead.SetAlert(2);
             world.Play(warnCue, Centre);
-            Quaternion start = transform.rotation;
             float time = 0;
-            while (time < warnSeconds)
+            while (time < warn)
             {
                 time += Time.deltaTime;
-                float k = time / warnSeconds;
+                float k = time / warn;
                 // Turns its mouth (the front, -z) to the player and gapes, shaking.
                 Vector3 to = Flat(PlayerFeet() - transform.position);
-                if (to.sqrMagnitude > .01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(-to), Time.deltaTime * 10);
+                if (to.sqrMagnitude > .01f) yaw = Mathf.MoveTowardsAngle(yaw, Quaternion.LookRotation(-to).eulerAngles.y, Time.deltaTime * 720);
                 lidAngle = Mathf.Lerp(0, gapeAngle, Ease.OutBack(Mathf.Clamp01(k * 1.6f)));
                 ApplyLid();
                 SetTongue(Mathf.Clamp01(k * 1.4f) * .6f);
-                float shake = Mathf.Sin(time * 60) * 5 * (.4f + k);
-                transform.rotation *= Quaternion.Euler(0, 0, shake * Time.deltaTime * 6);
+                float shake = Mathf.Sin(time * 60) * 4 * (.4f + k);
+                transform.rotation = Quaternion.Euler(0, yaw, shake);
                 yield return null;
             }
 
+            // The pounce: the first bite (from the disguise) only lunges a little, a hunting bite leaps.
             mode = Mode.Biting;
             if (overhead) overhead.SetAlert(0);
             Vector3 toPlayer = Flat(PlayerFeet() - transform.position);
-            float reach = Mathf.Min(lunge, Mathf.Max(0, toPlayer.magnitude - .7f));
+            float leap = warn >= warnSeconds ? lunge : Mathf.Max(lunge, Pounce);
+            float reach = Mathf.Min(leap, Mathf.Max(0, toPlayer.magnitude - .7f));
             Vector3 from = transform.position, to2 = from + (toPlayer.sqrMagnitude > .01f ? toPlayer.normalized : -transform.forward) * reach;
-            to2 = KeptOut(Leashed(to2));
+            to2 = Ground(KeptOut(Leashed(Clear(from, to2))));
+            if (Mathf.Abs(to2.y - from.y) > 1) to2 = from;
+            float pounce = reach > .8f ? .2f : .12f, arc = reach > .8f ? .35f : .15f;
             time = 0;
             bool snapped = false;
-            while (time < .12f)
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            while (time < pounce)
             {
                 time += Time.deltaTime;
-                float k = Mathf.Clamp01(time / .12f);
-                transform.position = Vector3.Lerp(from, to2, Ease.OutCubic(k)) + Vector3.up * Mathf.Sin(k * Mathf.PI) * .15f;
+                float k = Mathf.Clamp01(time / pounce);
+                transform.position = Vector3.Lerp(from, to2, Ease.OutCubic(k)) + Vector3.up * Mathf.Sin(k * Mathf.PI) * arc;
                 lidAngle = Mathf.Lerp(gapeAngle, 0, k * k);
                 ApplyLid();
                 SetTongue((1 - k) * .6f);
                 if (!snapped && k > .6f) { snapped = true; Snap(); }
                 yield return null;
             }
+            transform.position = to2;
             SnapToGround();
-            yield return new WaitForSeconds(.25f);
-            StartCoroutine(Flee());
+            nextBiteAt = Time.time + HuntBiteEvery;
+            // Chewing for a moment, the jaws clacking: the window to hit back.
+            time = 0;
+            while (time < .45f)
+            {
+                time += Time.deltaTime;
+                lidAngle = Mathf.Abs(Mathf.Sin(time * 22)) * 14;
+                ApplyLid();
+                yield return null;
+            }
+            SetLid(0, true);
+            StartHunt();
         }
+
 
         /// <summary>The jaws shut: the bite lands when the player is still within reach of the mouth.</summary>
         void Snap()
@@ -602,41 +666,33 @@ namespace Hakaton.Expeditions
             }
         }
 
-        /// <summary>Hops to a spot inside its circle away from the player, coins rattling, then catches its breath.</summary>
-        IEnumerator Flee()
+        // ---------------- the hunt ----------------
+
+        /// <summary>Awake and after the player: hops along the ground towards him, bites when close.</summary>
+        void StartHunt()
         {
             var world = World;
-            mode = Mode.Fleeing;
-            if (world.sfx) world.sfx.StopLoop(this);
-            if (recoverAt < Time.time + 4) recoverAt = Time.time + Random.Range(hideAfter.x, hideAfter.y);
-            Vector3 target = FleeSpot();
-            float hopSeconds = 1 / hopsPerSecond, stride = fleeSpeed * hopSeconds;
-            int guard = 0;
-            while (Flat(target - transform.position).magnitude > .25f && guard++ < 60)
-            {
-                Vector3 start = transform.position;
-                Vector3 step = Flat(target - start);
-                step = step.magnitude > stride ? step.normalized * stride : step;
-                Vector3 end = Ground(KeptOut(Leashed(start + step)));
-                Quaternion face = step.sqrMagnitude > .001f ? Quaternion.LookRotation(-step.normalized) : transform.rotation;
-                float chatter = Random.Range(8, 22);
-                world.Play(rattleCue, Centre, .8f, Random.Range(.92f, 1.12f));
-                float time = 0;
-                while (time < hopSeconds)
-                {
-                    time += Time.deltaTime;
-                    float k = Mathf.Clamp01(time / hopSeconds);
-                    transform.position = Vector3.Lerp(start, end, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * hopHeight;
-                    transform.rotation = Quaternion.Slerp(transform.rotation, face, Time.deltaTime * 12);
-                    lidAngle = Mathf.Sin(k * Mathf.PI) * chatter;
-                    ApplyLid();
-                    yield return null;
-                }
-                world.Play(hopCue, transform.position, .7f);
-            }
-            SetLid(0, true);
-            SnapToGround();
-            mode = Mode.Recovering;
+            if (!Alive || !world) return;
+            alert = true;
+            if (mode != Mode.Hunting) { unseenFor = 0; lastSeen = PlayerFeet(); }
+            if (mode == Mode.Disguised || mode == Mode.Returning || mode == Mode.Dazed) nextBiteAt = Mathf.Max(nextBiteAt, Time.time + .35f);
+            Enter(Mode.Hunting);
+        }
+
+        /// <summary>Lost the player: hops home to play chest again, on guard.</summary>
+        void StartReturn() => Enter(Mode.Returning);
+
+        void Enter(Mode next)
+        {
+            mode = next;
+            modeSince = Time.time;
+            stuckSince = Time.time;
+            progressFrom = transform.position;
+            cornerCount = 0;
+            nextPathAt = 0;
+            if (overhead) overhead.SetAlert(0);
+            SetTongue(0);
+            yaw = transform.eulerAngles.y;
         }
 
         void Update()
@@ -649,23 +705,253 @@ namespace Hakaton.Expeditions
             switch (mode)
             {
                 case Mode.Disguised:
+                    // On guard (bitten once, or hunted and lost): it springs at a player who comes close, E or not.
+                    if (alert && !Distracted && shiverUntil < 0 && PlayerDistance() <= AmbushRange && Sees())
+                    {
+                        EndShiver();
+                        StartCoroutine(Bite(warnSeconds));
+                        break;
+                    }
                     Tells(world);
                     break;
-                case Mode.Recovering:
-                    if (PlayerDistance() < spookDistance) { StartCoroutine(Flee()); break; }
-                    // Panting with its mouth a crack open, the coins still inside.
-                    lidAngle = Mathf.Abs(Mathf.Sin(Time.time * 7)) * 6;
-                    ApplyLid();
-                    Breathe(world, 1.3f);
-                    if (Time.time >= recoverAt)
-                    {
-                        mode = Mode.Disguised;
-                        alert = true;
-                        SetLid(0, true);
-                        ScheduleTwitch();
-                    }
+                case Mode.Hunting:
+                    Hunt(world);
+                    break;
+                case Mode.Returning:
+                    Return(world);
+                    break;
+                case Mode.Dazed:
+                    // Thawing out: shut, shaking off the cold; then straight back to it.
+                    if (Time.time >= recoverAt) StartHunt();
                     break;
             }
+        }
+
+        void Hunt(ExpeditionWorld world)
+        {
+            Breathe(world, 1.4f);
+            Vector3 feet = PlayerFeet();
+            float distance = PlayerDistance();
+            bool sees = Sees();
+            if (sees) { lastSeen = feet; unseenFor = 0; }
+            else unseenFor += Time.deltaTime;
+
+            // Under the crows it forgets the player: it stays put snapping at the birds.
+            if (Distracted)
+            {
+                if (!hopping)
+                {
+                    lidAngle = Mathf.Abs(Mathf.Sin(Time.time * 18)) * 30;
+                    ApplyLid();
+                    yaw += Mathf.Sin(Time.time * 5) * Time.deltaTime * 200;
+                    transform.rotation = Quaternion.Euler(0, yaw, 0);
+                    return;
+                }
+            }
+
+            if (!hopping)
+            {
+                bool outran = distance > GiveUpDistance || Flat(feet - home).magnitude > HuntLeash + 4 || unseenFor > LoseTrailSeconds;
+                if (outran) { StartReturn(); return; }
+                if (!Distracted && sees && distance <= AttackRange && Time.time >= nextBiteAt)
+                {
+                    StartCoroutine(Bite(HuntWarnSeconds));
+                    return;
+                }
+            }
+
+            if (hopping) { Hop(); return; }
+            Vector3 goal = sees ? feet : lastSeen;
+            // Right by the player (or on the last spot it saw him), waiting for the jaws to be ready: it faces him,
+            // jaws clacking, and edges round.
+            if (Flat(goal - transform.position).magnitude < (sees ? 1.4f : .8f))
+            {
+                Turn(Flat(feet - transform.position), 720);
+                lidAngle = Mathf.Abs(Mathf.Sin(Time.time * 16)) * 10;
+                ApplyLid();
+                stuckSince = Time.time;
+                progressFrom = transform.position;
+                return;
+            }
+            float stride = HuntSpeed / HuntHops;
+            // The last hop stops short of the player: it lands in front of him, not on him.
+            if (sees) stride = Mathf.Min(stride, Mathf.Max(.3f, Flat(goal - transform.position).magnitude - 1.2f));
+            BeginHop(Waypoint(goal), stride, 1 / HuntHops, world);
+        }
+
+        void Return(ExpeditionWorld world)
+        {
+            if (world.sfx) world.sfx.StopLoop(this);
+            if (!hopping && !Distracted && PlayerDistance() <= ReaggroRange && Flat(PlayerFeet() - home).magnitude < HuntLeash && Sees())
+            {
+                StartHunt();
+                return;
+            }
+            if (hopping) { Hop(); return; }
+            bool home_ = Flat(home - transform.position).magnitude < .5f;
+            // Home, or stuck on the way for long: it settles down there and plays chest again.
+            if (home_ || Time.time - modeSince > 20)
+            {
+                mode = Mode.Disguised;
+                alert = true;
+                SetLid(0, true);
+                transform.rotation = Quaternion.Euler(0, yaw, 0);
+                SnapToGround();
+                ScheduleTwitch();
+                return;
+            }
+            float stride = Mathf.Min(ReturnSpeed / 2.4f, Flat(home - transform.position).magnitude);
+            BeginHop(Waypoint(home), stride, 1 / 2.4f, world);
+        }
+
+        /// <summary>Starts one hop towards the point (a stride at most), round what is in the way.</summary>
+        void BeginHop(Vector3 towards, float stride, float seconds, ExpeditionWorld world)
+        {
+            Vector3 start = transform.position;
+            Vector3 direction = Flat(towards - start);
+            if (direction.sqrMagnitude < .0004f) return;
+            direction.Normalize();
+
+            // Stuck (a wall, a ledge the path did not see): a hop sideways to get round it.
+            if (Time.time - stuckSince > 1.2f)
+            {
+                if (Flat(transform.position - progressFrom).magnitude < .6f)
+                    direction = Quaternion.Euler(0, Random.value < .5f ? -75 : 75, 0) * direction;
+                stuckSince = Time.time;
+                progressFrom = transform.position;
+                nextPathAt = 0;
+            }
+
+            Vector3 end = Vector3.zero;
+            bool found = false;
+            // Straight first, then a little to either side.
+            foreach (float turn in Turns)
+            {
+                Vector3 d = Quaternion.Euler(0, turn, 0) * direction;
+                Vector3 candidate = Clear(start, start + d * stride);
+                if (Flat(candidate - start).magnitude < stride * .35f) continue;
+                candidate = KeptOut(Leashed(candidate));
+                if (!TryGround(candidate, out var ground, out var normal) || normal.y < .6f) continue;
+                if (Mathf.Abs(ground.y - start.y) > .9f) continue;
+                end = ground;
+                found = true;
+                break;
+            }
+            if (!found) { Turn(direction, 540); return; }
+
+            hopping = true;
+            hopFrom = start;
+            hopTo = end;
+            hopTime = 0;
+            hopSeconds = seconds;
+            world.Play(rattleCue, Centre, mode == Mode.Hunting ? .55f : .35f, Random.Range(.92f, 1.12f));
+            Hop();
+        }
+
+        static readonly float[] Turns = { 0, 30, -30, 60, -60, 95, -95 };
+
+        /// <summary>The hop under way: a low arc, the mouth turning smoothly to where it goes, the lid chattering.</summary>
+        void Hop()
+        {
+            hopTime += Time.deltaTime;
+            float k = Mathf.Clamp01(hopTime / hopSeconds);
+            transform.position = Vector3.Lerp(hopFrom, hopTo, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * hopHeight;
+            Vector3 heading = Flat(mode == Mode.Hunting && PlayerDistance() < 4 ? PlayerFeet() - transform.position : hopTo - hopFrom);
+            Turn(heading, 600);
+            lidAngle = Mathf.Sin(k * Mathf.PI) * (mode == Mode.Hunting ? 16 : 8);
+            ApplyLid();
+            if (k < 1) return;
+            hopping = false;
+            transform.position = hopTo;
+            SnapToGround();
+            var world = World;
+            if (world) world.Play(hopCue, transform.position, mode == Mode.Hunting ? .75f : .5f);
+            if (Flat(transform.position - progressFrom).magnitude > .6f) { stuckSince = Time.time; progressFrom = transform.position; }
+        }
+
+        /// <summary>Turns the mouth (the front, -z) towards the direction, upright, at most this many degrees a second.</summary>
+        void Turn(Vector3 direction, float degreesPerSecond)
+        {
+            direction.y = 0;
+            if (direction.sqrMagnitude > .0004f)
+                yaw = Mathf.MoveTowardsAngle(yaw, Quaternion.LookRotation(-direction).eulerAngles.y, degreesPerSecond * Time.deltaTime);
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+        }
+
+        /// <summary>The next corner on the walkable path to the goal (round trees, rocks, walls); the goal itself without a navmesh.</summary>
+        Vector3 Waypoint(Vector3 goal)
+        {
+            Vector3 position = transform.position;
+            if (Time.time >= nextPathAt || Flat(goal - pathGoal).magnitude > 1.5f)
+            {
+                nextPathAt = Time.time + .3f;
+                pathGoal = goal;
+                cornerCount = 0;
+                path ??= new NavMeshPath();
+                if (NavMesh.SamplePosition(position, out var from, 1.5f, NavMesh.AllAreas)
+                    && NavMesh.SamplePosition(goal, out var to, 2.5f, NavMesh.AllAreas)
+                    && NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path)
+                    && path.status != NavMeshPathStatus.PathInvalid)
+                    cornerCount = path.GetCornersNonAlloc(corners);
+            }
+            for (int i = 0; i < cornerCount; i++)
+                if (Flat(corners[i] - position).magnitude > .5f)
+                {
+                    // Skip the rest when the goal is in plain view along the ground.
+                    if (i < cornerCount - 1 && !NavMesh.Raycast(position, goal, out _, NavMesh.AllAreas)) return goal;
+                    return corners[i];
+                }
+            return goal;
+        }
+
+        /// <summary>
+        /// How far along from → to the body can hop before something solid is in the way (a trunk, a wall, a rock).
+        /// The ground, loose props, the player and its own parts do not count.
+        /// </summary>
+        Vector3 Clear(Vector3 from, Vector3 to)
+        {
+            Vector3 delta = Flat(to - from);
+            float length = delta.magnitude;
+            if (length < .01f) return to;
+            Vector3 direction = delta / length;
+            Vector3 origin = from + Vector3.up * (height * .6f + .15f);
+            int count = Physics.SphereCastNonAlloc(origin, .3f, direction, Hits, length + .3f, ~((1 << 2) | (1 << 4)), QueryTriggerInteraction.Ignore);
+            float allowed = length;
+            var player = World && World.motor ? World.motor.transform : null;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = Hits[i];
+                if (hit.distance <= 0 || hit.collider.transform.IsChildOf(transform)) continue;
+                if (player && hit.collider.transform.IsChildOf(player)) continue;
+                if (PropPhysics.Movable(hit.collider.attachedRigidbody)) continue;
+                // A gentle slope met at the chest's middle is walkable ground, not a wall.
+                if (hit.normal.y > .6f) continue;
+                allowed = Mathf.Min(allowed, Mathf.Max(0, hit.distance - .3f));
+            }
+            return from + direction * allowed;
+        }
+
+        /// <summary>A clear line from its mouth to the player's body: no wall, rock or card fog between.</summary>
+        bool Sees()
+        {
+            var world = World;
+            if (!world || !world.vitals) return false;
+            Vector3 eye = Centre + Vector3.up * .2f, target = world.vitals.Centre;
+            if (world.IsVisionBlocked(eye, target)) return false;
+            Vector3 delta = target - eye;
+            float length = delta.magnitude;
+            if (length < .5f) return true;
+            int count = Physics.RaycastNonAlloc(eye, delta / length, Hits, length, ~((1 << 2) | (1 << 4)), QueryTriggerInteraction.Ignore);
+            var player = world.motor ? world.motor.transform : null;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = Hits[i];
+                if (hit.collider.transform.IsChildOf(transform)) continue;
+                if (player && hit.collider.transform.IsChildOf(player)) continue;
+                if (hit.collider.attachedRigidbody && !hit.collider.attachedRigidbody.isKinematic) continue;
+                return false;
+            }
+            return true;
         }
 
         /// <summary>Close up: breathing and a lid twitch now and then. From afar it is just a chest.</summary>
@@ -731,7 +1017,7 @@ namespace Hakaton.Expeditions
             {
                 time += Time.deltaTime;
                 float k = 1 - time / .18f;
-                if (mode == Mode.Disguised || mode == Mode.Recovering)
+                if (mode == Mode.Disguised || mode == Mode.Dazed)
                 {
                     lidAngle = Mathf.Max(lidAngle, 18 * k);
                     ApplyLid();
@@ -785,11 +1071,11 @@ namespace Hakaton.Expeditions
 
         // ---------------- ground and circle ----------------
 
-        /// <summary>A point kept within the circle of <see cref="leash"/> around home (a little inside for the body).</summary>
+        /// <summary>A point kept within the circle of <see cref="HuntLeash"/> around home (a little inside for the body).</summary>
         public Vector3 Leashed(Vector3 point)
         {
             Vector3 offset = Flat(point - home);
-            float limit = Mathf.Max(0, leash - .4f);
+            float limit = HuntLeash - .4f;
             return offset.magnitude > limit ? new Vector3(home.x, point.y, home.z) + offset.normalized * limit : point;
         }
 
@@ -798,24 +1084,6 @@ namespace Hakaton.Expeditions
 
         /// <summary>Half the chest's width, for card barriers, m.</summary>
         public const float BarrierRadius = .45f;
-
-        /// <summary>The best spot to run to: inside the circle, on walkable ground, as far from the player as possible.</summary>
-        Vector3 FleeSpot()
-        {
-            Vector3 player = PlayerFeet(), best = transform.position;
-            float bestScore = float.MinValue;
-            for (int ring = 0; ring < 3; ring++)
-                for (int i = 0; i < 12; i++)
-                {
-                    float radius = (leash - .6f) * (.45f + ring * .27f), angle = (i * 30 + ring * 15) * Mathf.Deg2Rad;
-                    Vector3 candidate = home + new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * radius;
-                    if (!TryGround(candidate, out var ground, out var normal) || normal.y < .8f) continue;
-                    if (Mathf.Abs(ground.y - transform.position.y) > 2.5f) continue;
-                    float score = Flat(ground - player).magnitude - Flat(ground - transform.position).magnitude * .15f;
-                    if (score > bestScore) { bestScore = score; best = ground; }
-                }
-            return best;
-        }
 
         Vector3 Ground(Vector3 point) => TryGround(point, out var ground, out _) ? ground : point;
 
@@ -859,7 +1127,7 @@ namespace Hakaton.Expeditions
         {
             Vector3 centre = Application.isPlaying && homed ? home : transform.position;
             UnityEditor.Handles.color = new Color(1, .3f, .2f, .8f);
-            UnityEditor.Handles.DrawWireDisc(centre, Vector3.up, leash);
+            UnityEditor.Handles.DrawWireDisc(centre, Vector3.up, HuntLeash);
             UnityEditor.Handles.color = new Color(1, .9f, .3f, .5f);
             UnityEditor.Handles.DrawWireDisc(transform.position, Vector3.up, tellDistance);
         }

@@ -71,33 +71,62 @@ namespace Hakaton.Expeditions.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator OpeningItAwakeEndsInABiteAndItRunsOffWithinItsCircle()
+        public IEnumerator OpeningItAwakeEndsInABiteAndItKeepsBiting()
         {
             var mimic = Lab(3);
-            mimic.hideAfter = new Vector2(1.5f, 1.5f);
             StandInFront(mimic, 1.8f);
             yield return null;
-            Vector3 start = mimic.transform.position;
             Assert.That(mimic.chest.Open(), Is.True, "E is taken by the mimic");
             Assert.That(mimic.chest.Opened, Is.False, "it does not open");
             yield return null;
             Assert.That(mimic.Busy && !mimic.chest.Available, "warning: no prompt while it attacks");
             yield return Seconds(mimic.warnSeconds + .4f);
             Assert.That(mimic.Bites, Is.EqualTo(1), "the bite lands on a player who stayed");
-            yield return Seconds(1.5f);
-            Assert.That(Vector3.Distance(mimic.transform.position, start), Is.GreaterThan(1), "it ran off");
-            Assert.That(Flat(mimic.transform.position - mimic.Home).magnitude, Is.LessThanOrEqualTo(mimic.leash));
+            Assert.That(mimic.Hunting, Is.True, "it does not run off: it stays on the player");
+            yield return Seconds(ChestMimic.HuntBiteEvery + ChestMimic.HuntWarnSeconds + 1f);
+            Assert.That(mimic.Bites, Is.GreaterThanOrEqualTo(2), "a player who stays is bitten again");
             Assert.That(mimic.Current, Is.EqualTo(ChestMimic.State.Alert));
+        }
 
-            // It plays chest again nearby, on guard: the next E is another bite.
-            float until = Time.time + 6;
-            while (mimic.Busy && Time.time < until) yield return null;
-            Assert.That(mimic.Busy, Is.False, "plays chest again after a while");
-            Assert.That(mimic.chest.Available, Is.True);
+        [UnityTest]
+        public IEnumerator AwakeItHopsAfterThePlayer()
+        {
+            var mimic = Lab(3);
+            Vector3 away = mimic.transform.position - mimic.transform.forward * 7;
+            world.motor.Teleport(away, Quaternion.LookRotation(mimic.transform.forward));
+            yield return null;
+            // Given away (the Gilding card): it shows itself, then comes for the player.
+            Assert.That(mimic.Expose(), Is.True);
+            yield return Seconds(mimic.revealSeconds + .1f);
+            Assert.That(mimic.Hunting, Is.True);
+            float start = Flat(mimic.transform.position - away).magnitude;
+            yield return Seconds(2f);
+            Assert.That(mimic.Alive, Is.True);
+            Assert.That(Flat(mimic.transform.position - away).magnitude, Is.LessThan(start - 3), "it closed in on the player");
+        }
+
+        [UnityTest]
+        public IEnumerator OutrunItGoesHomeAndThenSpringsWithoutE()
+        {
+            var mimic = Lab(2);
             StandInFront(mimic, 1.8f);
             yield return null;
             Assert.That(mimic.chest.Open(), Is.True);
             yield return Seconds(mimic.warnSeconds + .4f);
+            Assert.That(mimic.Bites, Is.EqualTo(1));
+
+            // Gone far: it gives up and plays chest again where it appeared, on guard.
+            world.motor.Teleport(mimic.Home + new Vector3(0, 0, -(ChestMimic.GiveUpDistance + 3)), Quaternion.identity);
+            float until = Time.time + 10;
+            while (mimic.Busy && Time.time < until) yield return null;
+            Assert.That(mimic.Busy, Is.False, "plays chest again after it gives up");
+            Assert.That(mimic.Current, Is.EqualTo(ChestMimic.State.Alert));
+            Assert.That(mimic.chest.Available, Is.True);
+            Assert.That(Flat(mimic.transform.position - mimic.Home).magnitude, Is.LessThan(1.2f), "back home");
+
+            // On guard it springs at a player who walks up, no E needed.
+            StandInFront(mimic, 1.8f);
+            yield return Seconds(mimic.warnSeconds + .5f);
             Assert.That(mimic.Bites, Is.EqualTo(2));
             Assert.That(mimic.chest.Opened, Is.False);
         }
