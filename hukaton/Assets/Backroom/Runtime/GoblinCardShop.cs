@@ -230,6 +230,8 @@ namespace Hakaton.Backroom
                 slot.Clicked += OnItemClicked;
                 slot.Hovered += OnItemHovered;
                 slot.Left += OnItemLeft;
+                // Held up while he talked (the next item already up), it missed the table's last say: ask again.
+                slot.Settled += _ => { if (IsOpen) Refresh(); };
             }
             foreach (var slot in leftColumn) if (slot) slot.PriceTowards(1);
             foreach (var slot in rightColumn) if (slot) slot.PriceTowards(-1);

@@ -47,6 +47,8 @@ namespace Hakaton.Backroom
         public float glowTurn = .07f;
 
         public event Action<SpecialItemOfferView> Clicked, Hovered, Left;
+        /// <summary>Back in its place after being held up (<see cref="Present"/>): the table sets whether it takes the pointer now.</summary>
+        public event Action<SpecialItemOfferView> Settled;
         public SpecialItemDefinition Item { get; private set; }
         public bool IsNew { get; set; }
         public bool Busy => flight != null;
@@ -160,6 +162,7 @@ namespace Hakaton.Backroom
             flight = null;
             ResetPose();
             if (group) group.blocksRaycasts = group.interactable;
+            Settled?.Invoke(this);
         }
 
         /// <summary>The bought item's show is skipped: gone at once.</summary>
