@@ -35,13 +35,13 @@ namespace Hakaton.Trading.Unity
 
         [Header("Motion")]
         [Tooltip("Seconds to part / to fall shut (smoothed).")]
-        [Min(.05f)] public float openSeconds = .32f, closeSeconds = .42f;
+        [Min(.05f)] public float openSeconds = .12f, closeSeconds = .15f;
         [Tooltip("Seconds to part when the goblin first calls the player in, after a short wait.")]
-        [Min(.05f)] public float inviteSeconds = 1.1f;
-        [Min(0)] public float inviteDelay = .5f;
+        [Min(.05f)] public float inviteSeconds = .3f;
+        [Min(0)] public float inviteDelay = .2f;
         [Tooltip("The hem follows the rail on a spring: stiffness and damping.")]
-        [Min(1)] public float hemStiffness = 60;
-        [Min(0)] public float hemDamping = 7;
+        [Min(1)] public float hemStiffness = 140;
+        [Min(0)] public float hemDamping = 12;
 
         [Header("Player")]
         [Tooltip("The player's view; the main camera when empty. Where it stands and where it looks decide the curtain.")]
