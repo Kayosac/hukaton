@@ -107,6 +107,17 @@ namespace Hakaton.Game.Tests
             Assert.That(game.LectureActive, Is.False);
         }
 
+        /// <summary>E on the door after the knock: it opens a little, then the title (no map).</summary>
+        static IEnumerator AnswerTheDoor(GameLoop game)
+        {
+            game.UseDoor();
+            Assert.That(game.AnsweringKnock, Is.True, "The door is the end of the demo.");
+            Assert.That(game.outingMap == null || !game.outingMap.IsOpen, Is.True, "No map at the knock.");
+            yield return new WaitForSecondsRealtime(.8f);
+            Assert.That(game.door.Yaw, Is.LessThan(game.door.closedYaw - 10), "The door has opened a little.");
+            yield return WaitFor(() => game.FinaleShown, 6);
+        }
+
         [UnityTest]
         public IEnumerator TheStrangerEndsTheDemoHoweverTheShiftCloses([Values] Closing how)
         {
@@ -127,9 +138,13 @@ namespace Hakaton.Game.Tests
             yield return CloseShift(game, how);
             yield return ReadTheStranger(game, true);
             yield return HearTheGoblin(game);
-            Assert.That(game.FinalePending, Is.True, "The knock: the title follows.");
-            yield return WaitFor(() => game.FinaleShown, 10);
-            Assert.That(game.FinaleShown, Is.True, "«Конец демо» comes once the goblin is gone.");
+            Assert.That(game.FinalePending, Is.True, "The knock: somebody waits at the door.");
+            Assert.That(game.door.Knocking, Is.True, "The leaf rattles under the knock.");
+            Assert.That(game.trade.DoorPrompt(), Is.EqualTo(game.answerDoorPrompt), "The door offers to open it.");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(game.FinaleShown, Is.False, "The title waits for the player at the door.");
+            yield return AnswerTheDoor(game);
+            Assert.That(game.FinaleShown, Is.True, "«Конец демо» comes once the door is opened.");
             Assert.That((game.finaleTitle, game.finaleCaption), Is.EqualTo(("Конец демо", "Спасибо за игру · лавка остаётся открытой")));
             yield return WaitFor(() => game.fade.titleGroup.alpha > .5f, 3);
             Assert.That((game.fade.title.text, game.fade.subtitle.text), Is.EqualTo((game.finaleTitle, game.finaleCaption)), "The title is on screen.");
@@ -185,7 +200,7 @@ namespace Hakaton.Game.Tests
             yield return CloseShift(game, Closing.Player);
             yield return ReadTheStranger(game, true);
             yield return HearTheGoblin(game);
-            yield return WaitFor(() => game.FinaleShown, 10);
+            yield return AnswerTheDoor(game);
             Assert.That(game.FinaleShown, Is.True, "The title comes after his return.");
         }
 

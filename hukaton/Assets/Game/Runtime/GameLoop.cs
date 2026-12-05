@@ -42,6 +42,8 @@ namespace Hakaton.Game
         public CaveTutorial cave;
         [Tooltip("The map at the door: opened outing points, a card with «Идти» / «Остаться». Empty: straight to the endless world.")]
         public OutingMap outingMap;
+        [Tooltip("The shop's front door: shut, open for visitors, a crack open while the map is up; the knock at the end of the demo.")]
+        public ShopDoor door;
         [Tooltip("The one trip to the god: the «?» on the map from the revenue goal until he is met. Empty: no «?».")]
         public GodMountainsVisit godVisit;
         [Tooltip("The goblin's word in the shop after the first drowning (once per save). Empty: just the notice.")]
@@ -139,11 +141,20 @@ namespace Hakaton.Game
             "Дверь как дверь. Ходил через неё и будешь ходить.",
             "За работу, партнёр."
         };
-        [Tooltip("After the goblin's last word: a knock on the shop's door (2D cue) and this notice, then the title.")]
+        [Tooltip("After the goblin's last word: a knock on the shop's door (2D cue, the leaf rattles) and this notice. It knocks " +
+                 "again until the player answers the door with E; then the door opens a little, the screen goes dark, the title.")]
         public SfxCue knockCue;
         public string knockLine = "Кто-то стучит. С той стороны двери.";
-        [Tooltip("Seconds from the knock to the title.")]
+        [Tooltip("Seconds the knock's notice stays up (plus one).")]
         [Min(0)] public float knockSeconds = 3;
+        [Tooltip("Seconds between knocks while nobody answers the door.")]
+        [Min(1)] public float knockRepeatSeconds = 9;
+        [Tooltip("The door's prompt while somebody knocks.")]
+        public string answerDoorPrompt = "E  Открыть дверь";
+        [Tooltip("Seconds the door stands opened to the knock before the screen goes dark.")]
+        [Min(0)] public float answerSeconds = 1.6f;
+        [Tooltip("Said as the door opens to the knock. Empty: nothing.")]
+        public string answerLine = "За дверью никого.";
         [Tooltip("Seconds from the shift's end (the view back from the counter) to the goblin's puff.")]
         [Min(0)] public float strangerGoblinDelay = .6f;
         [Tooltip("Once the goblin has had his word after the stranger and gone: the end of the demo, once per game (ScreenFade " +
@@ -323,8 +334,11 @@ namespace Hakaton.Game
         public bool EndlessVisited => endlessVisited;
         /// <summary>The end of the demo has been shown (saved): once per game.</summary>
         public bool FinaleShown => finaleShown;
-        /// <summary>The end of the demo waits for a free screen (the goblin after the stranger is gone).</summary>
+        /// <summary>The end of the demo: somebody knocks at the door and waits for the player to open it (with E).</summary>
         public bool FinalePending => finalePending;
+        /// <summary>The player has opened the door to the knock: the title is on its way.</summary>
+        public bool AnsweringKnock => answeringKnock;
+        bool answeringKnock;
         // The return notice waits until the goblin has had his say.
         string noticeAfterLecture;
         // Survives the scene reload of StartOver; read once by the next new game.
@@ -402,6 +416,7 @@ namespace Hakaton.Game
             // The shop's room tone is not heard on the god's mountain (that trip has no expedition of its own).
             trade.AwayFromShop = () => InGodMountains;
             trade.ExpeditionRequested += TryDepartFromDoor;
+            trade.DoorPrompt = () => finalePending && !finaleShown ? answerDoorPrompt : null;
             workshop.OutingCompleted += CompleteOuting;
             trade.Session.Changed += MarkDirty;
             workshop.Model.Changed += MarkDirty;
@@ -531,7 +546,8 @@ namespace Hakaton.Game
             TrackSideGoal();
             TryShowGoalBanner();
             TrackStranger();
-            TryShowFinale();
+            KnockUntilAnswered();
+            if (door) door.Ajar = Phase == GamePhase.Shop && (outingMap && outingMap.IsOpen || departing && !answeringKnock);
             TickHapay();
             if (Phase == GamePhase.Shop && !expedition.Returning)
             {
@@ -667,16 +683,22 @@ namespace Hakaton.Game
             !returned && (revenue >= threshold || outingsSince >= outings);
 
         /// <summary>
-        /// The goblin is gone after the stranger's second visit: a knock on the shop's door and a line, then (after
-        /// <see cref="knockSeconds"/>) the end of the demo.
+        /// The goblin is gone after the stranger's second visit: a knock on the shop's door. It knocks again every
+        /// <see cref="knockRepeatSeconds"/> until the player answers the door (<see cref="AnswerTheKnock"/>).
         /// </summary>
         void Knock()
         {
             if (finaleShown) return;
-            if (sfx && knockCue) sfx.Play(knockCue);
-            if (!string.IsNullOrEmpty(knockLine)) Notify(knockLine, knockSeconds + 1);
-            finaleAt = Time.unscaledTime + knockSeconds;
             finalePending = true;
+            KnockOnce();
+        }
+
+        void KnockOnce()
+        {
+            if (sfx && knockCue) sfx.Play(knockCue);
+            if (door) door.Knock();
+            if (!string.IsNullOrEmpty(knockLine)) Notify(knockLine, knockSeconds + 1);
+            finaleAt = Time.unscaledTime + knockRepeatSeconds;
         }
 
         /// <summary>
@@ -695,23 +717,53 @@ namespace Hakaton.Game
         }
 
         /// <summary>
-        /// The goblin has had his word after the stranger and is gone: «Конец демо» comes up once nothing holds the screen,
-        /// once per game. The game goes on; the main goal is the last revenue goal.
+        /// Somebody knocks and waits: the knock comes again while the player stays in the shop with nothing on the screen.
+        /// The end of the demo comes only through the door (<see cref="AnswerTheKnock"/>), once per game.
         /// </summary>
-        void TryShowFinale()
+        void KnockUntilAnswered()
         {
             if (!finalePending) return;
             if (finaleShown) { finalePending = false; return; }
-            if (Time.unscaledTime < finaleAt) return;
+            if (answeringKnock || Time.unscaledTime < finaleAt) return;
             if (Phase != GamePhase.Shop || trade.Session.IsOpen || trade.ViewTransitioning || services.IsOpen || LectureActive
                 || GamePause.Suspended || expedition.Returning || departing || fade && fade.Busy) return;
+            KnockOnce();
+        }
+
+        /// <summary>The door can be answered: the player stands in the quiet shop.</summary>
+        bool CanAnswerKnock() => Ready && finalePending && !finaleShown && !answeringKnock && Phase == GamePhase.Shop
+            && !expedition.Returning && !trade.Session.IsOpen && !services.IsOpen && !trade.ExitsLocked && !trade.ViewTransitioning
+            && !player.control.HasModalOwner && !LectureActive && !(fade && fade.Busy);
+
+        /// <summary>
+        /// E on the door after the knock: the door opens a little to the street, the screen goes dark, «Конец демо» (once
+        /// per game, saved); the shop is back with the door shut and the game goes on.
+        /// </summary>
+        System.Collections.IEnumerator AnswerTheKnock()
+        {
+            answeringKnock = true;
+            departing = true;
+            player.control.SetBlocked(this, true);
+            if (door) door.Answering = true;
+            yield return new WaitForSecondsRealtime(.5f);
+            if (!string.IsNullOrEmpty(answerLine)) Notify(answerLine, answerSeconds + 1);
+            yield return new WaitForSecondsRealtime(Mathf.Max(0, answerSeconds - .5f));
+            if (fade) yield return fade.FadeTo(1, .9f);
             finalePending = false;
             finaleShown = true;
             dirty = true;
+            if (door) { door.Answering = false; door.Snap(); }
             if (sfx) sfx.Play(titleCue);
-            if (fade) fade.StartCoroutine(fade.ShowTitle(finaleTitle, finaleCaption, finaleSeconds));
             // The next goal's banner waits until the title has gone.
-            finaleHoldUntil = Time.unscaledTime + finaleSeconds + 1.5f;
+            finaleHoldUntil = Time.unscaledTime + finaleSeconds + 2.5f;
+            if (fade)
+            {
+                yield return fade.ShowTitle(finaleTitle, finaleCaption, finaleSeconds);
+                yield return fade.FadeTo(0, .8f);
+            }
+            player.control.SetBlocked(this, false);
+            departing = false;
+            answeringKnock = false;
         }
 
         /// <summary>Cheats: the next closing shift brings the stranger (and the goblin after him), whatever was before.</summary>
@@ -889,9 +941,17 @@ namespace Hakaton.Game
         public void Notify(string message, float seconds = 5)
         { LastNotice = message; noticeUntil = Time.unscaledTime + seconds; }
         bool departing;
+        /// <summary>The player's E on the shop's door (tests and cheats use it too).</summary>
+        public void UseDoor() => TryDepartFromDoor();
         void TryDepartFromDoor()
         {
             if (departing) return;
+            // Somebody knocks: the door is the end of the demo, not the map.
+            if (finalePending && !finaleShown)
+            {
+                if (CanAnswerKnock()) StartCoroutine(AnswerTheKnock());
+                return;
+            }
             if (!CanDepartNow(out var error)) { if (error != null) Notify(error); return; }
             // The door opens the map. Before the revenue goal it holds only the ready-made location (the old apiary);
             // the god's «?» grows next to it with the goal, and the endless world once the god has been met.

@@ -10422,6 +10422,7 @@ MonoBehaviour:
   tutorial: {fileID: 143704713}
   cave: {fileID: 1501764653}
   outingMap: {fileID: 1881425261}
+  door: {fileID: 7125122466486106046}
   godVisit: {fileID: 731000002}
   lecture: {fileID: 269433760}
   guides: {fileID: 1346945545}
@@ -10447,7 +10448,25 @@ MonoBehaviour:
   - "\u0410 \u0443 \u043C\u0435\u043D\u044F \u0435\u0441\u0442\u044C \u0434\u043B\u044F
     \u0442\u0435\u0431\u044F \u043A\u043E\u0435-\u0447\u0442\u043E \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u043D\u043E\u0435.
     \u0417\u0430\u0433\u043B\u044F\u0434\u044B\u0432\u0430\u0439."
+  previousOwnerAsides:
+  - "\u0410 \u0433\u0434\u0435 \u043F\u0440\u0435\u0436\u043D\u0438\u0439 \u0445\u043E\u0437\u044F\u0438\u043D?
+    \u041E\u043D \u043C\u043D\u0435 \u0441\u043A\u0438\u0434\u043A\u0443 \u043E\u0431\u0435\u0449\u0430\u043B."
+  - "\u041D\u043E\u0432\u0435\u043D\u044C\u043A\u0438\u0439? \u041F\u0440\u0435\u0436\u043D\u0438\u0439
+    \u0442\u043E\u0436\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u043B \u0441\u043E
+    \u0448\u043B\u044F\u043F\u043E\u043A."
+  - "\u041E, \u043B\u0430\u0432\u043A\u0430 \u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u0430.
+    \u0414\u0430\u0432\u043D\u043E \u0435\u0451 \u043D\u0435 \u0431\u044B\u043B\u043E."
+  - "\u0422\u0443\u0442 \u0440\u0430\u043D\u044C\u0448\u0435 \u0434\u0440\u0443\u0433\u043E\u0439
+    \u0441\u0442\u043E\u044F\u043B. \u0412\u0435\u0436\u043B\u0438\u0432\u044B\u0439
+    \u0431\u044B\u043B."
+  - "\u041F\u0440\u0435\u0436\u043D\u0435\u043C\u0443 \u044F \u0442\u043E\u0436\u0435
+    \u043D\u043E\u0441\u0438\u043B\u2026 \u043B\u0430\u0434\u043D\u043E, \u043D\u0435\u0432\u0430\u0436\u043D\u043E."
+  - "\u0422\u044B \u043D\u0435 \u0432\u0438\u0434\u0435\u043B \u0442\u043E\u0433\u043E,
+    \u043A\u0442\u043E \u0442\u0443\u0442 \u0442\u043E\u0440\u0433\u043E\u0432\u0430\u043B
+    \u0434\u043E \u0442\u0435\u0431\u044F?"
+  previousOwnerAsideChance: 0.08
   strangerRevenue: 808
+  strangerOutingsAfterGod: 2
   strangerLines:
   - "\u0421\u0442\u0440\u0430\u043D\u043D\u043E, \u044D\u0442\u0430 \u043B\u0430\u0432\u043A\u0430
     \u0442\u0430\u043A \u0434\u0430\u0432\u043D\u043E \u043F\u0443\u0441\u0442\u043E\u0432\u0430\u043B\u0430."
@@ -10468,8 +10487,35 @@ MonoBehaviour:
   - "\u0418 \u0437\u0430\u0433\u043B\u044F\u043D\u0438 \u043A\u043E \u043C\u043D\u0435.
     \u041D\u0430\u0448\u0451\u043B \u0442\u0443\u0442 \u043A\u043E\u0435-\u0447\u0442\u043E
     \u043E\u0442 \u043F\u0440\u0435\u0436\u043D\u0435\u0433\u043E \u0445\u043E\u0437\u044F\u0438\u043D\u0430."
-  strangerGoblinDelay: 0.6
+  finaleRevenue: 1616
+  finaleOutingsAfterStranger: 2
+  strangerReturnLines:
+  - "\u041E\u043F\u044F\u0442\u044C \u0442\u044B."
+  - "\u0417\u043D\u0430\u0447\u0438\u0442, \u043E\u0441\u0442\u0430\u043B\u0441\u044F.
+    \u041E\u043D \u0442\u043E\u0436\u0435 \u043E\u0441\u0442\u0430\u043B\u0441\u044F."
+  - "\u041E\u043D \u0442\u043E\u0436\u0435 \u0441\u043D\u0430\u0447\u0430\u043B\u0430
+    \u043F\u0440\u043E\u0441\u0442\u043E \u0442\u043E\u0440\u0433\u043E\u0432\u0430\u043B."
+  - "\u042F \u0435\u0449\u0451 \u0437\u0430\u0439\u0434\u0443."
+  - "\u0415\u0441\u043B\u0438 \u043E\u043D \u0432\u0435\u0440\u043D\u0451\u0442\u0441\u044F
+    \u2014 \u0434\u0432\u0435\u0440\u044C \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0439."
+  strangerReturnMoods: 0100000000000000000000000100000002000000
+  strangerReturnGoblinLines:
+  - "\u041E\u043F\u044F\u0442\u044C \u044D\u0442\u043E\u0442?"
+  - "\u0427\u0442\u043E \u043E\u043D \u0442\u0435\u0431\u0435 \u043D\u0430\u043F\u043B\u0451\u043B?
+    \u0410, \u043D\u0435\u0432\u0430\u0436\u043D\u043E."
+  - "\u0414\u0432\u0435\u0440\u044C \u043A\u0430\u043A \u0434\u0432\u0435\u0440\u044C.
+    \u0425\u043E\u0434\u0438\u043B \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0451
+    \u0438 \u0431\u0443\u0434\u0435\u0448\u044C \u0445\u043E\u0434\u0438\u0442\u044C."
+  - "\u0417\u0430 \u0440\u0430\u0431\u043E\u0442\u0443, \u043F\u0430\u0440\u0442\u043D\u0451\u0440."
   knockCue: {fileID: 11400000, guid: a46666e9496e4f2b8eef8ef26a216661, type: 2}
+  knockLine: "\u041A\u0442\u043E-\u0442\u043E \u0441\u0442\u0443\u0447\u0438\u0442.
+    \u0421 \u0442\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \u0434\u0432\u0435\u0440\u0438."
+  knockSeconds: 3
+  knockRepeatSeconds: 9
+  answerDoorPrompt: "E  \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0432\u0435\u0440\u044C"
+  answerSeconds: 1.6
+  answerLine: "\u0417\u0430 \u0434\u0432\u0435\u0440\u044C\u044E \u043D\u0438\u043A\u043E\u0433\u043E."
+  strangerGoblinDelay: 0.6
   finaleTitle: "\u041A\u043E\u043D\u0435\u0446 \u0434\u0435\u043C\u043E"
   finaleCaption: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E \u0437\u0430 \u0438\u0433\u0440\u0443
     \xB7 \u043B\u0430\u0432\u043A\u0430 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F
@@ -19126,11 +19172,50 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: sfx
+      value: 
+      objectReference: {fileID: 1964300335}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: feel
+      value: 
+      objectReference: {fileID: 5729559559069854567}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: doorway
+      value: 
+      objectReference: {fileID: 7839571730799913999}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: openCue
+      value: 
+      objectReference: {fileID: 11400000, guid: 168cc028655a45c8b74827bb6368a11c, type: 2}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: closeCue
+      value: 
+      objectReference: {fileID: 11400000, guid: 05133ca65e524f6b86fcfce8f23de663, type: 2}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: creakCue
+      value: 
+      objectReference: {fileID: 11400000, guid: 9339d9dd2e394e669928aa8e60b16f5c, type: 2}
+    - target: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+      propertyPath: visitors
+      value: 
+      objectReference: {fileID: 997696180}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+--- !u!114 &7125122466486106046 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9145042548429959311, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}
+  m_PrefabInstance: {fileID: 7125122466486106045}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5d2d99e69a85463ca74e4ef2c97f2f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hakaton.Trading.Runtime::Hakaton.Trading.Unity.ShopDoor
 --- !u!4 &7125122466486106047 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6020760849003744760, guid: a8f8ea6de86024768848a8dde22bfdfd, type: 3}

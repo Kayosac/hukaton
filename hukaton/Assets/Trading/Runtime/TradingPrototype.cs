@@ -95,6 +95,8 @@ namespace Hakaton.Trading.Unity
         public ShopBackroomServices services;
         /// <summary>Raised when the player uses the shop door; the game loop runs the expedition.</summary>
         public event System.Action ExpeditionRequested;
+        /// <summary>When set and not null, the door's prompt instead of «Выйти из лавки» (the knock at the end of the demo).</summary>
+        public System.Func<string> DoorPrompt;
         /// <summary>The way out and the backroom are closed (the tutorial, until its goblin leaves).</summary>
         public bool ExitsLocked { get; set; }
         /// <summary>When set, the shop does not open and this is said instead (the tutorial wants both wares out first).</summary>
@@ -460,7 +462,7 @@ namespace Hakaton.Trading.Unity
             }
             else if (target.kind == TradingTargetKind.Door)
             {
-                ContextPrompt = ExitsLocked ? string.Empty : "E  Выйти из лавки";
+                ContextPrompt = ExitsLocked ? string.Empty : DoorPrompt?.Invoke() ?? "E  Выйти из лавки";
                 ContextDetail = string.Empty;
             }
         }

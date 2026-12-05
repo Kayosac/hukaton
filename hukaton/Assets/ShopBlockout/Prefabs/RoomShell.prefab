@@ -339,7 +339,6 @@ Transform:
   - {fileID: 377279978881444518}
   - {fileID: 8938125604956211698}
   - {fileID: 4252601390291585439}
-  - {fileID: 8632958937567259141}
   - {fileID: 7905839078039765742}
   - {fileID: 2326967263360464686}
   - {fileID: 8221766061906967450}
@@ -389,6 +388,37 @@ Transform:
   - {fileID: 3482289816341870282}
   - {fileID: 8929021455542972934}
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1834224334602663139
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6753546562501590433}
+  m_Layer: 0
+  m_Name: Knock dust
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6753546562501590433
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1834224334602663139}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 2.12, z: -0.14}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3482289816341870282}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2049384491832808680
 GameObject:
@@ -548,6 +578,59 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &3944792487749869549
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6917745614580332074}
+  - component: {fileID: 3235838995155782767}
+  m_Layer: 2
+  m_Name: Doorway blocker
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6917745614580332074
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3944792487749869549}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.05, y: 1.11, z: 2.45}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4794770864655281705}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &3235838995155782767
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3944792487749869549}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.04, y: 2.22, z: 0.3}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &4105204019968505677
 GameObject:
@@ -1042,59 +1125,28 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!1 &7031679678197758342
-GameObject:
+--- !u!114 &6667452378720037584
+MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8632958937567259141}
-  - component: {fileID: 5839388753749483460}
-  m_Layer: 0
-  m_Name: Open entrance door
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8632958937567259141
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7031679678197758342}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.58, y: 1.07, z: 2.98}
-  m_LocalScale: {x: 0.08, y: 2.14, z: 1.05}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4794770864655281705}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &5839388753749483460
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7031679678197758342}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
+  m_GameObject: {fileID: 6194982741363580772}
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d3bc8dfb90446b48bd0a10f614d0691, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hakaton.Character::Hakaton.Character.FootstepSurface
+  clips:
+  - {fileID: 8300000, guid: eaa98109f54444c98be1b3f0de55c86e, type: 3}
+  - {fileID: 8300000, guid: aec55cafdf654567b3fdaad8edf5186b, type: 3}
+  - {fileID: 8300000, guid: 5bbbe3e700bb43a1b1ec43c7cb5de247, type: 3}
+  - {fileID: 8300000, guid: 64ed72060b024d7f85f9a712bbd4271a, type: 3}
+  - {fileID: 8300000, guid: 439197b2b3bf40c2aa5d8ecaa6437f5f, type: 3}
+  - {fileID: 8300000, guid: 92ee81ad80454bf9aa1ee922d18f46f8, type: 3}
+  - {fileID: 8300000, guid: cec201d0b8d44479b24581b78c588986, type: 3}
+  - {fileID: 8300000, guid: 8150299fcc8a4c8caf54362cee2faa0a, type: 3}
+  volume: 1
 --- !u!1 &7237552196765539871
 GameObject:
   m_ObjectHideFlags: 0
@@ -3111,8 +3163,14 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 145176442764408839, guid: 249e6748408abd6c302c137c013d317f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6753546562501590433}
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 698394191097150692, guid: 249e6748408abd6c302c137c013d317f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 9145042548429959311}
     - targetCorrespondingSourceObject: {fileID: 565569081152583157, guid: 249e6748408abd6c302c137c013d317f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3571088121287935247}
@@ -3143,6 +3201,51 @@ MonoBehaviour:
   angles: {x: 4, y: 0, z: 0}
   period: 4
   phase: 2.6
+--- !u!1 &4314836324758909481 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 698394191097150692, guid: 249e6748408abd6c302c137c013d317f, type: 3}
+  m_PrefabInstance: {fileID: 3625486862627262157}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &9145042548429959311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4314836324758909481}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5d2d99e69a85463ca74e4ef2c97f2f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hakaton.Trading.Runtime::Hakaton.Trading.Unity.ShopDoor
+  hinge: {fileID: 4467948942943361361}
+  closedYaw: 90
+  openYaw: 0
+  ajarYaw: 74
+  answerYaw: 58
+  openSeconds: 0.14
+  closeSeconds: 0.22
+  creepSeconds: 0.45
+  visitors: {fileID: 0}
+  doorway: {fileID: 0}
+  visitorReach: 0.95
+  knockBeats:
+  - 0.15
+  - 0.72
+  - 1.26
+  knockKick: 70
+  rattleStiffness: 900
+  rattleDamping: 28
+  knockDust: {fileID: 8948856644754878334, guid: 92d4a009a27f0419fa408275dd5ba337, type: 3}
+  knockDustPoint: {fileID: 6753546562501590433}
+  knockDustScale: 0.2
+  feel: {fileID: 0}
+  knockTrauma: 0.14
+--- !u!4 &4467948942943361361 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 887498246510270364, guid: 249e6748408abd6c302c137c013d317f, type: 3}
+  m_PrefabInstance: {fileID: 3625486862627262157}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &3917557064123888445
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5533,78 +5636,3 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 128312385322170159, guid: e9ceeed8a0cae6f44eaa02fdba15bdca, type: 3}
   m_PrefabInstance: {fileID: 9188013173124824226}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &6667452378720037584
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6194982741363580772}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8d3bc8dfb90446b48bd0a10f614d0691, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hakaton.Character::Hakaton.Character.FootstepSurface
-  clips:
-  - {fileID: 8300000, guid: eaa98109f54444c98be1b3f0de55c86e, type: 3}
-  - {fileID: 8300000, guid: aec55cafdf654567b3fdaad8edf5186b, type: 3}
-  - {fileID: 8300000, guid: 5bbbe3e700bb43a1b1ec43c7cb5de247, type: 3}
-  - {fileID: 8300000, guid: 64ed72060b024d7f85f9a712bbd4271a, type: 3}
-  - {fileID: 8300000, guid: 439197b2b3bf40c2aa5d8ecaa6437f5f, type: 3}
-  - {fileID: 8300000, guid: 92ee81ad80454bf9aa1ee922d18f46f8, type: 3}
-  - {fileID: 8300000, guid: cec201d0b8d44479b24581b78c588986, type: 3}
-  - {fileID: 8300000, guid: 8150299fcc8a4c8caf54362cee2faa0a, type: 3}
-  volume: 1
---- !u!1 &3944792487749869549
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 6917745614580332074}
-  - component: {fileID: 3235838995155782767}
-  m_Layer: 2
-  m_Name: Doorway blocker
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &6917745614580332074
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944792487749869549}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.05, y: 1.11, z: 2.45}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4794770864655281705}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &3235838995155782767
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944792487749869549}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1.04, y: 2.22, z: 0.3}
-  m_Center: {x: 0, y: 0, z: 0}
