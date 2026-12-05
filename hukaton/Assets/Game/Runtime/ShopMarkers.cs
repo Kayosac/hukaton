@@ -20,9 +20,12 @@ namespace Hakaton.Game
         /// <summary>What glows; None: nothing.</summary>
         public enum Target { None, DisplaySlot, Counter, Curtain, Rope, Goblin, Door }
 
-        /// <summary>The shop's highlight colour (TradingPrototype.slotHighlightColor); the small display place is lit ×4; whole things here breathe at ×1.6–2.6 (more blooms over the room).</summary>
+        /// <summary>The shop's highlight colour (TradingPrototype.slotHighlightColor); the aimed-at display place is lit ×4.</summary>
         static readonly Color Glow = new Color(.9f, .8f, .35f);
-        const float BrightLow = 1.6f, BrightHigh = 2.6f, BreathSeconds = 1.3f, FadeSpeed = 5;
+        const float BreathSeconds = 1.3f, FadeSpeed = 5;
+        /// <summary>How far above white, breathing between the two: whole lit things bloom over the room past ~3, the
+        /// small display place needs about its own aimed-at ×4, the unlit hand-drawn sprites take the tint at full.</summary>
+        static readonly Vector2 MeshBright = new Vector2(1.6f, 2.6f), PlaceBright = new Vector2(3, 5), SpriteBright = new Vector2(1f, 1.2f);
 
         GameLoop loop;
         Transform curtain;
@@ -78,11 +81,12 @@ namespace Hakaton.Game
             if (lit.Count == 0) return;
             shown = Mathf.MoveTowards(shown, 1, FadeSpeed * Time.unscaledDeltaTime);
             float breath = .5f - .5f * Mathf.Cos(Time.unscaledTime * Mathf.PI * 2 / BreathSeconds);
-            Color colour = Color.Lerp(Color.white, Glow * Mathf.Lerp(BrightLow, BrightHigh, breath), shown);
-            colour.a = 1;
             foreach (var r in lit)
             {
                 if (!r) continue;
+                Vector2 range = r is SpriteRenderer ? SpriteBright : Current == Target.DisplaySlot ? PlaceBright : MeshBright;
+                Color colour = Color.Lerp(Color.white, Glow * Mathf.Lerp(range.x, range.y, breath), shown);
+                colour.a = 1;
                 if (!hadBlock.ContainsKey(r)) hadBlock[r] = r.HasPropertyBlock();
                 r.GetPropertyBlock(block);
                 block.SetColor("_BaseColor", colour);

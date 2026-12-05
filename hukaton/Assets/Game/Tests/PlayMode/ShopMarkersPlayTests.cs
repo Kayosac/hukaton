@@ -86,7 +86,11 @@ namespace Hakaton.Game.Tests
 
             var rig = game.services.goblin;
             var motor = game.player;
-            motor.TeleportKeepingVelocity(new Vector3(rig.pullHandle.position.x, motor.transform.position.y, rig.pullHandle.position.z));
+            // In the backroom, a step from the rope towards the curtain: near enough to see it whole.
+            var cloth = Object.FindAnyObjectByType<Hakaton.Trading.Unity.BackroomCurtain>();
+            Vector3 handle = new Vector3(rig.pullHandle.position.x, motor.transform.position.y, rig.pullHandle.position.z);
+            Vector3 back = cloth ? Vector3.ProjectOnPlane(cloth.transform.position - handle, Vector3.up) : Vector3.zero;
+            motor.TeleportKeepingVelocity(handle + (back.sqrMagnitude > .01f ? back.normalized * Mathf.Min(1f, back.magnitude * .6f) : Vector3.zero));
             yield return null;
             yield return WaitFor(() => markers.Current == ShopMarkers.Target.Rope, 2);
             Assert.That(markers.Current, Is.EqualTo(ShopMarkers.Target.Rope), "In the backroom: the rope.");
