@@ -20,6 +20,15 @@ namespace Hakaton.Dev
     /// </summary>
     static class WebBuild
     {
+        [UnityEditor.Callbacks.PostProcessBuild]
+        static void SetBrowserIcon(BuildTarget target, string output)
+        {
+            if (target != BuildTarget.WebGL) return;
+            string favicon = Path.Combine(output, "TemplateData", "favicon.ico");
+            if (File.Exists(favicon))
+                File.Copy(Path.Combine(Application.dataPath, "Dev", "Editor", "WebLauncher~", "TemplateData", "favicon.ico"), favicon, true);
+        }
+
         [MenuItem("Hakaton/Build/Web")]
         static void Menu() => Debug.Log("[Build] " + Build(""));
 
