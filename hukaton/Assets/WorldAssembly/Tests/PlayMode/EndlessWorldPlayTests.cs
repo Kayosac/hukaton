@@ -1634,7 +1634,8 @@ namespace Hakaton.WorldAssembly.Tests
                 yield return Visit(place);
                 var view = LoadedView(place.Coord);
                 if (!view) continue;
-                foreach (var group in view.burnables.Where(b => b && b.isActiveAndEnabled).GroupBy(b => b.name).ToList())
+                // The swamp boardwalk is fireproof: only what is meant to burn is thrown at here.
+                foreach (var group in view.burnables.Where(b => b && b.isActiveAndEnabled && !BurnableField.Fireproof(b)).GroupBy(b => b.name).ToList())
                 {
                     var b = group.OrderBy(_ => rng.Next()).First();
                     tried.TryGetValue(group.Key, out var st);
@@ -1664,7 +1665,7 @@ namespace Hakaton.WorldAssembly.Tests
             var cold = tried.Where(x => x.Value.lit < x.Value.thrown).Select(x => $"{x.Key} {x.Value.lit}/{x.Value.thrown}").ToList();
             Assert.That(cold, Is.Empty, "did not catch: " + string.Join(", ", cold));
 
-            // Fire on the wall of a forest cell chars it and opens nothing; fire on the deadfall opens the alcove, with no word about it.
+            // Fire on the wall of a forest cell sets its thorns alight (they burn away) and opens no obstacle; fire on the deadfall opens the alcove, with no word about it.
             var hoard = NearestPlan(p => p.Variant.Id == TileShapes.ForestDeadfall);
             Assert.That(hoard, Is.Not.Null, "a deadfall within 400 m");
             yield return Visit(hoard);
@@ -1679,6 +1680,12 @@ namespace Hakaton.WorldAssembly.Tests
             yield return new WaitForSeconds(.5f);
             var opened = Object.FindObjectsByType<WorldObstacle>(FindObjectsSortMode.None).Where(o => o.Resolved && !resolvedBefore.Contains(o)).ToList();
             Assert.That(opened, Is.Empty, "fire on a wall thicket opened " + string.Join(", ", opened.Select(o => o.name)));
+            var wallBurnable = wall.GetComponentInParent<Burnable>();
+            Assert.That(wallBurnable, Is.Not.Null, "the thorns of the forest wall burn");
+            Assert.That(streamer.fire.Touched(wallBurnable), Is.True, "the wall thicket took fire");
+            yield return new WaitForSeconds(wallBurnable.seconds + .5f);
+            Assert.That(wallBurnable.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.False, "burnt, the wall thicket is gone, not charred");
+            Assert.That(wall.enabled, Is.False, "burnt, the wall thicket no longer stops anyone");
             Assert.That(deadfall.Resolved, Is.False, "the deadfall stands");
             var front = deadfall.transform.position - deadfall.transform.forward * 3 + Vector3.up * 1.4f;
             Assert.That(CardFlight.Sweep(front, deadfall.transform.position + Vector3.up * .8f, world.settings.cardRadius, out var onPile), Is.True, "the deadfall is in front");

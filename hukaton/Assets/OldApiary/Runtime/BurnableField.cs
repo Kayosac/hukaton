@@ -10,7 +10,7 @@ namespace Hakaton.OldApiary
     /// <summary>
     /// Runs fire across the level's <see cref="Burnable"/>s. For every outing it registers them as card zones so Fire and
     /// Lightning find them, passes flames on to neighbours, thorn thickets and card zones (powder barrel, tar, branch
-    /// bridge, gas, Scarecrow: <see cref="CardZoneRegistry.IgniteBox"/>), chars them or burns them away, and when the
+    /// bridge, gas, Scarecrow: <see cref="CardZoneRegistry.IgniteBox"/>), burns them away, and when the
     /// outing ends puts every one back as it was. Thickets burnt by a card light the kindling around them too.
     /// A streamed world (the endless world's chunks) brings its burnables and thickets in and takes them out as chunks
     /// load and unload: <see cref="Join(Burnable)"/>, <see cref="Leave(Burnable)"/>, <see cref="JoinThorns"/>.
@@ -34,7 +34,7 @@ namespace Hakaton.OldApiary
         [Min(0)] public float zoneReach = .3f;
         [Tooltip("At most this many burn at once; the rest catch fire in turn.")]
         [Min(1)] public int maxBurning = 40;
-        [Tooltip("Ash only: how low the burning thing sinks before it is gone (share of its height).")]
+        [Tooltip("How low the burning thing sinks before it is gone (share of its height).")]
         [Range(0, 1)] public float ashHeight = .2f;
 
         [Header("Feedback")]
@@ -125,10 +125,10 @@ namespace Hakaton.OldApiary
 
         // ---------- streamed worlds ----------
 
-        /// <summary>A burnable of a chunk that has just loaded: it can catch fire from now on.</summary>
+        /// <summary>A burnable of a chunk that has just loaded: it can catch fire from now on (unless it is fireproof).</summary>
         public void Join(Burnable b)
         {
-            if (!b || streamed.Contains(b)) return;
+            if (!b || streamed.Contains(b) || Fireproof(b)) return;
             b.field = this;
             streamed.Add(b);
             if (registered) Enter(b);
@@ -161,13 +161,21 @@ namespace Hakaton.OldApiary
             thornsLit.Remove(thicket);
         }
 
+        /// <summary>
+        /// One rule for the player: what burns burns away; what does not burn does not change at all. (Kayosac,
+        /// 2026-12-05: the thorns, bushes and logs of a maze wall burn away too, fire cuts its way through the giant
+        /// forest; the giant trees, root plates and stones stay.) The one exception is the rotten boardwalk over the
+        /// swamp water one walks on: it never takes fire. Such a burnable never joins: no card or flame reaches it.
+        /// </summary>
+        public static bool Fireproof(Burnable b) => b.name.StartsWith("SM_SW14_RottenBoardwalk");
+
         /// <summary>Burning or burnt this outing.</summary>
         public bool Touched(Burnable b) => b && touched.ContainsKey(b);
 
-        /// <summary>A burnable that burnt before its chunk unloaded comes back burnt: charred, or gone to ash.</summary>
+        /// <summary>A burnable that burnt before its chunk unloaded comes back burnt: gone to ash.</summary>
         public void Burnt(Burnable b)
         {
-            if (!b || touched.ContainsKey(b)) return;
+            if (!b || touched.ContainsKey(b) || Fireproof(b)) return;
             Remember(b);
             block ??= new MaterialPropertyBlock();
             foreach (var r in b.Renderers)
@@ -243,7 +251,7 @@ namespace Hakaton.OldApiary
                     block.SetColor(BaseColor, colour);
                     r.SetPropertyBlock(block);
                 }
-                if (b.style == BurnStyle.Ash && touched.TryGetValue(b, out var o))
+                if (touched.TryGetValue(b, out var o))
                 {
                     var s = o.scale;
                     b.transform.localScale = new Vector3(s.x, s.y * Mathf.Lerp(1, ashHeight, k * k * k), s.z);
@@ -312,7 +320,7 @@ namespace Hakaton.OldApiary
         {
             var b = f.burnable;
             if (f.fx) f.fx.Release(.6f);
-            if (b.style != BurnStyle.Ash) return;
+            // Whatever burns burns away (there is no charred-and-standing any more: it read as "burnt" while it still blocked).
             // What lay on it (a pot on a crate burnt to ash) falls instead of hanging in the air.
             PhysicsProp.WakeResting(b.transform);
             foreach (var r in b.Renderers) if (r) r.enabled = false;

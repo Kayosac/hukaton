@@ -3,13 +3,15 @@ using UnityEngine;
 
 namespace Hakaton.OldApiary
 {
-    /// <summary>What is left after the fire: <see cref="Ash"/> burns away (until the outing ends), <see cref="Char"/> stays, black.</summary>
+    /// <summary>
+    /// Kept for old saved levels and chunks: since 2026-12-05 everything that burns burns away (until the outing ends),
+    /// <see cref="Char"/> included — a thing that went black and stayed, still in the way, read as burnt and was not.
+    /// </summary>
     public enum BurnStyle { Ash, Char }
 
     /// <summary>
     /// A thing of the Old Apiary that Fire or Lightning sets alight: grass, sticks, sacks, crates, hives, fences, logs.
-    /// It burns for <see cref="seconds"/>, passes the flames on to burnables and thorn thickets close by, then burns away
-    /// or stays charred. The <see cref="BurnableField"/> of the level runs the fire; this component answers the cards:
+    /// It burns for <see cref="seconds"/>, passes the flames on to burnables and thorn thickets close by, then burns away. The <see cref="BurnableField"/> of the level runs the fire; this component answers the cards:
     /// it is a card zone (so a Fire landing next to grass without colliders still reaches it), ignitable and washable.
     /// </summary>
     [DisallowMultipleComponent]

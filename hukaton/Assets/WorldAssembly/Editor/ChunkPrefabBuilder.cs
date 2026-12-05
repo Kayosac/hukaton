@@ -605,7 +605,7 @@ namespace Hakaton.WorldAssembly.EditorTools
         /// <summary>Every ForestArt piece placed on the chunk being built, with its asset path ("Plants/FA_VG04_GrassLow").</summary>
         static readonly List<(GameObject go, string asset)> placed = new List<(GameObject, string)>();
 
-        /// <summary>What burns and how, by prefab, as the Old Apiary has it: Ash burns away, Char stays black.</summary>
+        /// <summary>What burns and for how long, by prefab, as the Old Apiary has it. Everything that burns burns away; the style is no longer told apart.</summary>
         static readonly Dictionary<string, (BurnStyle style, float seconds)> BurnRules = new Dictionary<string, (BurnStyle, float)>
         {
             ["FA_VG01_FernLow"] = (BurnStyle.Ash, 1.4f), ["FA_VG02_FernTall"] = (BurnStyle.Ash, 1.6f), ["FA_VG03_FernDrooping"] = (BurnStyle.Ash, 1.4f),
@@ -887,8 +887,8 @@ namespace Hakaton.WorldAssembly.EditorTools
                 if (BurnRules.TryGetValue(id, out var burn))
                 {
                     var b = go.AddComponent<Burnable>();
-                    // What dresses a maze or forest wall only chars: burnt away it would bare the barrier behind.
-                    b.style = InWall(go.transform) ? BurnStyle.Char : burn.style;
+                    // What dresses a maze or forest wall burns away like anything else: fire cuts through the thorns (Kayosac, 2026-12-05).
+                    b.style = burn.style;
                     b.seconds = burn.seconds;
                     burnables.Add(b);
                 }
