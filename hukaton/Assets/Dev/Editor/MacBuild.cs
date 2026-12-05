@@ -11,8 +11,8 @@ namespace Hakaton.Dev
 {
     /// <summary>
     /// macOS build of the game (menu Hakaton/Build/macOS, or the bridge: invoke Hakaton.Dev.MacBuild.Build):
-    /// the scenes of Build Settings into Builds/macOS/LURK.app next to Assets, one Universal app for Apple silicon
-    /// and Intel Macs, plus Builds/LURK-macOS.zip packed with ditto so the app keeps its executable bit and
+    /// the scenes of Build Settings into Builds/macOS/DECKWOOD.app next to Assets, one Universal app for Apple silicon
+    /// and Intel Macs, plus Builds/DECKWOOD-macOS.zip packed with ditto so the app keeps its executable bit and
     /// signature. On another Mac: unzip, then the first launch goes through Right click → Open (or System Settings →
     /// Privacy &amp; Security → Open Anyway), because the app is not notarized.
     /// </summary>

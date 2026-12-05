@@ -145,7 +145,7 @@ namespace Hakaton.Expeditions.Tests
         public void BackAlwaysHasBothCoatingsIndependentOfFrontSwitches()
         {
             material.SetFloat("_MotionEnabled",0);
-            material.SetTexture("_BackTex",AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Decks/Art/Backs/LurkCardBack.png"));
+            material.SetTexture("_BackTex",AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Decks/Art/Backs/DeckwoodCardBack.png"));
             var baseline=Render(1.4f); var back=Render(1.4f,true);
             foreach(var toggle in Toggles) material.SetFloat(toggle,1);
             Assert.That(Changed(back,Render(1.4f,true)),Is.Zero,"Front finish switches must not change the back.");
@@ -375,7 +375,7 @@ namespace Hakaton.Expeditions.Tests
         [Test]
         public void BackOnlyCardsAndUiKeepBothCoatingsAndPooledFacesReset()
         {
-            var back=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Decks/Art/Backs/LurkCardBack.png");
+            var back=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Decks/Art/Backs/DeckwoodCardBack.png");
             var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/Cards/Thrown card.prefab");
             var instance=Own(Object.Instantiate(prefab));
             var view=instance.GetComponentInChildren<CardView>(true);

@@ -13,12 +13,12 @@ namespace Hakaton.SpecialItems
         public const int SymbolCount = 7;
 
         /// <summary>
-        /// The rare card on the reels: card, LURK, card — not three cards (the usual card) and not three LURK (the jackpot).
-        /// A pair never shows two cards with a LURK, in any order, so this reads only as the rare card.
+        /// The rare card on the reels: card, DECKWOOD, card — not three cards (the usual card) and not three DECKWOOD (the jackpot).
+        /// A pair never shows two cards with a DECKWOOD, in any order, so this reads only as the rare card.
         /// </summary>
-        public static readonly PhoneSymbol[] RareCardReels = { PhoneSymbol.Card, PhoneSymbol.Lurk, PhoneSymbol.Card };
+        public static readonly PhoneSymbol[] RareCardReels = { PhoneSymbol.Card, PhoneSymbol.Deckwood, PhoneSymbol.Card };
 
-        static readonly PhoneSymbol[] NotCardOrLurk = { PhoneSymbol.Coin, PhoneSymbol.Heart, PhoneSymbol.Lightning, PhoneSymbol.Goblin, PhoneSymbol.Skull };
+        static readonly PhoneSymbol[] NotCardOrDeckwood = { PhoneSymbol.Coin, PhoneSymbol.Heart, PhoneSymbol.Lightning, PhoneSymbol.Goblin, PhoneSymbol.Skull };
 
         /// <summary>The symbol three of which bring the outcome (none for Nothing and Pair).</summary>
         public static PhoneSymbol? TripleOf(PhoneOutcome outcome)
@@ -33,7 +33,7 @@ namespace Hakaton.SpecialItems
                 case PhoneOutcome.Curse: return PhoneSymbol.Skull;
                 case PhoneOutcome.Debuff: return PhoneSymbol.Skull;
                 case PhoneOutcome.Treasure: return PhoneSymbol.Coin;
-                case PhoneOutcome.Jackpot: return PhoneSymbol.Lurk;
+                case PhoneOutcome.Jackpot: return PhoneSymbol.Deckwood;
                 default: return null;
             }
         }
@@ -80,8 +80,8 @@ namespace Hakaton.SpecialItems
             {
                 var pair = (PhoneSymbol)random.Next(SymbolCount);
                 var odd = (PhoneSymbol)((int)(pair + 1 + random.Next(SymbolCount - 1)) % SymbolCount);
-                // Two cards and a LURK would look like the rare card: the odd one is another symbol then.
-                if (pair == PhoneSymbol.Card && odd == PhoneSymbol.Lurk) odd = NotCardOrLurk[random.Next(NotCardOrLurk.Length)];
+                // Two cards and a DECKWOOD would look like the rare card: the odd one is another symbol then.
+                if (pair == PhoneSymbol.Card && odd == PhoneSymbol.Deckwood) odd = NotCardOrDeckwood[random.Next(NotCardOrDeckwood.Length)];
                 int oddAt = random.Next(Reels);
                 for (int i = 0; i < Reels; i++) reels[i] = i == oddAt ? odd : pair;
                 return reels;

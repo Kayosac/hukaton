@@ -13,8 +13,8 @@ namespace Hakaton.Game
         public const float DefaultMaster = .8f, DefaultMusic = .6f, DefaultEffects = .8f, DefaultSensitivity = 1;
         public const float MinSensitivity = .2f, MaxSensitivity = 3;
         public const bool DefaultShowFps = false;
-        const string MasterKey = "lurk.settings.master", MusicKey = "lurk.settings.music",
-            EffectsKey = "lurk.settings.effects", SensitivityKey = "lurk.settings.sensitivity", FpsKey = "lurk.settings.fps";
+        const string MasterKey = "settings.master", MusicKey = "settings.music",
+            EffectsKey = "settings.effects", SensitivityKey = "settings.sensitivity", FpsKey = "settings.fps";
 
         static bool loaded, showFps;
         static float master, music, effects, sensitivity;
@@ -39,7 +39,7 @@ namespace Hakaton.Game
                 Load();
                 if (showFps == value) return;
                 showFps = value;
-                PlayerPrefs.SetInt(FpsKey, value ? 1 : 0);
+                MenuPreferences.SetInt(FpsKey, value ? 1 : 0);
                 Changed?.Invoke();
             }
         }
@@ -48,11 +48,11 @@ namespace Hakaton.Game
         {
             if (loaded) return;
             loaded = true;
-            master = Mathf.Clamp01(PlayerPrefs.GetFloat(MasterKey, DefaultMaster));
-            music = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicKey, DefaultMusic));
-            effects = Mathf.Clamp01(PlayerPrefs.GetFloat(EffectsKey, DefaultEffects));
-            sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, DefaultSensitivity), MinSensitivity, MaxSensitivity);
-            showFps = PlayerPrefs.HasKey(FpsKey) ? PlayerPrefs.GetInt(FpsKey) != 0 : DefaultShowFps;
+            master = Mathf.Clamp01(MenuPreferences.GetFloat(MasterKey, DefaultMaster));
+            music = Mathf.Clamp01(MenuPreferences.GetFloat(MusicKey, DefaultMusic));
+            effects = Mathf.Clamp01(MenuPreferences.GetFloat(EffectsKey, DefaultEffects));
+            sensitivity = Mathf.Clamp(MenuPreferences.GetFloat(SensitivityKey, DefaultSensitivity), MinSensitivity, MaxSensitivity);
+            showFps = MenuPreferences.GetInt(FpsKey, DefaultShowFps ? 1 : 0) != 0;
         }
 
         static void Set(ref float field, float value, string key)
@@ -60,7 +60,7 @@ namespace Hakaton.Game
             Load();
             if (Mathf.Approximately(field, value)) return;
             field = value;
-            PlayerPrefs.SetFloat(key, value);
+            MenuPreferences.SetFloat(key, value);
             Changed?.Invoke();
         }
 
@@ -70,7 +70,7 @@ namespace Hakaton.Game
         /// <summary>Tests: back to the defaults and forget the stored values.</summary>
         public static void ResetForTests()
         {
-            foreach (var key in new[] { MasterKey, MusicKey, EffectsKey, SensitivityKey, FpsKey }) PlayerPrefs.DeleteKey(key);
+            foreach (var key in new[] { MasterKey, MusicKey, EffectsKey, SensitivityKey, FpsKey }) MenuPreferences.DeleteKey(key);
             loaded = false;
             Changed?.Invoke();
         }

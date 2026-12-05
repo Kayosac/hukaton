@@ -71,17 +71,17 @@ namespace Hakaton.SpecialItems.Tests
         }
 
         [Test]
-        public void TheRareCardShowsCardLurkCardAndAPairNeverLooksLikeIt()
+        public void TheRareCardShowsCardDeckwoodCardAndAPairNeverLooksLikeIt()
         {
             var random = new System.Random(11);
-            Assert.That(SlotMachine.Show(PhoneOutcome.RareCard, random), Is.EqualTo(new[] { PhoneSymbol.Card, PhoneSymbol.Lurk, PhoneSymbol.Card }));
+            Assert.That(SlotMachine.Show(PhoneOutcome.RareCard, random), Is.EqualTo(new[] { PhoneSymbol.Card, PhoneSymbol.Deckwood, PhoneSymbol.Card }));
             Assert.That(SlotMachine.Read(SlotMachine.RareCardReels), Is.EqualTo(PhoneOutcome.RareCard));
             Assert.That(SlotMachine.Read(new[] { PhoneSymbol.Card, PhoneSymbol.Card, PhoneSymbol.Card }), Is.EqualTo(PhoneOutcome.Card));
-            Assert.That(SlotMachine.Read(new[] { PhoneSymbol.Lurk, PhoneSymbol.Lurk, PhoneSymbol.Lurk }), Is.EqualTo(PhoneOutcome.Jackpot));
+            Assert.That(SlotMachine.Read(new[] { PhoneSymbol.Deckwood, PhoneSymbol.Deckwood, PhoneSymbol.Deckwood }), Is.EqualTo(PhoneOutcome.Jackpot));
             for (int i = 0; i < 20000; i++)
             {
                 var reels = SlotMachine.Show(PhoneOutcome.Pair, random);
-                bool looksRare = reels.Count(s => s == PhoneSymbol.Card) == 2 && reels.Contains(PhoneSymbol.Lurk);
+                bool looksRare = reels.Count(s => s == PhoneSymbol.Card) == 2 && reels.Contains(PhoneSymbol.Deckwood);
                 Assert.That(looksRare, Is.False, string.Join(" ", reels));
                 Assert.That(SlotMachine.Read(reels), Is.EqualTo(PhoneOutcome.Pair));
             }

@@ -7,7 +7,7 @@ namespace Hakaton.SpecialItems
 {
     /// <summary>
     /// Which card the phone's bandit gives (balance stage 5). «Карта» (three cards): any card of the player's current pool
-    /// stage (<see cref="CardPool.ForStage"/>), as the goblin and the trophies offer. «Редкая карта» (card, LURK, card): a
+    /// stage (<see cref="CardPool.ForStage"/>), as the goblin and the trophies offer. «Редкая карта» (card, DECKWOOD, card): a
     /// card of rank <see cref="RareMinimumRank"/> or higher from the whole catalogue, whatever the stage — the same way as a
     /// rich chest's guaranteed card (<see cref="TrophyCardRules.CatalogueStage"/>, <see cref="TrophyCardRules.Pick"/>).
     /// Dummies never come. Pure rules for tests; <c>PhoneTool</c> turns the spec back into its card.

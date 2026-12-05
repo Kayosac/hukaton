@@ -55,7 +55,7 @@
 | `Runtime/PcScrollRect.cs`, `PcScrollThumb.cs` | Прокрутка колесом и полоса прокрутки XP. |
 | `Runtime/PcPopupAttack.cs`, `PcPopup.cs`, `PcPopupRules.cs` | Мини-игра «Закрой окно»: режиссёр атаки и синий экран, окно рекламы, чистые правила и сохранение. |
 
-Обои рабочего стола — `Art/Ui/pc_wallpaper.png` (импорт: Max Size 256, Point — пиксельные). Остальную графику (`Art/Ui`, логотип — уменьшенная копия `Content/UI/Branding/LurkLogo.png`) рисует `output/pc-computer/make_sprites.py`, значок «Склада» и самоцвет редкости — `output/pc-computer/make_storage_sprites.py`, звуки `pc_wake`, `pc_off`, `pc_click`, `pc_error` — `output/pc-computer/make_sounds.py`. Тесты — `Tests/EditMode`: сортировка, прокачка, формула стекла, «Склад».
+Обои рабочего стола — `Art/Ui/pc_wallpaper.png` (импорт: Max Size 256, Point — пиксельные). Остальную графику (`Art/Ui`, логотип — уменьшенная копия `Content/UI/Branding/DeckwoodLogo.png`) рисует `output/pc-computer/make_sprites.py`, значок «Склада» и самоцвет редкости — `output/pc-computer/make_storage_sprites.py`, звуки `pc_wake`, `pc_off`, `pc_click`, `pc_error` — `output/pc-computer/make_sounds.py`. Тесты — `Tests/EditMode`: сортировка, прокачка, формула стекла, «Склад».
 
 Отметка уровня на плитке — общий префаб `Decks/Prefabs/CardLevelMark.prefab`.
 

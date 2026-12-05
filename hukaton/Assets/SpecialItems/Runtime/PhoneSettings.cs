@@ -22,18 +22,18 @@ namespace Hakaton.SpecialItems
         Call,
         /// <summary>Three skulls: the hearts drop to one at once.</summary>
         Curse,
-        /// <summary>Three LURK: the jackpot.</summary>
+        /// <summary>Three DECKWOOD: the jackpot.</summary>
         Jackpot,
         /// <summary>Three skulls too: a random debuff, any of them, with its own time.</summary>
         Debuff,
         /// <summary>Three coins too: a rare or legendary find straight into the bag.</summary>
         Treasure,
-        /// <summary>Card, LURK, card: a one-use card of rank III or higher from the whole catalogue, whatever the pool stage.</summary>
+        /// <summary>Card, DECKWOOD, card: a one-use card of rank III or higher from the whole catalogue, whatever the pool stage.</summary>
         RareCard
     }
 
     /// <summary>The reel symbols in the order of the drawn reel strip (top to bottom).</summary>
-    public enum PhoneSymbol { Coin, Card, Heart, Lightning, Goblin, Skull, Lurk }
+    public enum PhoneSymbol { Coin, Card, Heart, Lightning, Goblin, Skull, Deckwood }
 
     [Serializable]
     public struct PhoneOutcomeChance

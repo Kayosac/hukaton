@@ -33,7 +33,7 @@ namespace Hakaton.Game.Tests
                 var physical = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/Cards/Thrown card.prefab"),
                     root.transform).GetComponentInChildren<CardView>(true);
                 physical.catalogue = config;
-                var back = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Decks/Art/Backs/LurkCardBack.png");
+                var back = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Decks/Art/Backs/DeckwoodCardBack.png");
                 root.SetActive(true);
                 tile.Deal(fire.artwork, true, 0);
                 physical.Show(fire.artwork.texture, back);

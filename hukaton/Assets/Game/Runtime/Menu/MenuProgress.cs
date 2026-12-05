@@ -8,16 +8,16 @@ namespace Hakaton.Game
     /// </summary>
     public static class MenuProgress
     {
-        const string TutorialKey = "lurk.tutorialCompleted";
+        const string TutorialKey = "tutorialCompleted";
         static bool? tutorialCompleted;
 
-        public static bool TutorialCompleted => tutorialCompleted ??= PlayerPrefs.GetInt(TutorialKey, 0) == 1;
+        public static bool TutorialCompleted => tutorialCompleted ??= MenuPreferences.GetInt(TutorialKey, 0) == 1;
 
         public static void MarkTutorialCompleted()
         {
             if (TutorialCompleted) return;
             tutorialCompleted = true;
-            PlayerPrefs.SetInt(TutorialKey, 1);
+            MenuPreferences.SetInt(TutorialKey, 1);
             PlayerPrefs.Save();
         }
 
@@ -25,7 +25,7 @@ namespace Hakaton.Game
         public static void ResetForTests()
         {
             tutorialCompleted = null;
-            PlayerPrefs.DeleteKey(TutorialKey);
+            MenuPreferences.DeleteKey(TutorialKey);
         }
     }
 }

@@ -8,8 +8,8 @@ namespace Hakaton.Dev
 {
     /// <summary>
     /// Windows build of the game (menu Hakaton/Build/Windows, or the bridge: invoke Hakaton.Dev.WindowsBuild.Build):
-    /// the scenes of Build Settings into Builds/Windows next to Assets, 64-bit, LURK.exe. Copy the whole folder
-    /// to the Windows machine and run LURK.exe.
+    /// the scenes of Build Settings into Builds/Windows next to Assets, 64-bit, DECKWOOD.exe. Copy the whole folder
+    /// to the Windows machine and run DECKWOOD.exe.
     /// </summary>
     static class WindowsBuild
     {
