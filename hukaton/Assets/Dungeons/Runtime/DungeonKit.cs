@@ -106,6 +106,10 @@ namespace Hakaton.Dungeons.Unity
         [Min(0)] public int collapseHalfHearts = 2;
         [Tooltip("Dust before and on a fall (a VfxBurst prefab).")]
         public GameObject collapseDust;
+        [Tooltip("The vault giving way before a fall (at the ceiling, with the first dust): the earth groans, grit pours.")]
+        public Hakaton.Feel.SfxCue collapseRumble;
+        [Tooltip("The fall landing: a heavy thud of earth, chunks knocking down round it. Also a rubble plug blown away.")]
+        public Hakaton.Feel.SfxCue collapseCrash;
 
         [Header("Hidden stashes")]
         [Tooltip("What closes a stash, one picked per stash: prefabs that a card opens (a root curtain Fire burns, a rubble plug Сквозняк blows away). Laid across the stash's first cell, +Z into the stash.")]

@@ -17,8 +17,9 @@ namespace Hakaton.WorldAssembly.Unity
     /// (the ready «Яд», but for <see cref="DungeonKit.acidPoisonSeconds"/> instead of its own 8 s; refreshed while
     /// standing).</item>
     /// <item><b>Collapses</b> — heaps of fallen earth against the walls (never across the way: a lane stays), and now and
-    /// then the ceiling comes down a few steps ahead of the player: dust first, then chunks that hurt whoever is under
-    /// them. The chunks stay where they fall.</item>
+    /// then the ceiling comes down a few steps ahead of the player: dust and the groan of the vault first
+    /// (<see cref="DungeonKit.collapseRumble"/>), then chunks that hurt whoever is under them, with the crash of the fall
+    /// (<see cref="DungeonKit.collapseCrash"/>) and each chunk knocking where it lands. The chunks stay where they fall.</item>
     /// </list>
     /// Laid once with the dungeon (same seed, same hazards) and kept with it.
     /// </summary>
@@ -278,6 +279,7 @@ namespace Hakaton.WorldAssembly.Unity
             var above = new Vector3(spot.x, top, spot.z);
             // A rumble and dust from the ceiling: time to step aside.
             VfxBurst.Spawn(dust, above, Quaternion.Euler(90, 0, 0), root, new Color(.55f, .42f, .32f), 1.3f);
+            if (kit.collapseRumble) world.Play(kit.collapseRumble, above);
             if (world.feel) world.feel.AddTrauma(.18f);
             yield return new WaitForSeconds(fallWarning * .5f);
             VfxBurst.Spawn(dust, above, Quaternion.Euler(90, 0, 0), root, new Color(.55f, .42f, .32f), 1.6f);
@@ -303,6 +305,7 @@ namespace Hakaton.WorldAssembly.Unity
                     body.interpolation = RigidbodyInterpolation.Interpolate;
                     body.linearVelocity = new Vector3(Random.Range(-.6f, .6f), -2f, Random.Range(-.6f, .6f));
                     body.angularVelocity = Random.insideUnitSphere * 6;
+                    chunk.AddComponent<FallenChunk>();
                     chunks.Enqueue(chunk);
                     while (chunks.Count > keepChunks) { var old = chunks.Dequeue(); if (old) Destroy(old); }
                 }
@@ -311,6 +314,7 @@ namespace Hakaton.WorldAssembly.Unity
             float drop = Mathf.Max(.2f, top - spot.y);
             yield return new WaitForSeconds(Mathf.Sqrt(2 * drop / 9.81f) * .85f);
             VfxBurst.Spawn(dust, spot + Vector3.up * .2f, Quaternion.identity, root, new Color(.5f, .4f, .3f), 1.8f);
+            if (kit.collapseCrash) world.Play(kit.collapseCrash, spot + Vector3.up * .3f);
             if (world.feel) world.feel.AddTrauma(.35f);
             var feet = world.motor.transform.position;
             var d = feet - spot;

@@ -23,14 +23,17 @@ namespace Hakaton.WorldAssembly.Unity
         [Tooltip("Dust as it goes (a VfxBurst prefab).")]
         public GameObject dust;
         [Min(1)] public int chunks = 9;
+        [Tooltip("The heap going (the dungeon's collapse crash).")]
+        public SfxCue sound;
 
         public bool Cleared { get; private set; }
         ExpeditionWorld world;
         float nextLook;
 
-        public void Init(ExpeditionWorld owner, GameObject chunkPrefab, GameObject dustPrefab)
+        public void Init(ExpeditionWorld owner, GameObject chunkPrefab, GameObject dustPrefab, SfxCue crash = null)
         {
             world = owner;
+            if (crash) sound = crash;
             if (chunkPrefab) debris = chunkPrefab;
             if (dustPrefab) dust = dustPrefab;
         }
@@ -62,6 +65,7 @@ namespace Hakaton.WorldAssembly.Unity
             VfxBurst.Spawn(burst, transform.position + Vector3.up * .8f, Quaternion.LookRotation(wind), transform, colour, 2.2f);
             VfxBurst.Spawn(burst, transform.position + wind * 2 + Vector3.up * 1.2f, Quaternion.LookRotation(wind), transform, colour, 1.8f);
             if (world && world.feel) world.feel.AddTrauma(.2f);
+            if (world && sound) world.Play(sound, transform.position + Vector3.up * .8f);
             if (!debris || debris.transform.childCount == 0) return;
             for (int i = 0; i < chunks; i++)
             {
@@ -82,6 +86,7 @@ namespace Hakaton.WorldAssembly.Unity
                 body.interpolation = RigidbodyInterpolation.Interpolate;
                 body.linearVelocity = wind * Random.Range(6f, 11f) + Vector3.up * Random.Range(1f, 3f);
                 body.angularVelocity = Random.insideUnitSphere * 8;
+                chunk.AddComponent<FallenChunk>();
             }
         }
     }

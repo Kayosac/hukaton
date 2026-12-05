@@ -410,7 +410,7 @@ namespace Hakaton.WorldAssembly.Unity
                             World.obstacles.Add(thicket);
                             if (streamer.fire) streamer.fire.JoinThorns(thicket);
                         }
-                        if (lockGo.TryGetComponent(out RubblePlug plug)) plug.Init(World, kit.debris, kit.collapseDust);
+                        if (lockGo.TryGetComponent(out RubblePlug plug)) plug.Init(World, kit.debris, kit.collapseDust, kit.collapseCrash);
                     }
                 }
                 var end = stash.Cells[stash.Cells.Count - 1];
