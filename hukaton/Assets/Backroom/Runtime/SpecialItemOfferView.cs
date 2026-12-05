@@ -128,6 +128,24 @@ namespace Hakaton.Backroom
             if (price) price.text = "";
             if (group) group.blocksRaycasts = false;
             if (icon) icon.color = Color.white;
+            // Dealt in a moment ago (the table just opened): it lands in its place at its own size first, and only
+            // then comes up to the middle; otherwise it rises from under the screen, shrunk by the deal.
+            for (float waited = 0; waited < 2 && (dealDelay > 0 || Mathf.Abs(lift.Value) > .5f || Mathf.Abs(scale.Value - 1) > .01f); waited += Time.unscaledDeltaTime)
+            {
+                float dt = Time.unscaledDeltaTime;
+                if (dealDelay > 0) dealDelay -= dt;
+                else
+                {
+                    lift.Step(0, 9, .55f, dt);
+                    scale.Step(1, 9, .5f, dt);
+                }
+                Apply();
+                yield return null;
+            }
+            dealDelay = 0;
+            lift.Snap(0);
+            scale.Snap(1);
+            Apply();
             var iconRect = icon.rectTransform;
             transform.SetAsLastSibling();
             Vector3 from = iconRect.position;

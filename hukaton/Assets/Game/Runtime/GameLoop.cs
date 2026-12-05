@@ -601,9 +601,6 @@ namespace Hakaton.Game
                     var eye = trade.World.ViewCamera.transform;
                     VfxBurst.Spawn(goalConfetti, eye.position + eye.forward * 2.5f + Vector3.up * .6f, Quaternion.identity, null, Color.white);
                     if (fade) fade.StartCoroutine(fade.ShowTitle("Лавка процветает!", revenueGoal + " монет выручки · можно продолжать", 2.4f));
-                    // A lesson card once the title has gone (it takes about 3.5 s).
-                    string goalLine = "Лавка процветает! " + revenueGoal + " монет выручки.\nЦель достигнута — у двери теперь можно выбрать место вылазки.";
-                    if (!Tips.ShowOnce("goal-reached", goalLine, 3.6f)) Notify(goalLine, 10);
                 }
                 if (dirty || Time.unscaledTime >= nextTimedSave) SaveNow();
             }
