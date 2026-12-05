@@ -657,6 +657,14 @@ namespace Hakaton.Expeditions
             }
             Vector3 steer = navigator.desiredVelocity;
             steer.y = 0;
+            // Burrows are meshed for a .35 m agent, narrower than most bodies: a wall nearer than the body is wide eases
+            // it off, so a corner the way hugs does not hold the capsule (DungeonBuilder.BurrowRadius).
+            if (steer.sqrMagnitude > .01f && NavMesh.FindClosestEdge(body.position, out var edge, navigator.areaMask))
+            {
+                float tight = Mathf.Min(CapsuleRadius, .45f) + .1f - edge.distance;
+                Vector3 off = Flat(edge.normal);
+                if (tight > 0 && off.sqrMagnitude > .01f) steer = steer.normalized + off.normalized * Mathf.Clamp01(tight / .2f) * .9f;
+            }
             desired = Stagger(steer.sqrMagnitude > .01f ? steer.normalized * moveSpeed : Vector3.zero);
             if (desired.sqrMagnitude > .01f) Face(desired);
         }
