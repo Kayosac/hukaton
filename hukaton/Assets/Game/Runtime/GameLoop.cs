@@ -117,13 +117,22 @@ namespace Hakaton.Game
             "И загляни ко мне. Нашёл тут кое-что от прежнего хозяина."
         };
         [Header("The stranger again: the end of the demo")]
-        [Tooltip("He comes back once as the last visitor of the shift that closes with this much revenue (or more)...")]
+        [Tooltip("Kept for the cheat menu's text: he no longer comes back by revenue. He comes back once as the last visitor " +
+                 "of the first shift closed after the previous owner's apron has come home from the anthill (DungeonProgress.KeepsakeHome).")]
         [Min(1)] public int finaleRevenue = 1616;
-        [Tooltip("...or of the first shift closed after this many outings since his first visit, whichever comes first.")]
         [Min(0)] public int finaleOutingsAfterStranger = 2;
+        [Tooltip("The goblin's word when the previous owner's apron comes home from the anthill's prize chest.")]
+        [TextArea] public string[] keepsakeLecture =
+        {
+            "Это ещё что? Где взял?",
+            "Под холмом? В сундуке у муравьёв?",
+            "…Положи на витрину. Или нет. Не клади.",
+            "Продай кому-нибудь. Только не говори, откуда."
+        };
         [TextArea] public string[] strangerReturnLines =
         {
             "Опять ты.",
+            "Ты был под холмом. От тебя пахнет, как от него тогда.",
             "Значит, остался. Он тоже остался.",
             "Он тоже сначала просто торговал.",
             "Я ещё зайду.",
@@ -131,7 +140,7 @@ namespace Hakaton.Game
         };
         public CustomerMood[] strangerReturnMoods =
         {
-            CustomerMood.Displeased, CustomerMood.Neutral, CustomerMood.Neutral, CustomerMood.Displeased, CustomerMood.Angry
+            CustomerMood.Displeased, CustomerMood.Neutral, CustomerMood.Neutral, CustomerMood.Neutral, CustomerMood.Displeased, CustomerMood.Angry
         };
         [Tooltip("The goblin's word after the stranger's second visit; then the knock and the end of the demo.")]
         [TextArea] public string[] strangerReturnGoblinLines =
@@ -161,7 +170,11 @@ namespace Hakaton.Game
                  "title with titleCue). The game goes on after it.")]
         public string finaleTitle = "Конец демо";
         public string finaleCaption = "Спасибо за игру · лавка остаётся открытой";
+        [Tooltip("The hook under the title, above the caption.")]
+        public string finaleHook = "Delmon так и не вернулся. Пока.";
+        [Tooltip("The end card stays at least this long, then until any key or click.")]
         [Min(.5f)] public float finaleSeconds = 4;
+        public string finalePrompt = "Нажми любую клавишу";
         public FirstPersonMotor player;
         [Tooltip("Special items (board «Спецпредметы»): sold by the goblin dealer once open, kept forever, used on outings with Q.")]
         public SpecialItemsHost specialItems;
@@ -240,7 +253,8 @@ namespace Hakaton.Game
             given = GoalGiven, revenue = trade.Session.GrossRevenue, goblinCardBought = goblinCardBought,
             lootBroughtHome = lootBroughtHome, godMet = godMet, goblinAfterGod = goblinAfterGod, finaleShown = finaleShown,
             trophyCardTaken = trophyCardTaken, displayFilled = displayFilled, wentFar = wentFar,
-            anthillFound = expedition && expedition.Firsts != null && expedition.Firsts.anthillLineShown
+            anthillFound = expedition && expedition.Firsts != null && expedition.Firsts.anthillLineShown,
+            keepsakeHome = Hakaton.Expeditions.DungeonProgress.KeepsakeHome, strangerVisited = strangerVisited
         };
         /// <summary>The side goal the player has now, under the main one (one at a time).</summary>
         public SideGoal CurrentSideGoal => trade && trade.Session != null ? GoalChain.Side(CurrentGoal, GoalFactsNow()) : SideGoal.None;
@@ -312,6 +326,9 @@ namespace Hakaton.Game
         bool restoring, dirty, goalCelebrated, preserveInvalidSave, startingOver, drownLectureGiven, godMet, godLectureRunning;
         // The stranger: an endless outing is back (the card pool); he has come (saved); sent for this closing; the
         // goblin's word after him; the end of the demo waiting for the screen.
+        /// <summary>The loot id of the previous owner's apron (Loot/Items/delmon_apron).</summary>
+        public const string KeepsakeId = "delmon_apron";
+        bool keepsakeLectureRunning;
         bool endlessVisited, strangerVisited, strangerSent, strangerForced, strangerGoblinDue, strangerLectureRunning, finalePending;
         float strangerGoblinAt, finaleHoldUntil, finaleAt;
         // The stranger's second visit (saved), sent for this closing, the goblin's word after it; the outings counted at
@@ -631,8 +648,7 @@ namespace Hakaton.Game
             // Again, once: the end of the demo. Not while his first visit's word is still going on.
             if (strangerReturned || strangerGoblinDue || strangerLectureRunning || strangerReturnLines == null
                 || strangerReturnLines.Length == 0) return null;
-            if (!strangerForced && !StrangerReturnDue(strangerReturned, trade.Session.GrossRevenue, finaleRevenue, OutingsSinceStranger,
-                    finaleOutingsAfterStranger)) return null;
+            if (!strangerForced && !StrangerReturnDue(strangerReturned, Hakaton.Expeditions.DungeonProgress.KeepsakeHome)) return null;
             strangerForced = false;
             strangerSent = true;
             strangerReturnSent = true;
@@ -677,10 +693,9 @@ namespace Hakaton.Game
         public static bool StrangerFirstDue(bool visited, long revenue, long threshold, bool godMet, int outingsSinceGod, int outings) =>
             !visited && (revenue >= threshold || godMet && outingsSinceGod >= outings);
 
-        /// <summary>Does the stranger come back (the end of the demo)? Not yet back, and the revenue made or the outings since
-        /// his first visit done, whichever first.</summary>
-        public static bool StrangerReturnDue(bool returned, long revenue, long threshold, int outingsSince, int outings) =>
-            !returned && (revenue >= threshold || outingsSince >= outings);
+        /// <summary>Does the stranger come back (the end of the demo)? Not yet back, and the previous owner's apron brought
+        /// home from the anthill: the end waits until the player has seen the anthill's depth.</summary>
+        public static bool StrangerReturnDue(bool returned, bool keepsakeHome) => !returned && keepsakeHome;
 
         /// <summary>
         /// The goblin is gone after the stranger's second visit: a knock on the shop's door. It knocks again every
@@ -758,12 +773,31 @@ namespace Hakaton.Game
             finaleHoldUntil = Time.unscaledTime + finaleSeconds + 2.5f;
             if (fade)
             {
-                yield return fade.ShowTitle(finaleTitle, finaleCaption, finaleSeconds);
+                string caption = string.IsNullOrEmpty(finaleHook) ? finaleCaption : finaleHook + "\n" + finaleCaption;
+                endCardDismissed = false;
+                yield return fade.ShowEnding(finaleTitle, caption, finalePrompt, finaleSeconds, () => endCardDismissed || AnyKeyOrClick());
+                finaleHoldUntil = Time.unscaledTime + 1.5f;
                 yield return fade.FadeTo(0, .8f);
             }
             player.control.SetBlocked(this, false);
             departing = false;
             answeringKnock = false;
+        }
+
+        bool endCardDismissed;
+        /// <summary>The end card is up (after the knock): it stays until a key or click (tests: <see cref="DismissEndCard"/>).</summary>
+        public bool EndCardUp => answeringKnock && finaleShown;
+        /// <summary>Tests: as if a key had been pressed on the end card.</summary>
+        public void DismissEndCard() => endCardDismissed = true;
+
+        static bool AnyKeyOrClick()
+        {
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            return keys != null && keys.anyKey.wasPressedThisFrame
+                || mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
+                || pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame);
         }
 
         /// <summary>Cheats: the next closing shift brings the stranger (and the goblin after him), whatever was before.</summary>
@@ -922,7 +956,7 @@ namespace Hakaton.Game
             }
             if (sideGoalLabel)
                 sideGoalLabel.text = goalListed ? GoalChain.SideLine(CurrentSideGoal, trade.Session.DisplayCount, trade.Session.Slots.Count,
-                    farGoalMetres) : "";
+                    farGoalMetres, GoalFactsNow().anthillFound) : "";
             if (bagLabel)
             {
                 bagLabel.text = bag;
@@ -1114,6 +1148,9 @@ namespace Hakaton.Game
             if (expedition.NextPlace == OutingPlace.Endless) endlessVisited = true;
             SyncPoolStage();
             int kept = delivery.Sum(x => x.count);
+            // The previous owner's apron from the anthill's prize chest has come home: noted for good, and the goblin's word.
+            bool keepsakeNow = !Hakaton.Expeditions.DungeonProgress.KeepsakeHome && loot.Any(x => x.count > 0 && x.id == KeepsakeId);
+            if (keepsakeNow) Hakaton.Expeditions.DungeonProgress.NoteKeepsakeHome();
             // «Принеси добычу»: an outing has come home with at least one find.
             if (kept > 0) lootBroughtHome = true;
             // Nothing brought back but goods in the shop: the session has given at least half a shift.
@@ -1129,6 +1166,9 @@ namespace Hakaton.Game
             // the notice comes once he is gone.
             if (defeated && expedition.LastOutingDrowned && !drownLectureGiven && !tutorial.Active && lecture && lecture.Play(drownLecture))
             { noticeAfterLecture = notice; Notify(string.Empty, 0); }
+            else if (keepsakeNow && !tutorial.Active && lecture && keepsakeLecture != null && keepsakeLecture.Length > 0
+                && (keepsakeLectureRunning = lecture.Play(keepsakeLecture, tutorial.goblin)))
+            { noticeAfterLecture = notice; Notify(string.Empty, 0); }
             else Notify(notice, 8);
             dirty = true;
         }
@@ -1142,6 +1182,14 @@ namespace Hakaton.Game
                 // After the first visit the хаPAY account opens (UnlockCheck); after the second, the knock and the end.
                 if (goblinAfterReturn) Knock();
                 dirty = true;
+                return;
+            }
+            // The goblin's word about the previous owner's apron.
+            if (keepsakeLectureRunning)
+            {
+                keepsakeLectureRunning = false; dirty = true;
+                if (!string.IsNullOrEmpty(noticeAfterLecture)) Notify(noticeAfterLecture, 8);
+                noticeAfterLecture = null;
                 return;
             }
             // The goblin's word after the god: the special items open now (UnlockCheck), not the drowning lecture.
@@ -1294,6 +1342,7 @@ namespace Hakaton.Game
                 heartsLevel = expedition.vitals ? expedition.vitals.Upgrade.Level : 0 },
             map = outingMap ? outingMap.Save() : null, godMet = godMet, queenSlain = queenSlain,
             anthillPrizeOpened = Hakaton.Expeditions.DungeonProgress.AnthillPrizeOpened,
+            keepsakeHome = Hakaton.Expeditions.DungeonProgress.KeepsakeHome,
             endlessVisited = endlessVisited, strangerVisited = strangerVisited, strangerChances = strangerChances,
             strangerReturned = strangerReturned, journeysAtGod = journeysAtGod, journeysAtStranger = journeysAtStranger,
             specialItems = specialItems ? specialItems.Inventory.Save() : null,
@@ -1341,7 +1390,7 @@ namespace Hakaton.Game
             if (expedition.vitals) expedition.vitals.Upgrade.Restore(save.HeartsLevel);
             godMet = save.godMet;
             queenSlain = save.queenSlain;
-            Hakaton.Expeditions.DungeonProgress.Restore(save.anthillPrizeOpened);
+            Hakaton.Expeditions.DungeonProgress.Restore(save.anthillPrizeOpened, save.keepsakeHome);
             endlessVisited = save.endlessVisited;
             SyncPoolStage();
             strangerVisited = save.strangerVisited;

@@ -198,7 +198,21 @@ namespace Hakaton.Game.Tests
             Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.FindAnthill));
             Assert.That(GoalChain.Side(MainGoal.LastRevenue, facts), Is.EqualTo(SideGoal.None));
             facts.anthillFound = true;
+            Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.FindAnthill), "found, but the depth not yet brought home");
+            facts.keepsakeHome = true;
             Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.None));
+        }
+
+        [Test]
+        public void AfterTheStrangerTheAnthillGoesFirst()
+        {
+            var facts = Given();
+            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FullDisplay));
+            facts.strangerVisited = true;
+            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FindAnthill), "the story waits on the anthill");
+            Assert.That(GoalChain.Side(MainGoal.GoblinNews, facts), Is.EqualTo(SideGoal.None), "only in its own window");
+            facts.keepsakeHome = true;
+            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FullDisplay), "then the others again");
         }
 
         [Test]
@@ -212,7 +226,7 @@ namespace Hakaton.Game.Tests
             // Done before its window: never shown.
             facts.trophyCardTaken = true;
             Assert.That(GoalChain.Side(MainGoal.BringLoot, facts), Is.EqualTo(SideGoal.None));
-            facts.anthillFound = true;
+            facts.keepsakeHome = true;
             Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.None));
         }
 
@@ -223,6 +237,7 @@ namespace Hakaton.Game.Tests
             Assert.That(GoalChain.SideLine(SideGoal.FullDisplay, 4, 6, 250), Is.EqualTo("+ Заполни витрину: 4/6"));
             Assert.That(GoalChain.SideLine(SideGoal.GoFar, 0, 6, 250), Is.EqualTo("+ Отойди от холма на 250 м"));
             Assert.That(GoalChain.SideLine(SideGoal.FindAnthill, 0, 6, 250), Is.EqualTo("+ Найди Муравейник"));
+            Assert.That(GoalChain.SideLine(SideGoal.FindAnthill, 0, 6, 250, true), Is.EqualTo("+ Принеси добычу из глубины Муравейника"));
             Assert.That(GoalChain.SideLine(SideGoal.None, 0, 6, 250), Is.Empty);
         }
 

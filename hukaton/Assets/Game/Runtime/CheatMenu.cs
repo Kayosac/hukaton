@@ -196,8 +196,8 @@ namespace Hakaton.Game
             if (game.StrangerReturned)
                 return game.FinaleShown ? "Незнакомец приходил дважды, «Конец демо» показан." : "Незнакомец вернулся, «Конец демо» вот-вот.";
             if (game.StrangerVisited)
-                return "Незнакомец вернётся (конец демо) при выручке от " + game.finaleRevenue + " (сейчас " + game.trade.Session.GrossRevenue
-                    + ") или после вылазок: " + game.OutingsSinceStranger + "/" + game.finaleOutingsAfterStranger + ".";
+                return Hakaton.Expeditions.DungeonProgress.KeepsakeHome ? "Фартук Delmon дома: Незнакомец вернётся в конце смены (конец демо)."
+                    : "Незнакомец вернётся (конец демо), когда фартук Delmon из призового сундука Муравейника попадёт домой.";
             return "Незнакомец: придёт последним в смену, закрытую при выручке от " + game.strangerRevenue + " (сейчас "
                 + game.trade.Session.GrossRevenue + ")" + (game.GodMet ? " или после вылазок с бога: " + game.OutingsSinceGod + "/"
                 + game.strangerOutingsAfterGod : "") + ".";

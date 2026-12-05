@@ -46,6 +46,8 @@ namespace Hakaton.Game
         /// <summary>An anthill's prize chest has been opened (from now on an anthill may be the large one, with the Queen).
         /// False in older saves: the next anthills are small until a prize chest is opened.</summary>
         public bool anthillPrizeOpened;
+        /// <summary>The previous owner's apron from an anthill's prize chest has come home (DungeonProgress.KeepsakeHome).</summary>
+        public bool keepsakeHome;
         /// <summary>Shifts that ended by themselves after the first endless outing while the stranger had not come (his
         /// bad-luck guard counts them). 0 in older saves.</summary>
         public int strangerChances;

@@ -11,8 +11,9 @@ namespace Hakaton.Game.Tests
 {
     /// <summary>
     /// The end of the demo: the stranger comes first as the last visitor of the shift that closes with 808 revenue (the
-    /// goblin has his word, хаPAY opens), then once more with 1616 — however that shift closes; the goblin has his word, a
-    /// knock on the door, and «Конец демо» comes up once; the game goes on.
+    /// goblin has his word, хаPAY opens), then once more once the previous owner's apron has come home from the anthill —
+    /// however that shift closes; the goblin has his word, a knock on the door, and «Конец демо» comes up once and stays
+    /// until a key; the game goes on.
     /// </summary>
     public sealed class DemoFinalePlayTests
     {
@@ -133,6 +134,12 @@ namespace Hakaton.Game.Tests
             yield return HearTheGoblin(game);
             yield return WaitFor(() => game.FinalePending || game.FinaleShown, 2);
             Assert.That((game.FinalePending, game.FinaleShown), Is.EqualTo((false, false)), "After his first visit the demo goes on.");
+            // Revenue alone no longer brings him back: the anthill's depth first.
+            yield return OpenShift(game, 1616);
+            yield return CloseShift(game, Closing.Player);
+            Assert.That(game.trade.Session.IsOpen, Is.False, "Without the apron: no return.");
+            Assert.That(game.StrangerReturned, Is.False);
+            Hakaton.Expeditions.DungeonProgress.Restore(false, true);
             // The return: the end.
             yield return OpenShift(game, 1616, how == Closing.BulkBuyer);
             yield return CloseShift(game, how);
@@ -147,16 +154,20 @@ namespace Hakaton.Game.Tests
             Assert.That(game.FinaleShown, Is.True, "«Конец демо» comes once the door is opened.");
             Assert.That((game.finaleTitle, game.finaleCaption), Is.EqualTo(("Конец демо", "Спасибо за игру · лавка остаётся открытой")));
             yield return WaitFor(() => game.fade.titleGroup.alpha > .5f, 3);
-            Assert.That((game.fade.title.text, game.fade.subtitle.text), Is.EqualTo((game.finaleTitle, game.finaleCaption)), "The title is on screen.");
-            Assert.That(game.fade.titleGroup.alpha, Is.GreaterThan(.5f));
-            yield return new WaitForSecondsRealtime(2.5f);
-            Assert.That(game.fade.title.text, Is.EqualTo(game.finaleTitle), "It holds about four seconds: no banner over it.");
-            yield return WaitFor(() => game.fade.titleGroup.alpha <= 0, 8);
+            Assert.That(game.fade.title.text, Does.StartWith(game.finaleTitle).And.Contain(game.finaleHook).And.Contain(game.finaleCaption),
+                "The title, the hook and the thanks are on screen.");
+            yield return new WaitForSecondsRealtime(game.finaleSeconds + 2);
+            Assert.That(game.fade.titleGroup.alpha, Is.GreaterThan(.5f), "It stays until a key.");
+            Assert.That(game.fade.subtitle.text, Is.EqualTo(game.finalePrompt));
+            Assert.That(game.EndCardUp, Is.True);
+            game.DismissEndCard();
+            yield return WaitFor(() => game.fade.titleGroup.alpha <= 0, 4);
+            Assert.That(game.fade.titleGroup.alpha, Is.LessThanOrEqualTo(0));
             // The game goes on: the last revenue goal.
             Assert.That(game.trade.Session.GrossRevenue, Is.GreaterThanOrEqualTo(1616));
             Assert.That(game.CurrentGoal, Is.Not.EqualTo(MainGoal.WorkShift));
             Assert.That(GameSaveStore.Load(game.SavePath, game.ValidateSave, out var save, out var warning), Is.True, warning);
-            Assert.That((save.strangerVisited, save.strangerReturned, save.goals.finaleShown), Is.EqualTo((true, true, true)));
+            Assert.That((save.strangerVisited, save.strangerReturned, save.goals.finaleShown, save.keepsakeHome), Is.EqualTo((true, true, true, true)));
 
             if (how != Closing.Player) yield break;
             // Once per game: the next closing with the revenue brings neither him nor the title.
@@ -192,6 +203,7 @@ namespace Hakaton.Game.Tests
             older.strangerVisited = true;
             older.godMet = true;
             older.goals = null; // saved before the end of the demo existed
+            older.keepsakeHome = true;
             Assert.That(game.Restore(older), Is.True);
             Assert.That(game.StrangerVisited, Is.True);
             Assert.That(game.FinaleShown, Is.False);
@@ -202,6 +214,7 @@ namespace Hakaton.Game.Tests
             yield return HearTheGoblin(game);
             yield return AnswerTheDoor(game);
             Assert.That(game.FinaleShown, Is.True, "The title comes after his return.");
+            game.DismissEndCard();
         }
 
         [UnityTest]

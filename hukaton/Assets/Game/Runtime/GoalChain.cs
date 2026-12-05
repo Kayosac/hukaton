@@ -36,7 +36,8 @@ namespace Hakaton.Game
         FullDisplay = 2,
         /// <summary>«+ Отойди от холма на 250 м» — while the main goal is 6 or 7, after the display.</summary>
         GoFar = 3,
-        /// <summary>«+ Найди Муравейник» — while the main goal is 6, 7 or 8, after the 250 m.</summary>
+        /// <summary>«+ Найди Муравейник», then «+ Принеси добычу из глубины Муравейника» (the previous owner's apron in its
+        /// prize chest) — while the main goal is 6, 7 or 8, after the 250 m; first of all once the stranger has called.</summary>
         FindAnthill = 4
     }
 
@@ -57,6 +58,10 @@ namespace Hakaton.Game
         public long revenue;
         public bool goblinCardBought, lootBroughtHome, godMet, goblinAfterGod, finaleShown;
         public bool trophyCardTaken, displayFilled, wentFar, anthillFound;
+        /// <summary>The previous owner's apron from the anthill's prize chest has come home (DungeonProgress.KeepsakeHome).</summary>
+        public bool keepsakeHome;
+        /// <summary>The stranger has called once: the anthill goes before the other side goals.</summary>
+        public bool strangerVisited;
     }
 
     /// <summary>The goals' own record in the save. Null in saves from before balance stage 6 (see <see cref="GoalChain.FromOlderSave"/>).</summary>
@@ -83,6 +88,7 @@ namespace Hakaton.Game
         public const string WorkShiftLine = "Отработай смену до конца";
         public const string TrophyCardLine = "+ Добудь трофейную карту: 0/1";
         public const string FindAnthillLine = "+ Найди Муравейник";
+        public const string AnthillDepthLine = "+ Принеси добычу из глубины Муравейника";
 
         /// <summary>Is this goal done?</summary>
         public static bool Done(MainGoal goal, in GoalFacts facts, GoalMarks marks)
@@ -167,7 +173,7 @@ namespace Hakaton.Game
                 case SideGoal.TrophyCard: return facts.trophyCardTaken;
                 case SideGoal.FullDisplay: return facts.displayFilled;
                 case SideGoal.GoFar: return facts.wentFar;
-                case SideGoal.FindAnthill: return facts.anthillFound;
+                case SideGoal.FindAnthill: return facts.keepsakeHome;
                 default: return true;
             }
         }
@@ -191,21 +197,23 @@ namespace Hakaton.Game
         /// </summary>
         public static SideGoal Side(MainGoal main, in GoalFacts facts)
         {
+            // After the stranger the anthill is what the story waits on: it goes first.
+            if (facts.strangerVisited && InWindow(SideGoal.FindAnthill, main) && !Done(SideGoal.FindAnthill, facts)) return SideGoal.FindAnthill;
             for (var goal = SideGoal.TrophyCard; goal <= SideGoal.FindAnthill; goal++)
                 if (InWindow(goal, main) && !Done(goal, facts)) return goal;
             return SideGoal.None;
         }
 
         /// <summary>The side line as the player reads it: <paramref name="display"/> of <paramref name="slots"/> places taken,
-        /// <paramref name="farMetres"/> to walk from the hill.</summary>
-        public static string SideLine(SideGoal goal, int display, int slots, int farMetres)
+        /// <paramref name="farMetres"/> to walk from the hill; the anthill's line once one has been found (<paramref name="anthillFound"/>).</summary>
+        public static string SideLine(SideGoal goal, int display, int slots, int farMetres, bool anthillFound = false)
         {
             switch (goal)
             {
                 case SideGoal.TrophyCard: return TrophyCardLine;
                 case SideGoal.FullDisplay: return "+ Заполни витрину: " + display + "/" + slots;
                 case SideGoal.GoFar: return "+ Отойди от холма на " + farMetres + " м";
-                case SideGoal.FindAnthill: return FindAnthillLine;
+                case SideGoal.FindAnthill: return anthillFound ? AnthillDepthLine : FindAnthillLine;
                 default: return "";
             }
         }

@@ -222,6 +222,68 @@ namespace Hakaton.Feel
         bool scaled;
         float headingSize;
         Vector2 headingRect;
+        /// <summary>
+        /// The end card («Конец демо»): a big heading with <paramref name="caption"/> under it (several lines allowed),
+        /// rising in over whatever darkness the caller has laid; after <paramref name="minHold"/> s the caption line shows
+        /// <paramref name="prompt"/>, breathing, and the card stays until <paramref name="dismissed"/> says so (checked
+        /// every frame; null: right after the hold).
+        /// </summary>
+        public IEnumerator ShowEnding(string heading, string caption, string prompt, float minHold, System.Func<bool> dismissed,
+            float headingScale = 2.2f)
+        {
+            if (!titleGroup) yield break;
+            if (scaled) RestoreHeading();
+            scaled = true;
+            headingSize = title.fontSize;
+            headingRect = title.rectTransform.sizeDelta;
+            title.fontSize = headingSize * headingScale;
+            title.rectTransform.sizeDelta = new Vector2(Mathf.Max(headingRect.x * headingScale * 1.2f, 1500), headingRect.y * headingScale * 3f);
+            int captionPercent = Mathf.RoundToInt(100f / headingScale * 1.15f);
+            title.text = heading + (string.IsNullOrEmpty(caption) ? "" : "\n<size=" + captionPercent + "%>" + caption + "</size>");
+            string subtitleText = subtitle ? subtitle.text : null;
+            float subtitleAlpha = subtitle ? subtitle.alpha : 1;
+            if (subtitle) subtitle.text = "";
+            var rect = (RectTransform)titleGroup.transform;
+            Vector2 basePosition = rect.anchoredPosition;
+            canvas.enabled = true;
+            float time = 0;
+            while (time < .9f)
+            {
+                time += Time.unscaledDeltaTime;
+                float k = Ease.OutCubic(time / .9f);
+                titleGroup.alpha = k;
+                rect.anchoredPosition = basePosition + Vector2.down * (1 - k) * 30;
+                yield return null;
+            }
+            rect.anchoredPosition = basePosition;
+            float held = 0;
+            while (true)
+            {
+                held += Time.unscaledDeltaTime;
+                if (held >= minHold)
+                {
+                    if (subtitle)
+                    {
+                        subtitle.text = prompt ?? "";
+                        subtitle.alpha = .55f + .45f * Mathf.Sin((held - minHold) * 3);
+                    }
+                    if (dismissed == null || dismissed()) break;
+                }
+                yield return null;
+            }
+            time = 0;
+            while (time < .7f)
+            {
+                time += Time.unscaledDeltaTime;
+                titleGroup.alpha = 1 - Ease.InCubic(time / .7f);
+                yield return null;
+            }
+            titleGroup.alpha = 0;
+            if (subtitle) { subtitle.text = subtitleText; subtitle.alpha = subtitleAlpha; }
+            RestoreHeading();
+            Set(Amount);
+        }
+
         void RestoreHeading()
         {
             scaled = false;
