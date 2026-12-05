@@ -12,14 +12,16 @@ namespace Hakaton.Game
     /// </summary>
     public sealed class KeepsakeShow : MonoBehaviour
     {
-        /// <summary>Where it is held, against the goblin's face: metres down and to his left (the player's right).</summary>
-        public Vector3 holdOffset = new Vector3(.28f, -.42f, 0);
-        [Min(16)] public float heldSize = 190;
+        /// <summary>Where it is held, against the goblin's middle (his sprite's centre): in front of his belly, a little to
+        /// his left (the player's right) and down, so his face stays clear.</summary>
+        public Vector3 holdOffset = new Vector3(.06f, -.09f, 0);
+        [Min(16)] public float heldSize = 120;
         [Min(.05f)] public float flySeconds = .45f;
 
         RectTransform frame;
         Image picture;
         Coroutine run;
+        Camera view;
 
         /// <summary>The picture is up (flying or held).</summary>
         public bool Showing => run != null;
@@ -28,8 +30,9 @@ namespace Hakaton.Game
         /// Out of the player once <paramref name="started"/> holds (the first line is up), held by <paramref name="holder"/>
         /// while <paramref name="talking"/> holds, then back down into the bag.
         /// </summary>
-        public void Play(Sprite icon, Transform holder, Func<bool> started, Func<bool> talking)
+        public void Play(Sprite icon, Transform holder, Camera view, Func<bool> started, Func<bool> talking)
         {
+            this.view = view;
             if (!icon || talking == null) return;
             Build();
             if (run != null) StopCoroutine(run);
@@ -65,12 +68,13 @@ namespace Hakaton.Game
             var canvas = (RectTransform)frame.parent;
             Vector2 size = canvas.rect.size;
             Vector2 fallback = new Vector2(0, -size.y * .08f);
-            var cam = Camera.main;
+            // The player's own camera (Camera.main may be another one in the shop).
+            var cam = view && view.isActiveAndEnabled ? view : Camera.main;
             if (!holder || !cam) return fallback;
             Vector3 world = holder.position + cam.transform.right * holdOffset.x + Vector3.up * holdOffset.y;
             Vector3 screen = cam.WorldToScreenPoint(world);
             if (screen.z <= 0) return fallback;
-            Vector2 p = new Vector2(screen.x / Screen.width - .5f, screen.y / Screen.height - .5f);
+            Vector2 p = new Vector2(screen.x / cam.pixelWidth - .5f, screen.y / cam.pixelHeight - .5f);
             p = Vector2.Scale(p, size);
             float half = heldSize * .6f;
             p.x = Mathf.Clamp(p.x, -size.x * .5f + half, size.x * .5f - half);

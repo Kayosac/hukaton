@@ -1266,7 +1266,7 @@ namespace Hakaton.Game
             if (!item || !item.icon) return;
             if (!keepsakeShow) keepsakeShow = gameObject.AddComponent<KeepsakeShow>();
             var holder = tutorial.goblin && tutorial.goblin.face ? tutorial.goblin.face.transform : null;
-            keepsakeShow.Play(item.icon, holder, () => lecture.Line >= 0, () => keepsakeLectureRunning && lecture.Active);
+            keepsakeShow.Play(item.icon, holder, lecture.view ? lecture.view.viewCamera : null, () => lecture.Line >= 0, () => keepsakeLectureRunning && lecture.Active);
         }
 
         /// <summary>The apron is up on the screen (flying or in the goblin's hands): tests.</summary>
