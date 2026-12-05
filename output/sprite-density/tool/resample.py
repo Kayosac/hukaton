@@ -196,6 +196,15 @@ def process(entry, out_dir):
                 m = (1.0 + entry.get('margin_px', 0)) / f
                 L, R, U, D = (max(e[k] for e in E) + m for k in range(4))
                 nl, nr, nu, nd = (math.ceil(v * f) for v in (L, R, U, D))
+                # An approved revision can remove a tall hat or shorten a muzzle.
+                # Retain its authored feet-relative frame when the new silhouette is smaller.
+                minimum = entry.get('minimum_frame')
+                if minimum:
+                    frame_scale = new_ppu / minimum['pixels_per_unit']
+                    nl, nr, nu, nd = (
+                        max(actual, math.ceil(round(minimum[side] * frame_scale, 7)))
+                        for side, actual in zip(('left', 'right', 'above', 'below'), (nl, nr, nu, nd))
+                    )
                 # Characters stand on their pivot: the frame ends exactly on the feet line (nothing is drawn below it).
                 if entry.get('ground_at_pivot'): nd = 0
                 for i, (pxs, pys) in zip(idx, P):
