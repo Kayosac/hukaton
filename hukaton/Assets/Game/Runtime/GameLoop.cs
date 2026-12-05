@@ -971,11 +971,19 @@ namespace Hakaton.Game
             if (sideGoalLabel)
                 sideGoalLabel.text = goalListed && !tutorial.Active ? GoalChain.SideBlock(GoalFactsNow(), trade.Session.DisplayCount,
                     trade.Session.Slots.Count) : "";
+            // The side block is centred on its anchor: it goes down half a line for each line past the first, so the block
+            // starts under the main line.
+            if (sideGoalLabel && goalLineHomes != null && goalLineHomes.Length > 2)
+            {
+                var place = goalLineHomes[2] + (goalLineHomes[2] - goalLineHomes[1]) * (Mathf.Max(0, SideLineCount() - 1) * .5f)
+                    + (outing ? outingGoalsShift : Vector2.zero);
+                if (sideGoalLabel.rectTransform.anchoredPosition != place) sideGoalLabel.rectTransform.anchoredPosition = place;
+            }
             if (bagLabel)
             {
                 bagLabel.text = bag;
                 // Right under the last line shown: the main line's place, the side line's, or its own.
-                int sideLines = sideGoalLabel && sideGoalLabel.text.Length > 0 ? sideGoalLabel.text.Split('\n').Length : 0;
+                int sideLines = SideLineCount();
                 int slot = 1 + (goalListed ? 1 : 0) + (sideLines > 0 ? 1 : 0);
                 if (goalLineHomes != null && slot < goalLineHomes.Length)
                 {
@@ -989,6 +997,7 @@ namespace Hakaton.Game
             // The shop's notices stay in the shop: an outing has its own.
             resultLabel.text = !outing && Time.unscaledTime < noticeUntil && string.IsNullOrEmpty(trade.Notice) ? LastNotice : string.Empty;
         }
+        int SideLineCount() => sideGoalLabel && sideGoalLabel.text.Length > 0 ? sideGoalLabel.text.Split('\n').Length : 0;
         public void Notify(string message, float seconds = 5)
         { LastNotice = message; noticeUntil = Time.unscaledTime + seconds; }
         bool departing;
