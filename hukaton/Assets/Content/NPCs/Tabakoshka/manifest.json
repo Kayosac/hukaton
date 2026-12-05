@@ -1,14 +1,14 @@
 {
   "character": "Tabakoshka",
-  "status": "atlas_built_and_unity_import_verified",
+  "status": "approved_front_integrated_and_unity_verified",
   "atlas": "TabakoshkaAtlas.png",
-  "atlas_sha256": "b566f3f14220e18e02f7ba6a195c4447e660f7a567e7f6956ce2547136c8dfe0",
-  "width": 3597,
-  "height": 2644,
-  "cell_width": 1199,
-  "cell_height": 1322,
-  "columns": 3,
-  "rows": 2,
+  "atlas_sha256": "ad3e5c24a3d1a9efa745c9c1c3ea4b5a4a5193db7ddf0e8293dae50820780869",
+  "width": 256,
+  "height": 2048,
+  "cell_width": 229,
+  "cell_height": 376,
+  "columns": 1,
+  "rows": 5,
   "cell_origin": "top-left",
   "offset": [
     0,
@@ -21,162 +21,132 @@
   "cells": [
     {
       "name": "Tabakoshka_DefaultFront",
-      "source": "output/tabakoshka/front-default.png",
-      "source_sha256": "6b915522082d6a31eeff21d8906bdac913b49f89b78905a7292200242ee05213",
       "column": 0,
       "row": 0,
       "rect_unity": {
         "x": 0,
-        "y": 1322,
-        "width": 1199,
-        "height": 1322
+        "y": 1672,
+        "width": 229,
+        "height": 376
       },
-      "source_offset": [
-        0,
-        0
-      ]
+      "unity_file_id": -135112262,
+      "master": "output/npc-fan-edits/production/Tabakoshka/masters/front-default.png"
     },
     {
       "name": "Tabakoshka_Back",
-      "source": "output/tabakoshka/back.png",
-      "source_sha256": "96801341a353d98fa92b521bbfc922e43c026d150c94e3b26eea9a0eb65d5aa5",
-      "column": 1,
-      "row": 0,
-      "rect_unity": {
-        "x": 1199,
-        "y": 1322,
-        "width": 1199,
-        "height": 1322
-      },
-      "source_offset": [
-        0,
-        10
-      ]
-    },
-    {
-      "name": "Tabakoshka_DispleasedFront",
-      "source": "output/tabakoshka/front-displeased.png",
-      "source_sha256": "fde2dd9ab5e212f51e4ae6b914be98bdabae39eaeb8cc0c2ff705352597c4058",
-      "column": 2,
-      "row": 0,
-      "rect_unity": {
-        "x": 2398,
-        "y": 1322,
-        "width": 1199,
-        "height": 1322
-      },
-      "source_offset": [
-        0,
-        0
-      ]
-    },
-    {
-      "name": "Tabakoshka_HappyFront",
-      "source": "output/tabakoshka/front-happy.png",
-      "source_sha256": "9e2431e5eaf9390d459f9c8173d82d4d887f18069fa3482227b3d39156114433",
       "column": 0,
       "row": 1,
       "rect_unity": {
         "x": 0,
-        "y": 0,
-        "width": 1199,
-        "height": 1322
+        "y": 1296,
+        "width": 229,
+        "height": 376
       },
-      "source_offset": [
-        0,
-        0
-      ]
+      "unity_file_id": -980870483,
+      "master": "output/npc-fan-edits/production/Tabakoshka/masters/back.png"
+    },
+    {
+      "name": "Tabakoshka_DispleasedFront",
+      "column": 0,
+      "row": 2,
+      "rect_unity": {
+        "x": 0,
+        "y": 920,
+        "width": 229,
+        "height": 376
+      },
+      "unity_file_id": -801645591,
+      "master": "output/npc-fan-edits/production/Tabakoshka/masters/front-displeased.png"
+    },
+    {
+      "name": "Tabakoshka_HappyFront",
+      "column": 0,
+      "row": 3,
+      "rect_unity": {
+        "x": 0,
+        "y": 544,
+        "width": 229,
+        "height": 376
+      },
+      "unity_file_id": 60965026,
+      "master": "output/npc-fan-edits/production/Tabakoshka/masters/front-happy.png"
     },
     {
       "name": "Tabakoshka_EnragedFront",
-      "source": "output/tabakoshka/front-enraged.png",
-      "source_sha256": "066ce65bf85aa3b38d9eaf9fa6c7f184071df3c80342e10a0ca897abe35a0d1d",
-      "column": 1,
-      "row": 1,
+      "column": 0,
+      "row": 4,
       "rect_unity": {
-        "x": 1199,
-        "y": 0,
-        "width": 1199,
-        "height": 1322
+        "x": 0,
+        "y": 168,
+        "width": 229,
+        "height": 376
       },
-      "source_offset": [
-        0,
-        0
-      ]
+      "unity_file_id": 1535157659,
+      "master": "output/npc-fan-edits/production/Tabakoshka/masters/front-enraged.png"
     }
   ],
-  "empty_cell": {
-    "column": 2,
-    "row": 1
-  },
+  "empty_grid_cells": [],
+  "physical_frame_height_m": 1.88,
+  "appearance": "TabakoshkaAppearance.asset",
+  "prefab": "TabakoshkaNpc.prefab",
+  "expression_art_complete": true,
+  "expression_fallbacks": {},
+  "master_manifest": "output/npc-fan-edits/production/Tabakoshka/manifest.json",
   "unity": {
+    "texture_type": "Sprite (2D and UI)",
     "sprite_mode": "Multiple",
-    "slice": "Grid By Cell Size",
+    "pixels_per_unit": 28.57143,
     "pivot": [
-      0.5,
+      0.5371179,
       0.0
     ],
-    "pixels_per_unit": 100,
-    "max_size": 4096,
+    "world_density": 200,
+    "shop_renderer_scale": 0.14285715,
+    "max_size": 2048,
     "npot_scale": "None",
-    "mesh_type": "FullRect",
-    "compression": "Uncompressed",
     "filter_mode": "Bilinear",
+    "wrap_mode": "Clamp",
     "mipmaps": false,
-    "import_verified": true,
-    "validation_report": "output/tabakoshka/unity-verification.json",
-    "actual_validation": {
-      "success": true,
-      "equalRects": true,
-      "equalPivots": true,
-      "equalPPU": true,
-      "appearanceComplete": true,
-      "prefabVariant": true,
-      "expressionAndBackSwitching": true,
-      "importSettings": true,
-      "unityVersion": "6000.3.21f1",
-      "error": "",
-      "validationMode": "Unity import and isolated prefab preview in a preview scene; active scenes unchanged.",
-      "width": 3597,
-      "height": 2644,
-      "spriteCount": 5,
-      "spriteNames": [
-        "Tabakoshka_DefaultFront",
-        "Tabakoshka_Back",
-        "Tabakoshka_DispleasedFront",
-        "Tabakoshka_HappyFront",
-        "Tabakoshka_EnragedFront"
-      ]
-    }
+    "alpha_is_transparency": true,
+    "importer_compression": "CompressedHQ",
+    "editor_texture_format": "BC7",
+    "asset_guid": "76bbe33cc86747f587809d112f4fab00",
+    "import_verified": true
   },
   "verification": {
-    "cells": [
-      {
-        "sprite": "Tabakoshka_DefaultFront",
-        "changed_rgba_pixels": 0
+    "unity_version": "6000.3.21f1",
+    "play_mode_active": false,
+    "isolation": "NPC prefab in an isolated preview scene in the open Unity Editor; renderer exercised through arrival, four front expressions and departure.",
+    "roster_resolves_appearance": true,
+    "prefab_variant": true,
+    "all_expression_and_back_switches": true,
+    "feet_anchor_stable": true,
+    "all_ids_rects_and_pivots_match_importer": true,
+    "world_density_unchanged": true,
+    "runtime_face_only": {
+      "DispleasedFront": {
+        "outside_face_mask_changed_rgba_pixels": 0,
+        "changed_alpha_pixels": 0,
+        "changed_rgba_pixels": 1072
       },
-      {
-        "sprite": "Tabakoshka_Back",
-        "changed_rgba_pixels": 0
+      "HappyFront": {
+        "outside_face_mask_changed_rgba_pixels": 0,
+        "changed_alpha_pixels": 0,
+        "changed_rgba_pixels": 1041
       },
-      {
-        "sprite": "Tabakoshka_DispleasedFront",
-        "changed_rgba_pixels": 0
-      },
-      {
-        "sprite": "Tabakoshka_HappyFront",
-        "changed_rgba_pixels": 0
-      },
-      {
-        "sprite": "Tabakoshka_EnragedFront",
-        "changed_rgba_pixels": 0
+      "EnragedFront": {
+        "outside_face_mask_changed_rgba_pixels": 0,
+        "changed_alpha_pixels": 0,
+        "changed_rgba_pixels": 1016
       }
-    ],
-    "empty_cell_rgba_zero": true,
-    "expression_report": "output/tabakoshka/expression-work/verification.json"
-  },
-  "prefab": "TabakoshkaNpc.prefab",
-  "appearance": "TabakoshkaAppearance.asset",
-  "prompt_set": "output/tabakoshka/prompts.json",
-  "generation_mode": "built-in imagegen"
+    },
+    "gpu_readback": {
+      "alpha_silhouette_iou": 1.0,
+      "mean_visible_rgb_difference_0_to_255": 1.19832
+    },
+    "review_front_comparison": {
+      "approved_front_alpha_iou": 0.999902,
+      "approved_front_mean_rgb_difference_0_to_255": 0.08464
+    }
+  }
 }
