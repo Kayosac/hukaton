@@ -53,7 +53,7 @@ namespace Hakaton.WorldAssembly.EditorTools
         /// <summary>How far a hole's edge may stray from its plane, against its perimeter, to be capped flat.</summary>
         const float Flatness = .09f;
 
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         /// <summary>Editor-only switch for before/after pictures: while set, models import as they were made.</summary>
         internal static bool Off;
@@ -158,16 +158,18 @@ namespace Hakaton.WorldAssembly.EditorTools
                 // Openings that look up are mouths (a pot, a tub, a chest under its lid): they stay open.
                 if (facing == "top") { report.Append($"  left: opening on top of {meshName} ({ring.Count} edges)\n"); continue; }
                 if (off / perimeter > Flatness) { report.Append($"  left: curved hole in {meshName} ({facing}, {ring.Count} edges, bend {off / perimeter:0.000})\n"); continue; }
-                if (!caps.TryGetValue(fi, out var mine)) caps[fi] = mine = new List<(List<int>, int, Vector3, Edge)>();
-                // the biggest face round the hole lends the cap its material and its patch of texture
-                var face = loop.OrderByDescending(e => e.area).First();
-                mine.Add((ring, face.sub, normal, face));
                 var test = Flatten(rootPts, normal);
                 float drawn = Triangulate(test).Sum(t => Mathf.Abs((test[t.Item2].x - test[t.Item1].x) * (test[t.Item3].y - test[t.Item1].y) - (test[t.Item2].y - test[t.Item1].y) * (test[t.Item3].x - test[t.Item1].x))) * .5f;
                 float whole = 0;
                 for (int i = 0; i < test.Count; i++) { var p0 = test[i]; var p1 = test[(i + 1) % test.Count]; whole += p0.x * p1.y - p1.x * p0.y; }
                 whole = Mathf.Abs(whole) * .5f;
-                report.Append($"  closed: {meshName} {facing}, {ring.Count} edges, {perimeter:0.00} m round, covered {(whole > 0 ? drawn / whole : 1):0.00}\n");
+                // An edge that crosses itself has no flat cap: the triangles would stick out past it.
+                if (whole <= 0 || Mathf.Abs(drawn / whole - 1) > .05f) { report.Append($"  left: tangled hole in {meshName} ({facing}, {ring.Count} edges)\n"); continue; }
+                if (!caps.TryGetValue(fi, out var mine)) caps[fi] = mine = new List<(List<int>, int, Vector3, Edge)>();
+                // the biggest face round the hole lends the cap its material and its patch of texture
+                var face = loop.OrderByDescending(e => e.area).First();
+                mine.Add((ring, face.sub, normal, face));
+                report.Append($"  closed: {meshName} {facing}, {ring.Count} edges, {perimeter:0.00} m round\n");
                 closed++;
             }
             foreach (var kv in caps) Cap(filters[kv.Key], toRoot[kv.Key], kv.Value);
