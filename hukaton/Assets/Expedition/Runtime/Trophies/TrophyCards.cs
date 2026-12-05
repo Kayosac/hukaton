@@ -71,6 +71,12 @@ namespace Hakaton.Expeditions
         [Min(.01f)] public float appearSparkleScale = .8f;
         public Color glow = new Color(1f, .86f, .45f);
         [TextArea] public string notice = "Трофейная карта: «{0}» — до конца вылазки";
+        /// <summary>
+        /// The first trophy card of the game is a lesson card (Kayosac, 2026-12-05: players do not see why it is gone after the
+        /// outing); {0} is the card's name. Later ones say only <see cref="notice"/>.
+        /// </summary>
+        public const string FirstTrophyLesson =
+            "Трофейная карта «{0}»!\nОна твоя только до конца этой вылазки: используй её здесь. В лавку она не вернётся и в колоде не останется.";
 
         /// <summary>F1: every source gives a card.</summary>
         public bool Always { get; set; }
@@ -208,7 +214,8 @@ namespace Hakaton.Expeditions
             if (copy == null) return;
             if (pose.HasValue && world.hand) world.hand.ArriveFrom(copy.Id, pose.Value);
             world.Play(arriveSound);
-            world.Announce(string.Format(notice, definition.displayName), 2.5f);
+            if (!world.AskLesson("first-trophy", string.Format(FirstTrophyLesson, definition.displayName)))
+                world.Announce(string.Format(notice, definition.displayName), 2.5f);
             Arrived?.Invoke(copy);
         }
     }

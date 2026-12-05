@@ -326,6 +326,12 @@ namespace Hakaton.Game
         public bool DrownLectureGiven => drownLectureGiven;
         /// <summary>The line about the shift clock has been shown (saved): the first shift after the tutorial had it.</summary>
         public bool ShiftClockLineGiven => shiftClockLineGiven;
+        /// <summary>The one-time lesson cards (built at start).</summary>
+        public TipCard Tips { get; private set; }
+
+        /// <summary>A lesson card may open: nothing fading, no one talking, not on the way between the shop and an outing.</summary>
+        bool TipsMayOpen() => !(fade && fade.Busy) && !LectureActive && !departing && !expedition.Returning
+            && !(tutorial && tutorial.bubble && tutorial.bubble.Visible) && !(cave && cave.bubble && cave.bubble.Visible);
         bool shiftClockLineGiven;
         bool restoring, dirty, goalCelebrated, preserveInvalidSave, startingOver, drownLectureGiven, godMet, godLectureRunning;
         // The stranger: an endless outing is back (the card pool); he has come (saved); sent for this closing; the
@@ -381,6 +387,14 @@ namespace Hakaton.Game
                 || !objectiveLabel || !resultLabel || !goalsBlock
                 || trade.walletHost != wallet || workshop.walletHost != wallet)
             { Debug.LogError("Hakaton scene references are incomplete. Assign GameLoop in the saved scene.", this); enabled = false; return; }
+            // The shop's notice line is loud: a plate of its own, bigger letters, a hop and a flash on every new notice.
+            NoticePlate.Attach(resultLabel);
+            // One-time lessons are cards with a pause (Kayosac, 2026-12-05); the outings ask for theirs through the world.
+            Tips = TipCard.Create(transform, resultLabel.font);
+            Tips.time = expedition.time;
+            Tips.control = player.control;
+            Tips.CanOpen = TipsMayOpen;
+            expedition.LessonCards = (id, text) => Tips.ShowOnce(id, text);
             // The PC sells the shop's shift upgrade («Время смены»); the session is built at runtime, so it is handed over here.
             if (services.computer) services.computer.Shop = trade.Session;
             // «Выносливость» on the PC: the player's own upgrade, handed over the same way.
@@ -424,6 +438,7 @@ namespace Hakaton.Game
                 hapay.ItemName = id => { var item = trade.lootCatalog ? trade.lootCatalog.Find(id) : null; return item ? item.displayName : id; };
                 hapay.ItemIcon = id => { var item = trade.lootCatalog ? trade.lootCatalog.Find(id) : null; return item ? item.icon : null; };
                 hapay.Market.Changed += MarkDirty;
+                hapay.Sold += NoteHapaySale;
                 if (services.computer) services.computer.Hapay = hapay;
             }
             // The bulk buyer («Скупщик») comes only once the shop has made its revenue goal. The session checks its own
@@ -438,7 +453,6 @@ namespace Hakaton.Game
             trade.AwayFromShop = () => InGodMountains;
             trade.ExpeditionRequested += TryDepartFromDoor;
             trade.DoorPrompt = () => finalePending && !finaleShown ? answerDoorPrompt : null;
-                hapay.Sold += NoteHapaySale;
             workshop.OutingCompleted += CompleteOuting;
             trade.Session.Changed += MarkDirty;
             workshop.Model.Changed += MarkDirty;
@@ -454,13 +468,13 @@ namespace Hakaton.Game
             if (guides)
             {
                 guides.Progress.Changed += MarkDirty;
-                // Balance stage 10: before the first outing only the rope and the goblin's card are explained; the
-                // brazier's and the PC's tours wait for the first departure (the PC's help can still replay them).
-                guides.AutoStart = () => workshop.Model.Journeys > 0;
+                // The brazier's and the PC's tours come at their first use, from the very first visit to the backroom
+                // (Kayosac, 2026-12-05: no waiting for the first outing), so no AutoStart gate is set.
             }
             // Anthills are small until a prize chest has been opened (saved): a new game starts with none opened.
             Hakaton.Expeditions.DungeonProgress.Restore(false);
             Hakaton.Expeditions.DungeonProgress.Changed += MarkDirty;
+            Hakaton.Expeditions.DungeonProgress.PitPrizeTaken += NotePitPrize;
             restoring = true;
             string warning = null;
             bool loaded = false;
@@ -475,7 +489,6 @@ namespace Hakaton.Game
                     if (preserveInvalidSave) warning = preservationError;
                 }
             }
-            Hakaton.Expeditions.DungeonProgress.PitPrizeTaken += NotePitPrize;
             LoadedFromSave = loaded;
             SetPhase(GamePhase.Shop);
             // A new game (no save): the cave prologue, then the goblin partner on the counter.
@@ -506,9 +519,15 @@ namespace Hakaton.Game
             cardShop.Bought += NoteGoblinCardBought;
             if (expedition.trophies) expedition.trophies.Arrived += NoteTrophyCard;
             if (tutorial.Active || cave && cave.Active) Notify(string.Empty, 0);
-            else Notify(warning ?? (!loaded || trade.Session.GrossRevenue == 0 && trade.Session.Inventory.Count == 0
-                ? "Колоды готовы. Выйдите через дверь за первой добычей.\nЦель лавки — " + revenueGoal + " монет выручки."
-                : "С возвращением. Запас, колоды и выручка сохранены."), 9);
+            else
+            {
+                bool fresh = !loaded || trade.Session.GrossRevenue == 0 && trade.Session.Inventory.Count == 0;
+                string line = warning ?? (fresh
+                    ? "Колоды готовы. Выйдите через дверь за первой добычей.\nЦель лавки — " + revenueGoal + " монет выручки."
+                    : "С возвращением. Запас, колоды и выручка сохранены.");
+                // The first word of the shop is a lesson card, once per game.
+                if (warning != null || !fresh || !Tips.ShowOnce("shop-start", line)) Notify(line, 9);
+            }
             RefreshProgress();
             nextTimedSave = Time.unscaledTime + 15;
         }
@@ -533,6 +552,7 @@ namespace Hakaton.Game
             if (Popups) Popups.Changed -= MarkDirty;
             if (NailFear) NailFear.Changed -= MarkDirty;
             Hakaton.Expeditions.DungeonProgress.Changed -= MarkDirty;
+            Hakaton.Expeditions.DungeonProgress.PitPrizeTaken -= NotePitPrize;
         }
         /// <summary>The PC's popup mini-game (part of the backroom PC prefab).</summary>
         Hakaton.Computer.PcPopupAttack Popups => services && services.computer ? services.computer.popups : null;
@@ -553,7 +573,6 @@ namespace Hakaton.Game
         void SyncPoolStage()
         {
             if (workshop && workshop.Model != null) workshop.Model.PoolStage = CardPool.StageOf(godMet, endlessVisited);
-            Hakaton.Expeditions.DungeonProgress.PitPrizeTaken -= NotePitPrize;
         }
         void LateUpdate()
         {
@@ -582,7 +601,9 @@ namespace Hakaton.Game
                     var eye = trade.World.ViewCamera.transform;
                     VfxBurst.Spawn(goalConfetti, eye.position + eye.forward * 2.5f + Vector3.up * .6f, Quaternion.identity, null, Color.white);
                     if (fade) fade.StartCoroutine(fade.ShowTitle("Лавка процветает!", revenueGoal + " монет выручки · можно продолжать", 2.4f));
-                    Notify("Лавка процветает! " + revenueGoal + " монет выручки.\nЦель достигнута — у двери теперь можно выбрать место вылазки.", 10);
+                    // A lesson card once the title has gone (it takes about 3.5 s).
+                    string goalLine = "Лавка процветает! " + revenueGoal + " монет выручки.\nЦель достигнута — у двери теперь можно выбрать место вылазки.";
+                    if (!Tips.ShowOnce("goal-reached", goalLine, 3.6f)) Notify(goalLine, 10);
                 }
                 if (dirty || Time.unscaledTime >= nextTimedSave) SaveNow();
             }
@@ -632,7 +653,8 @@ namespace Hakaton.Game
             if (shiftClockLineGiven || tutorial.Active || InCave || string.IsNullOrEmpty(shiftClockLine)) return;
             shiftClockLineGiven = true;
             dirty = true;
-            trade.ShowNotice(shiftClockLine, shiftClockLineSeconds, holdVisitor: true);
+            // A lesson card (the world stands while it is up); without one the plate holds the first visitor.
+            if (!Tips.ShowOnce("shift-clock", shiftClockLine)) trade.ShowNotice(shiftClockLine, shiftClockLineSeconds, holdVisitor: true);
         }
 
         /// <summary>
@@ -847,6 +869,9 @@ namespace Hakaton.Game
             if (GoalChain.IsRevenueGoal(goal)) { bannerTarget = GoalChain.RevenueTarget(goal, GoalMarks); ArmGoalBanner(); }
         }
 
+        void NoteHapaySale(Hakaton.Hapay.HapayLot lot, int price) { if (!hapaySold) { hapaySold = true; MarkDirty(); } }
+        void NotePitPrize() { if (!pitPrizeTaken) { pitPrizeTaken = true; MarkDirty(); } }
+
         void NoteTrophyCard(CardCopy card)
         {
             if (trophyCardTaken) return;
@@ -871,9 +896,6 @@ namespace Hakaton.Game
             if (shownSides >= 0 && done > shownSides && progressCanvas.enabled && sfx) sfx.Play(goalCue);
             shownSides = done;
         }
-        void NoteHapaySale(Hakaton.Hapay.HapayLot lot, int price) { if (!hapaySold) { hapaySold = true; MarkDirty(); } }
-        void NotePitPrize() { if (!pitPrizeTaken) { pitPrizeTaken = true; MarkDirty(); } }
-
 
         /// <summary>The goals are in view: the new main goal's sound and glow, and the notice of a revenue goal just taken.</summary>
         void AnnounceGoal(bool celebrating)
@@ -1211,7 +1233,8 @@ namespace Hakaton.Game
             else if (keepsakeNow && !tutorial.Active && lecture && keepsakeLecture != null && keepsakeLecture.Length > 0
                 && (keepsakeLectureRunning = lecture.Play(keepsakeLecture, tutorial.goblin)))
             { noticeAfterLecture = notice; Notify(string.Empty, 0); }
-            else Notify(notice, 8);
+            // The first loot brought home: what to do with it is a lesson card, once per game.
+            else if (!(kept > 0 && !defeated && Tips.ShowOnce("loot-home", notice))) Notify(notice, 8);
             dirty = true;
         }
 
@@ -1382,6 +1405,7 @@ namespace Hakaton.Game
             coins = wallet.Wallet.Balance, goalCelebrated = goalCelebrated, drownLectureGiven = drownLectureGiven,
             outingFirsts = expedition.SaveFirsts(),
             shiftClockLineGiven = shiftClockLineGiven,
+            tipsShown = Tips ? Tips.Save() : null,
             cards = workshop.Model.Save(), shop = trade.Session.Save(), goblin = cardShop.Visits.Save(), tutorial = tutorial.Save(),
             player = new PlayerSave { staminaLevel = player.stamina ? player.stamina.Upgrade.Level : 0,
                 heartsLevel = expedition.vitals ? expedition.vitals.Upgrade.Level : 0 },
@@ -1463,6 +1487,7 @@ namespace Hakaton.Game
             RestoreGoals(save);
             drownLectureGiven = save.drownLectureGiven;
             shiftClockLineGiven = save.shiftClockLineGiven;
+            if (Tips) Tips.Restore(save.tipsShown);
             // Saves from before the forgiven first drowning: a player who has heard the goblin about water has drowned already.
             expedition.RestoreFirsts(save.outingFirsts ?? new Hakaton.Expeditions.OutingFirstsSave { drownForgiven = save.drownLectureGiven });
             trade.RefreshPresentation(); workshop.RefreshWorkshop();
@@ -1493,6 +1518,8 @@ namespace Hakaton.Game
             trophyCardTaken = goals.trophyCardTaken;
             displayFilled = goals.displayFilled;
             wentFar = goals.wentFar;
+            hapaySold = goals.hapaySold;
+            pitPrizeTaken = goals.pitPrizeTaken;
         }
 
         public bool SaveNow()
@@ -1508,5 +1535,3 @@ namespace Hakaton.Game
         }
     }
 }
-            hapaySold = goals.hapaySold;
-            pitPrizeTaken = goals.pitPrizeTaken;

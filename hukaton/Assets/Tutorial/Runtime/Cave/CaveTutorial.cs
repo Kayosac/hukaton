@@ -270,6 +270,8 @@ namespace Hakaton.Tutorial
                 case CaveStage.Water when Passed(rootsObstacle) && Near(waterZone, player):
                     Grant(iceId);
                     wheelHintPending = true;
+                    // The lesson card says it once; the line stays up as a reminder until the wheel turns.
+                    world.AskLesson("cave-wheel", wheelHint);
                     Stage = CaveStage.Bush;
                     break;
                 case CaveStage.Bush when Passed(waterObstacle) && Near(bushZone, player) && !HasCard(strikeId):

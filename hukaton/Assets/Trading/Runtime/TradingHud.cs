@@ -148,6 +148,8 @@ namespace Hakaton.Trading.Unity
             acceptOffer.onClick.AddListener(() => controller.SellToBulkBuyer(shownCustomerId));
             declineOffer.onClick.AddListener(() => controller.RefuseCustomer(shownCustomerId));
             selectedVisibility.alpha = contextVisibility.alpha = noticeVisibility.alpha = 0;
+            // The trading notice is a loud plate: bigger letters, a frame, a hop and a flash on every new notice.
+            NoticePlate.Attach(noticeText, noticePanel);
             speechPunch = new TextPunch(speechBubble);
             Refresh();
         }

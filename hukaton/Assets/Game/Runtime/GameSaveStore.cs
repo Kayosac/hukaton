@@ -19,6 +19,8 @@ namespace Hakaton.Game
         /// <summary>The line about the shift clock was shown at the first shift after the tutorial. False in older saves: it
         /// comes once.</summary>
         public bool shiftClockLineGiven;
+        /// <summary>The one-time lesson cards already given (their ids). Null in older saves: none yet.</summary>
+        public string[] tipsShown;
         public WorkshopSave cards;
         public TradingSave shop;
         /// <summary>The goblin card dealer: his current ten, its reveal, purchases and when he may come again. Null in old saves.</summary>

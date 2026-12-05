@@ -40,6 +40,27 @@ namespace Hakaton.Expeditions
         float pendingSince;
 
         /// <summary>
+        /// The game's lesson cards (the game loop sets it): asks for the one-time lesson <c>id</c> with its text; true when a
+        /// card took it, false when that lesson was given before or there are no cards (then the line comes the old way, as
+        /// a held notice).
+        /// </summary>
+        public System.Func<string, string, bool> LessonCards;
+
+        /// <summary>Asks the lesson cards for a one-time lesson; false without cards or when it was given before.</summary>
+        public bool AskLesson(string id, string text) => LessonCards != null && LessonCards(id, text);
+
+        /// <summary>The lesson id of a once-per-game line.</summary>
+        public static string LessonId(string line) =>
+            line == FirstHurtLine ? "first-hurt" : line == AnthillLine ? "first-anthill" : line == WilderRingLine ? "first-wilder"
+            : line == MimicLine ? "first-mimic" : line == ChestCoinsLine ? "first-chest" : line;
+
+        /// <summary>
+        /// «Пора домой» has come into the hand: the first time in the game it is a lesson card. True when a card took it
+        /// (otherwise the thrower says it as a notice, as every later time).
+        /// </summary>
+        public bool NoteReturnCardReady(string line) => AskLesson("return-card", line);
+
+        /// <summary>
         /// A mimic has bitten the player (<c>ChestMimic</c> tells): the first time in the game the line about mimics comes.
         /// When the bite was also the game's first hit, its line goes first and this one follows it. True when it was
         /// shown or queued now.
@@ -83,15 +104,22 @@ namespace Hakaton.Expeditions
         // Shows a once-per-game line and marks it shown; one coming while another holds the screen waits for it.
         void ShowFirstLine(string text)
         {
+            // With lesson cards the line is a card: it never waits for another line, the cards queue themselves.
+            if (LessonCards != null && AskLesson(LessonId(text), text)) { MarkFirstLine(text); return; }
             if (Time.time < noticeHeldUntil && Notice != text)
             {
                 if (pendingLine == null) { pendingLine = text; pendingSince = Time.time; }
                 return;
             }
+            MarkFirstLine(text);
+            AnnounceHeld(text, FirstLineSeconds);
+        }
+
+        void MarkFirstLine(string text)
+        {
             if (text == WilderRingLine) Firsts.wilderRingLineShown = true;
             else if (text == MimicLine) Firsts.mimicLineShown = true;
             else if (text == ChestCoinsLine) Firsts.chestLineShown = true;
-            AnnounceHeld(text, FirstLineSeconds);
         }
 
         /// <summary>
@@ -102,7 +130,7 @@ namespace Hakaton.Expeditions
         {
             if (Firsts.anthillLineShown || !Running || InPrologue) return false;
             Firsts.anthillLineShown = true;
-            AnnounceHeld(AnthillLine, FirstLineSeconds);
+            if (!AskLesson(LessonId(AnthillLine), AnthillLine)) AnnounceHeld(AnthillLine, FirstLineSeconds);
             return true;
         }
 
@@ -111,7 +139,7 @@ namespace Hakaton.Expeditions
         {
             if (change >= 0 || Firsts.firstHurtLineShown || !Running || InPrologue || !vitals || vitals.HalfHearts <= 0) return;
             Firsts.firstHurtLineShown = true;
-            AnnounceHeld(FirstHurtLine, FirstLineSeconds);
+            if (!AskLesson(LessonId(FirstHurtLine), FirstHurtLine)) AnnounceHeld(FirstHurtLine, FirstLineSeconds);
         }
 
         /// <summary>

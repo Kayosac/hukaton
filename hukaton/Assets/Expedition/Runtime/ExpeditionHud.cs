@@ -120,6 +120,7 @@ namespace Hakaton.Expeditions
         {
             if (notice && notice.transform.parent is RectTransform top)
                 Compass = CompassStrip.Create(top, world, notice.font);
+            BuildKickLine();
             heartScales = new SpringFloat[heartFills.Length];
             for (int i = 0; i < heartScales.Length; i++) heartScales[i].Snap(1);
             ringScale.Snap(1);
@@ -420,7 +421,7 @@ namespace Hakaton.Expeditions
             // The standing controls line and the contextual hint over it: the fan keeps right of the longer, below the higher.
             bool any = false;
             Vector2 lines = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
-            foreach (var line in new[] { controls, context })
+            foreach (var line in new[] { controls, context, KickLine })
                 if (LineCorner(line, eye, out var corner)) { lines = Vector2.Max(lines, corner); any = true; }
             if (any) left = Share(lines);
             if (cardCounter)
@@ -439,6 +440,55 @@ namespace Hakaton.Expeditions
                 right = Share(new Vector2(x, y));
             }
             return controls || cardCounter;
+        }
+
+        /// <summary>The kick's standing hint, right of the controls line: «F — пинок» while the kick is ready (Kayosac, 2026-12-05).</summary>
+        public const string KickControlFormat = "{0} — пинок";
+        /// <summary>Gap between the end of the controls line and the kick's hint, HUD layout units.</summary>
+        const float KickLineGap = 12;
+
+        /// <summary>«F — пинок» on an outing while the kick is ready; empty while it recovers, in the cave prologue and without a kick.</summary>
+        public TMP_Text KickLine { get; private set; }
+
+        // A copy of the controls line (and of its shadow), so it reads as one row with it.
+        void BuildKickLine()
+        {
+            if (!controls || KickLine) return;
+            KickLine = Instantiate(controls, controls.transform.parent);
+            KickLine.name = "Kick control";
+            KickLine.text = "";
+            var parent = controls.transform.parent;
+            foreach (var mirror in parent.GetComponentsInChildren<TextShadowMirror>(true))
+            {
+                if (mirror.source != controls || mirror.transform.parent != parent) continue;
+                var shadow = Instantiate(mirror, parent);
+                shadow.name = "Kick control shadow";
+                shadow.source = KickLine;
+                shadow.transform.SetSiblingIndex(KickLine.transform.GetSiblingIndex());
+                break;
+            }
+        }
+
+        /// <summary>The kick's hint text for this frame: empty unless the kick is ready on an outing.</summary>
+        public string KickLineText()
+        {
+            var kick = world ? world.kick : null;
+            if (!kick || !kick.isActiveAndEnabled || world.InPrologue || kick.ReadyIn > 0) return "";
+            return string.Format(KickControlFormat, kick.key);
+        }
+
+        void UpdateKickLine(float dt)
+        {
+            if (!KickLine) return;
+            string text = KickLineText();
+            if (text.Length > 0 && KickLine.text.Length == 0) KickLine.alpha = 0;
+            KickLine.text = text;
+            if (text.Length > 0) KickLine.alpha = Mathf.MoveTowards(KickLine.alpha, controls.alpha, dt * 6);
+            // Right after the controls line as it reads now, on its row.
+            var rest = controls.rectTransform.anchoredPosition;
+            float width = string.IsNullOrEmpty(controls.text) ? 0 : controls.GetPreferredValues(controls.text).x + KickLineGap;
+            var place = rest + new Vector2(Mathf.Round(width), 0);
+            if (KickLine.rectTransform.anchoredPosition != place) KickLine.rectTransform.anchoredPosition = place;
         }
 
         Vector2 itemHintHome;
@@ -481,6 +531,7 @@ namespace Hakaton.Expeditions
             if (world.InPrologue && !world.FocusedLoot) hint = "";
             if (context) context.text = hint;
             UpdateItemHint(hint);
+            UpdateKickLine(dt);
 
             notice.text = Time.time < world.NoticeUntil ? world.Notice : "";
             UpdatePickups();

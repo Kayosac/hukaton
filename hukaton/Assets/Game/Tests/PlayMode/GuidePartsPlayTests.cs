@@ -14,8 +14,8 @@ using UnityEngine.TestTools;
 namespace Hakaton.Game.Tests
 {
     /// <summary>
-    /// Balance stage 10, the tours when they are needed: none starts by itself before the first outing; the brazier's at an
-    /// opening with a «Пустышка» or at the player's first burn; the PC's in parts — the desktop's short look at a start-up,
+    /// Balance stage 10, the tours when they are needed: each comes at its first use, from the very first visit to the
+    /// backroom (no waiting for the first outing); the brazier's at its first opening or the player's first burn; the PC's in parts — the desktop's short look at a start-up,
     /// «Карты» at their opening, the merge only with two equal copies, «Прокачка» at its opening; the help's replay plays
     /// them one after another. In the real scene; the save goes to a temporary folder of the test.
     /// </summary>
@@ -61,47 +61,36 @@ namespace Hakaton.Game.Tests
             model.Wallet.Credit(5000); // the gas tax of the burns below
             Assert.That(model.Purchase(pc.workshop.config.dummyCard.id, 0, out _), Is.Null, "a dummy in the collection");
 
-            // Before the first outing: nothing starts by itself.
-            yield return OpenPc(pc);
-            yield return Frames(10);
-            Assert.That(guide.Running, Is.False, "no desktop part before the first outing");
-            pc.desktop.Open(pc.cards.window);
-            yield return Frames(5);
-            Assert.That(guide.Running, Is.False, "no «Карты» part before the first outing");
-            ClosePc(pc);
-            Assert.That(brazier.Open(), Is.True);
-            yield return Frames(5);
-            Assert.That(fire.Running, Is.False, "no brazier tour before the first outing, even with a dummy");
-            brazier.Close();
-            yield return Frames(2);
-
-            // The first outing (a defeat brings the player home).
-            yield return OneOuting(game);
-            Assert.That(model.Journeys, Is.EqualTo(1));
-
-            // The brazier: no dummy — nothing at an opening; the player's own first burn — the tour.
+            // The very first visit to the backroom, before any outing: the brazier's tour at its first opening, even
+            // without a dummy (Kayosac, 2026-12-05).
             foreach (var dummy in model.Owned.Where(c => c.Spec.Dummy).ToList()) Assert.That(model.Burn(dummy.Id), Is.Null);
-            Assert.That(model.Owned.Any(c => c.Spec.Dummy), Is.False, "the dummy is gone (it stayed home or was burned)");
-            Assert.That(model.Buy("branch_bridge", out var burnable), Is.Null); // one copy only: no pair yet
+            Assert.That(model.Owned.Any(c => c.Spec.Dummy), Is.False, "no dummy in the collection");
             Assert.That(brazier.Open(), Is.True);
             yield return Frames(5);
-            Assert.That(fire.Running, Is.False, "an opening without a dummy: no tour");
-            var tile = brazier.Tiles.First(t => t && t.Slot == burnable.Id);
-            typeof(Brazier).GetMethod("OnTilePressed", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(brazier, new object[] { tile });
-            yield return null;
-            Assert.That(fire.Running, Is.True, "the first burn brings the tour");
+            Assert.That(fire.Running, Is.True, "the first opening brings the tour, before the first outing");
             Assert.That(brazier.BurnLocked, Is.True, "and holds the burn while it talks");
             brazier.Close();
             yield return Frames(2);
             Assert.That(fire.Running, Is.False);
+            // Closed before its end: the player's own first burn brings it again.
+            Assert.That(model.Buy("branch_bridge", out var burnable), Is.Null); // one copy only: no pair yet
             progress.Forget(BrazierGuide.TourId);
-            Assert.That(model.Purchase(pc.workshop.config.dummyCard.id, 0, out _), Is.Null);
             Assert.That(brazier.Open(), Is.True);
             yield return Frames(3);
-            Assert.That(fire.Running, Is.True, "an opening with a dummy brings it");
             brazier.Close();
             yield return Frames(2);
-            Assert.That(model.Burn(model.Owned.First(c => c.Spec.Dummy).Id), Is.Null);
+            Assert.That(brazier.Open(), Is.True);
+            yield return Frames(3);
+            if (!fire.Running)
+            {
+                var tile = brazier.Tiles.First(t => t && t.Slot == burnable.Id);
+                typeof(Brazier).GetMethod("OnTilePressed", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(brazier, new object[] { tile });
+                yield return null;
+            }
+            Assert.That(fire.Running, Is.True, "not seen yet: it comes again");
+            brazier.Close();
+            yield return Frames(2);
+            Assert.That(model.Journeys, Is.Zero, "all before the first outing");
 
             // The PC: the desktop's short look at the start-up.
             yield return OpenPc(pc);

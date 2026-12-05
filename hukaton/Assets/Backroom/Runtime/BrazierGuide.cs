@@ -8,9 +8,9 @@ namespace Hakaton.Backroom
     /// <summary>
     /// The brazier's tour: the goblin, heard from his hatch, walks the player through the list — the collection count,
     /// the shades, the gas tax, the hold that burns (shown on a pretend dummy card that really flies into the fire, the
-    /// collection untouched) and the way out. Nothing can burn while he talks. Balance stage 10: it comes when it is
-    /// needed — at the first opening with a «Пустышка» in the collection, or when the player first begins to burn a card
-    /// himself — and never before the first outing (<see cref="GuideRunner.AutoStartAllowed"/>). Once, then never again
+    /// collection untouched) and the way out. Nothing can burn while he talks. It comes at the brazier's first opening,
+    /// from the very first visit to the backroom (Kayosac, 2026-12-05), or at the player's first burn if it was skipped
+    /// by closing. Once, then never again
     /// (Esc skips; the PC's help can bring it back).
     /// </summary>
     public sealed class BrazierGuide : GuideRunner
@@ -54,7 +54,7 @@ namespace Hakaton.Backroom
 
         void OnOpened()
         {
-            if (AutoStartAllowed && HasDummy) Begin(tour);
+            if (AutoStartAllowed) Begin(tour);
         }
 
         // The player's own first burn: the tour comes first (it holds the burn while it talks).

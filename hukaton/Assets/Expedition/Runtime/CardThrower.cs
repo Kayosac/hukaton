@@ -196,7 +196,9 @@ namespace Hakaton.Expeditions
             {
                 returnSelectedFrame = Time.frameCount;
                 ReturnHold.Cancel();
-                world.Announce("Карта возвращения готова — удерживай ЛКМ, чтобы вернуться в лавку", 4);
+                // The first time in the game a lesson card, later a notice.
+                const string line = "Карта возвращения готова — удерживай ЛКМ, чтобы вернуться в лавку";
+                if (!world.NoteReturnCardReady(line)) world.Announce(line, 4);
                 world.Play(world.cues ? world.cues.returnAppears : null);
             }
             if (!hasReturn) ReturnHold.Cancel();

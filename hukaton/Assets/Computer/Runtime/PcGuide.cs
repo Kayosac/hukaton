@@ -13,7 +13,7 @@ namespace Hakaton.Computer
     /// a short look at the desktop at the first start-up (who he is and what is here), «Карты» at their first opening
     /// (counts, shades, a click in and out of the deck, the hover card, sorting, the status line, «Пуск»), the merge
     /// (shown on two pretend cards) when «Карты» open with two equal copies to merge, «Прокачка» and «Склад» at their
-    /// first opening. None starts by itself before the first outing (<see cref="GuideRunner.AutoStartAllowed"/>).
+    /// first opening. Each comes at its first use, from the very first visit to the backroom (Kayosac, 2026-12-05).
     /// Nothing can merge while the helper talks. Esc skips the part playing; the help window's «Показать экскурсию
     /// снова» plays them all one after another (and brings the brazier's back too).
     /// </summary>
@@ -244,7 +244,7 @@ namespace Hakaton.Computer
 
         /// <summary>
         /// Starts a part now, or right after the one playing (opening «Карты» during the desktop's). By itself only once the
-        /// game allows it (not before the first outing); хаPAY's as before.
+        /// game allows it (<see cref="GuideRunner.AutoStartAllowed"/>: no gate set now); хаPAY's as before.
         /// </summary>
         bool Try(GuideTour tour)
         {
