@@ -23,6 +23,9 @@ namespace Hakaton.Tutorial
         public PlayerControlGate control;
         public CounterGoblin goblin;
         public TutorialBubble bubble;
+        [Tooltip("The backroom curtain: shut until the goblin calls the player in (the line that names it). Found in " +
+                 "the scene when empty.")]
+        public BackroomCurtain curtain;
 
         [Header("The two wares")]
         [Tooltip("Sold first, to the visitor who asks the price.")]
@@ -118,6 +121,22 @@ namespace Hakaton.Tutorial
                 bubble.FollowOverHead(over ? goblin.face.spriteRenderer : null, over ? ViewCamera : null);
             }
             if (!on) SetBlocking(false);
+            UpdateCurtain(false);
+        }
+
+        /// <summary>The finale line that calls the player behind the curtain: the backroom opens with it.</summary>
+        int InviteLine => Mathf.Max(0, Array.FindIndex(finale, line => line != null && line.Contains("занавеск")));
+
+        /// <summary>The backroom is the player's: after the lesson, or from the goblin's call in the finale.</summary>
+        public bool BackroomOpen => !Active || Stage == ShopTutorialStage.Finale && linesRead >= InviteLine;
+
+        /// <summary>Shut while the backroom is not yet the player's; the goblin's call parts it before his eyes.</summary>
+        void UpdateCurtain(bool lineShown)
+        {
+            if (!curtain) curtain = FindAnyObjectByType<BackroomCurtain>(FindObjectsInactive.Include);
+            if (!curtain) return;
+            if (lineShown && Active && Stage == ShopTutorialStage.Finale && linesRead == InviteLine) curtain.Invite();
+            else if (!curtain.Invited || !BackroomOpen) curtain.Locked = !BackroomOpen;
         }
 
         Camera ViewCamera => goblin.viewer && goblin.viewer.TryGetComponent(out Camera own) ? own : Camera.main;
@@ -185,6 +204,7 @@ namespace Hakaton.Tutorial
                 goblin.Speak(linesRead == 0);
                 // The wares are handed over with the line that names them, exactly once.
                 if (Stage == ShopTutorialStage.Arrival && linesRead == lines.Length - 1) GiveStock();
+                UpdateCurtain(true);
                 return;
             }
             if (DialogueAdvance.Pressed && !bubble.SkipTyping()) continueRequested = true;
@@ -288,6 +308,7 @@ namespace Hakaton.Tutorial
         void OnDisable()
         {
             SetBlocking(false);
+            if (curtain) curtain.Locked = false;
             if (trade)
             {
                 trade.ExitsLocked = false;
