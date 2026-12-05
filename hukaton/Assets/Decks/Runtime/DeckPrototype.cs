@@ -434,7 +434,7 @@ namespace Hakaton.Decks.Unity
         public static string PowerLine(CardDefinition definition, int level)
         {
             // The dummy has no number to show: it does nothing at any level.
-            if (definition.dummy) return "Польза  " + Mark(0, true);
+            if (definition.dummy) return Hakaton.Localization.Loc.T("Decks/Benefit", "Польза") + "  " + Mark(0, true);
             string label, unit;
             LevelFloat values;
             if (definition.effectAsset is ICardStatLine stats && stats.TryGetStat(out label, out values, out unit)) { }
@@ -449,7 +449,8 @@ namespace Hakaton.Decks.Unity
                 {
                     case CardAction.Impulse:
                     case CardAction.HeavyStrike:
-                        label = definition.action == CardAction.Impulse ? "Толчок" : "Урон " + Levels(definition.power, level, "") + ", толчок";
+                        label = definition.action == CardAction.Impulse ? "Толчок"
+                            : Hakaton.Localization.Loc.F("Decks/DamagePush", "Урон {0}, толчок", Levels(definition.power, level, ""));
                         values = definition.impulse;
                         unit = "";
                         break;
@@ -469,7 +470,7 @@ namespace Hakaton.Decks.Unity
                         unit = "";
                         break;
                 }
-            return label + "  " + Levels(values, level, unit);
+            return Hakaton.Localization.Loc.Auto(label) + "  " + Levels(values, level, Unit(unit));
         }
 
         /// <summary>
@@ -514,6 +515,18 @@ namespace Hakaton.Decks.Unity
         static string Amount(string label, float value, string unit)
         {
             string n = Number(value);
+            if (!Russian)
+            {
+                if (string.IsNullOrEmpty(unit))
+                {
+                    if (label == "Урон") return n + " " + Hakaton.Localization.Loc.T("Decks/DamageWord", "урон");
+                    if (label == "Урон/с") return n + " " + Hakaton.Localization.Loc.T("Decks/DamageWord", "урон") + "/s";
+                    if (label == "Карт в веере") return n + (value == 1 ? " card" : " cards");
+                }
+                else if (unit == " с" || unit == " м" || unit == " %" || unit == " серд.") return n + Unit(unit);
+                string local = Hakaton.Localization.Loc.Auto(label) ?? "";
+                return ((local.Length > 0 ? char.ToLowerInvariant(local[0]) + local.Substring(1) : "") + " " + n + Unit(unit)).Trim();
+            }
             if (string.IsNullOrEmpty(unit))
             {
                 if (label == "Урон") return n + " " + Plural(value, "урон", "урона", "урона");
@@ -526,7 +539,18 @@ namespace Hakaton.Decks.Unity
         }
 
         /// <summary>«1 бросок», «2 броска», «5 бросков».</summary>
-        public static string Throws(int count) => count + " " + Plural(count, "бросок", "броска", "бросков");
+        public static string Throws(int count) => count + " " + (Russian ? Plural(count, "бросок", "броска", "бросков")
+            : count == 1 ? Hakaton.Localization.Loc.T("Decks/Throw", "бросок") : Hakaton.Localization.Loc.T("Decks/Throws", "броска"));
+
+        static bool Russian => Hakaton.Localization.Loc.LanguageCode is var code && (string.IsNullOrEmpty(code) || code == "ru");
+
+        /// <summary>A unit (« с», « м», « серд.», « раза»…) in the current language.</summary>
+        static string Unit(string unit)
+        {
+            if (Russian || string.IsNullOrEmpty(unit)) return unit;
+            string word = unit.TrimStart();
+            return unit.Substring(0, unit.Length - word.Length) + Hakaton.Localization.Loc.Auto(word);
+        }
 
         static string Plural(float value, string one, string few, string many)
         {

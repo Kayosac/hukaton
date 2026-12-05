@@ -39,6 +39,12 @@ namespace Hakaton.Localization
         }
 
         static Dictionary<string, string> byText;
+        static Dictionary<string, string> byUpper;
+        static Dictionary<string, string> byLoose;
+
+        static readonly System.Text.RegularExpressions.Regex Spaces = new System.Text.RegularExpressions.Regex(" {2,}");
+
+        static string Loose(string text) => Spaces.Replace(text, " ");
         static List<Template> templates;
         static readonly Dictionary<string, string> AutoCache = new Dictionary<string, string>();
         static string cachedLanguage;
@@ -60,6 +66,11 @@ namespace Hakaton.Localization
             if (string.IsNullOrEmpty(text)) return text;
             var index = Index();
             if (index.TryGetValue(text, out var term)) return T(term, text);
+            // A term shown in capitals (card titles): «ОГНЕННЫЙ ПЛЕВОК» → «FIRE SPIT».
+            if (byUpper.TryGetValue(text, out term) && text == text.ToUpperInvariant())
+                return (T(term, null) ?? text).ToUpperInvariant();
+            // The same text with other runs of spaces (a scene's copy of a prefab's text).
+            if (text.IndexOf("  ", System.StringComparison.Ordinal) >= 0 && byLoose.TryGetValue(Loose(text), out term)) return T(term, text);
             if (templates.Count == 0) return text;
             string language = LocalizationManager.CurrentLanguage;
             if (cachedLanguage != language || AutoCache.Count > AutoCacheLimit) { AutoCache.Clear(); cachedLanguage = language; }
@@ -74,8 +85,74 @@ namespace Hakaton.Localization
                 result = template.Fill(target, match);
                 break;
             }
+            if (ReferenceEquals(result, text) && Splits(text)) result = ByLines(text);
             AutoCache[text] = result;
             return result;
+        }
+
+        static readonly System.Text.RegularExpressions.Regex Wrapped =
+            new System.Text.RegularExpressions.Regex(@"^((?:\s*<[^<>]+>)*)(.*?)((?:<[^<>]+>\s*)*)$", System.Text.RegularExpressions.RegexOptions.Singleline);
+
+        /// <summary>Several lines, or a line in rich-text tags: worth translating piece by piece.</summary>
+        static bool Splits(string text) => text.IndexOf('\n') >= 0 || text.StartsWith("<") || text.EndsWith(">");
+
+        /// <summary>
+        /// Each line on its own, without the rich-text tags around it: «Конец демо\n&lt;size=52%&gt;Он ещё постучит.\nСпасибо
+        /// за игру&lt;/size&gt;» → three terms, tags kept.
+        /// </summary>
+        static string ByLines(string text)
+        {
+            var lines = text.Split('\n');
+            bool changed = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var parts = Wrapped.Match(lines[i]);
+                string core = parts.Groups[2].Value;
+                if (core.Length == 0 || core == text) continue;
+                string local = Auto(core);
+                if (local == core) continue;
+                lines[i] = parts.Groups[1].Value + local + parts.Groups[3].Value;
+                changed = true;
+            }
+            return changed ? string.Join("\n", lines) : text;
+        }
+
+        /// <summary>
+        /// True when <paramref name="text"/> has a term: as a whole (any language, or in capitals), or through a template
+        /// whose Russian pieces are themselves covered. Used to list texts that still lack a translation.
+        /// </summary>
+        public static bool Covers(string text) => Covers(text, 0);
+
+        static bool Covers(string text, int level)
+        {
+            if (string.IsNullOrEmpty(text)) return true;
+            var index = Index();
+            if (index.ContainsKey(text) || byUpper.ContainsKey(text) || byLoose.ContainsKey(Loose(text))) return true;
+            if (!HasRussian(text)) return true;
+            if (level > 3) return false;
+            foreach (var template in templates)
+            {
+                var match = template.Pattern.Match(text);
+                if (!match.Success) continue;
+                bool all = true;
+                for (int i = 1; i < match.Groups.Count && all; i++) all = Covers(match.Groups[i].Value, level + 1);
+                if (all) return true;
+            }
+            if (!Splits(text)) return false;
+            foreach (var line in text.Split('\n'))
+            {
+                string core = Wrapped.Match(line).Groups[2].Value;
+                if (core == text || !Covers(core, level + 1)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Has a Cyrillic letter.</summary>
+        public static bool HasRussian(string text)
+        {
+            if (text == null) return false;
+            foreach (char c in text) if (c >= '\u0400' && c <= '\u04FF') return true;
+            return false;
         }
 
         /// <summary>Text of every language → term, rebuilt when the sources change.</summary>
@@ -86,6 +163,8 @@ namespace Hakaton.Localization
             foreach (var source in LocalizationManager.Sources) count += source.mTerms.Count;
             if (byText != null && count == indexedTerms) return byText;
             byText = new Dictionary<string, string>();
+            byUpper = new Dictionary<string, string>();
+            byLoose = new Dictionary<string, string>();
             templates = new List<Template>();
             AutoCache.Clear();
             indexedTerms = count;
@@ -96,7 +175,14 @@ namespace Hakaton.Localization
                 {
                     if (term.Languages == null || term.TermType != eTermType.Text) continue;
                     foreach (var text in term.Languages)
-                        if (!string.IsNullOrEmpty(text) && !byText.ContainsKey(text)) byText[text] = term.Term;
+                        if (!string.IsNullOrEmpty(text) && !byText.ContainsKey(text))
+                        {
+                            byText[text] = term.Term;
+                            string upper = text.ToUpperInvariant();
+                            if (!byUpper.ContainsKey(upper)) byUpper[upper] = term.Term;
+                            string loose = Loose(text);
+                            if (!byLoose.ContainsKey(loose)) byLoose[loose] = term.Term;
+                        }
                     if (russian >= 0 && russian < term.Languages.Length)
                     {
                         var template = Template.From(term.Term, term.Languages[russian]);
@@ -150,7 +236,7 @@ namespace Hakaton.Localization
                 }
                 string tail = russian.Substring(at);
                 template.FixedLength += tail.Length;
-                if (template.FixedLength < 3) return null;
+                if (template.FixedLength < 2) return null;
                 pattern.Append(System.Text.RegularExpressions.Regex.Escape(tail)).Append("$");
                 template.Pattern = new System.Text.RegularExpressions.Regex(pattern.ToString(),
                     System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
