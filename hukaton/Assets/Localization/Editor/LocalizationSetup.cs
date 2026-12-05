@@ -289,5 +289,25 @@ namespace Hakaton.Localization
             for (var t = transform; t && t != root; t = t.parent) parts.Insert(0, t.name);
             return string.Join("/", parts);
         }
+
+        /// <summary>
+        /// Bridge helper: each «|»-separated text as it reads in English, and whether it has a term
+        /// (<c>invoke Hakaton.Localization.LocalizationSetup.Preview Продано: Банка мёда за 40 монет.|Конец демо</c>).
+        /// The saved language is put back.
+        /// </summary>
+        public static string Preview(string texts)
+        {
+            string before = Loc.Language;
+            var report = new StringBuilder();
+            try
+            {
+                Loc.SetLanguage("English");
+                foreach (var text in (texts ?? "").Replace("\\n", "\n").Split('|'))
+                    report.Append(Loc.Covers(text) ? "ok   " : "MISS ").Append(text.Replace("\n", "/")).Append(" => ")
+                        .AppendLine(Loc.Auto(text).Replace("\n", "/"));
+            }
+            finally { Loc.SetLanguage(before); }
+            return report.ToString();
+        }
     }
 }

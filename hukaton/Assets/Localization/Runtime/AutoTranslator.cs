@@ -59,9 +59,12 @@ namespace Hakaton.Localization
         static void NoteUntranslated(TMP_Text label, string text)
         {
 #if UNITY_EDITOR
-            if (!Loc.HasRussian(text) || Noted.Contains(text)) return;
+            if (!Loc.HasRussian(text)) return;
+            // Tags apart: a fading line (alpha changing every frame) is one entry.
+            string key = System.Text.RegularExpressions.Regex.Replace(text, "<[^<>]+>", "");
+            if (Noted.Contains(key)) return;
             if (Noted.Count > 20000) Noted.Clear();
-            Noted.Add(text);
+            Noted.Add(key);
             if (Loc.Covers(text)) return;
             string path = label.name;
             for (var parent = label.transform.parent; parent; parent = parent.parent) path = parent.name + "/" + path;

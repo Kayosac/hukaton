@@ -90,31 +90,31 @@ namespace Hakaton.Localization
             return result;
         }
 
-        static readonly System.Text.RegularExpressions.Regex Wrapped =
-            new System.Text.RegularExpressions.Regex(@"^((?:\s*<[^<>]+>)*)(.*?)((?:<[^<>]+>\s*)*)$", System.Text.RegularExpressions.RegexOptions.Singleline);
+        static readonly System.Text.RegularExpressions.Regex Separators =
+            new System.Text.RegularExpressions.Regex(@"(<[^<>]+>|\n)");
 
-        /// <summary>Several lines, or a line in rich-text tags: worth translating piece by piece.</summary>
-        static bool Splits(string text) => text.IndexOf('\n') >= 0 || text.StartsWith("<") || text.EndsWith(">");
+        /// <summary>Several lines, or rich-text tags: worth translating piece by piece.</summary>
+        static bool Splits(string text) => text.IndexOf('\n') >= 0 || text.IndexOf('<') >= 0;
 
         /// <summary>
-        /// Each line on its own, without the rich-text tags around it: «Конец демо\n&lt;size=52%&gt;Он ещё постучит.\nСпасибо
-        /// за игру&lt;/size&gt;» → three terms, tags kept.
+        /// The text between tags and line breaks, each piece on its own (spaces around it kept): «Конец демо\n&lt;size=52%&gt;
+        /// Он ещё постучит.\nСпасибо за игру&lt;/size&gt;» → three terms, tags and breaks kept.
         /// </summary>
         static string ByLines(string text)
         {
-            var lines = text.Split('\n');
+            var parts = Separators.Split(text);
             bool changed = false;
-            for (int i = 0; i < lines.Length; i++)
+            for (int i = 0; i < parts.Length; i += 2)
             {
-                var parts = Wrapped.Match(lines[i]);
-                string core = parts.Groups[2].Value;
-                if (core.Length == 0 || core == text) continue;
+                string part = parts[i], core = part.Trim();
+                if (core.Length == 0 || core == text || !HasRussian(core)) continue;
                 string local = Auto(core);
                 if (local == core) continue;
-                lines[i] = parts.Groups[1].Value + local + parts.Groups[3].Value;
+                int lead = part.IndexOf(core, System.StringComparison.Ordinal);
+                parts[i] = part.Substring(0, lead) + local + part.Substring(lead + core.Length);
                 changed = true;
             }
-            return changed ? string.Join("\n", lines) : text;
+            return changed ? string.Concat(parts) : text;
         }
 
         /// <summary>
@@ -139,9 +139,10 @@ namespace Hakaton.Localization
                 if (all) return true;
             }
             if (!Splits(text)) return false;
-            foreach (var line in text.Split('\n'))
+            var parts = Separators.Split(text);
+            for (int i = 0; i < parts.Length; i += 2)
             {
-                string core = Wrapped.Match(line).Groups[2].Value;
+                string core = parts[i].Trim();
                 if (core == text || !Covers(core, level + 1)) return false;
             }
             return true;
