@@ -12,9 +12,8 @@ using UnityEngine.TestTools;
 namespace Hakaton.Game.Tests
 {
     /// <summary>
-    /// The glow on what to do next in the shop: the free display place, then the counter in the goblin's lesson;
-    /// nothing while he talks; the curtain, then the rope, while the goblin's card is the goal. A lit thing gets its
-    /// own look back when the glow moves on.
+    /// The glow on what to do next in the goblin's shop lesson: the free display place, then the counter; nothing while
+    /// he talks, nothing after the lesson. A lit thing gets its own look back when the glow moves on.
     /// The save goes to a temporary folder of the test (GameSaveFolder): the player's own files are never touched.
     /// </summary>
     public sealed class ShopMarkersPlayTests
@@ -42,7 +41,7 @@ namespace Hakaton.Game.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheGlowLeadsThroughTheLessonAndToTheGoblin()
+        public IEnumerator TheGlowLeadsThroughTheLessonOnly()
         {
             var game = Object.FindAnyObjectByType<GameLoop>();
             var markers = game.GetComponent<ShopMarkers>();
@@ -78,24 +77,10 @@ namespace Hakaton.Game.Tests
 
             tutorial.Skip();
             yield return null;
-            Assert.That(game.CurrentGoal, Is.EqualTo(MainGoal.GoblinCard));
-            yield return WaitFor(() => markers.Current == ShopMarkers.Target.Curtain, 2);
-            Assert.That(markers.Current, Is.EqualTo(ShopMarkers.Target.Curtain), "From the shop: the curtain.");
-            Assert.That(markers.Lit, Is.Not.Empty);
-            yield return Shot(game, markers, "3-curtain");
-
-            var rig = game.services.goblin;
-            var motor = game.player;
-            // In the backroom, a step from the rope towards the curtain: near enough to see it whole.
-            var cloth = Object.FindAnyObjectByType<Hakaton.Trading.Unity.BackroomCurtain>();
-            Vector3 handle = new Vector3(rig.pullHandle.position.x, motor.transform.position.y, rig.pullHandle.position.z);
-            Vector3 back = cloth ? Vector3.ProjectOnPlane(cloth.transform.position - handle, Vector3.up) : Vector3.zero;
-            motor.TeleportKeepingVelocity(handle + (back.sqrMagnitude > .01f ? back.normalized * Mathf.Min(1f, back.magnitude * .6f) : Vector3.zero));
             yield return null;
-            yield return WaitFor(() => markers.Current == ShopMarkers.Target.Rope, 2);
-            Assert.That(markers.Current, Is.EqualTo(ShopMarkers.Target.Rope), "In the backroom: the rope.");
-            Assert.That(markers.Lit, Is.Not.Empty);
-            yield return Shot(game, markers, "4-rope");
+            Assert.That(game.CurrentGoal, Is.EqualTo(MainGoal.GoblinCard));
+            Assert.That(markers.Current, Is.EqualTo(ShopMarkers.Target.None), "After the lesson nothing glows, goals or not.");
+            Assert.That(markers.Lit, Is.Empty);
             LogAssert.NoUnexpectedReceived();
         }
 
