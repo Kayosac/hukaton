@@ -1,6 +1,7 @@
 using Hakaton.Character;
 using Hakaton.DialogueUI;
 using Hakaton.Feel;
+using Hakaton.Localization;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -116,12 +117,14 @@ namespace Hakaton.Game
         {
             if (!IsOpen) return;
             if (!game.LeavingLosesProgress) { Go(quit); return; }
-            string question = quit ? "Выйти из игры?" : "Выйти в главное меню?";
+            string question = quit ? Loc.T("Menu/QuitQuestion", "Выйти из игры?")
+                : Loc.T("Menu/MainMenuQuestion", "Выйти в главное меню?");
             string warning = game.InCave
-                ? "Прогресс пещеры будет потерян. В следующий раз она начнётся заново."
-                : "Прогресс вылазки и добыча будут потеряны. Продолжение — из лавки перед вылазкой.";
+                ? Loc.T("Menu/CaveProgressLost", "Прогресс пещеры будет потерян. В следующий раз она начнётся заново.")
+                : Loc.T("Menu/OutingProgressLost", "Прогресс вылазки и добыча будут потеряны. Продолжение — из лавки перед вылазкой.");
             MenuView.Show(home, false);
-            dialog.Open(question, warning, false, "Остаться", quit ? "Выйти" : "В меню",
+            dialog.Open(question, warning, false, Loc.T("Menu/Stay", "Остаться"),
+                quit ? Loc.T("Menu/Leave", "Выйти") : Loc.T("Menu/ToMenu", "В меню"),
                 StitchedLinenButton.Tone.Negative, _ => Go(quit), () => MenuView.Show(home, true));
         }
 

@@ -370,7 +370,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1532221440868747127, guid: 8cce3c80bea08459c987f75b0956f8c2, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 468
+      value: 528
       objectReference: {fileID: 0}
     - target: {fileID: 1532221440868747127, guid: 8cce3c80bea08459c987f75b0956f8c2, type: 3}
       propertyPath: m_LocalPosition.x
@@ -564,13 +564,60 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5774551446655698739, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8365270278374117045}
   m_SourcePrefab: {fileID: 100100000, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
 --- !u!224 &4370025767734458270 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 4188415493793872211, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
   m_PrefabInstance: {fileID: 469868576179670733}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &6243709858515732990 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5774551446655698739, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
+  m_PrefabInstance: {fileID: 469868576179670733}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8365270278374117045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6243709858515732990}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344445a89b4f74a0e9a0a766903df87e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: I2.Localization::I2.Loc.Localize
+  mTerm: Menu/Pause
+  mTermSecondary: 
+  PrimaryTermModifier: 0
+  SecondaryTermModifier: 0
+  TermPrefix: 
+  TermSuffix: 
+  LocalizeOnAwake: 1
+  IgnoreRTL: 0
+  MaxCharactersInRTL: 0
+  IgnoreNumbersInRTL: 1
+  CorrectAlignmentForRTL: 1
+  AddSpacesToJoinedLanguages: 0
+  AllowLocalizedParameters: 1
+  AllowParameters: 1
+  TranslatedObjects: []
+  LocalizeEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  AlwaysForceLocalize: 0
+  LocalizeCallBack:
+    Target: {fileID: 0}
+    MethodName: 
+  mGUI_ShowReferences: 0
+  mGUI_ShowTems: 1
+  mGUI_ShowCallback: 0
+  mLocalizeTarget: {fileID: 0}
+  mLocalizeTargetName: I2.Loc.LocalizeTarget_TextMeshPro_UGUI
 --- !u!1001 &2908092284666613227
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1110,7 +1157,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7774809099056032385}
   m_SourcePrefab: {fileID: 100100000, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
 --- !u!224 &1000205561771092574 stripped
 RectTransform:
@@ -1128,6 +1178,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbe9ec7d39842470fbf8834544ab5ca4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hakaton.DialogueUI::Hakaton.DialogueUI.StitchedLinenButton
+--- !u!1 &4488350719176585686 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+  m_PrefabInstance: {fileID: 2908092284666613227}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7774809099056032385
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4488350719176585686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344445a89b4f74a0e9a0a766903df87e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: I2.Localization::I2.Loc.Localize
+  mTerm: Menu/Settings
+  mTermSecondary: 
+  PrimaryTermModifier: 0
+  SecondaryTermModifier: 0
+  TermPrefix: 
+  TermSuffix: 
+  LocalizeOnAwake: 1
+  IgnoreRTL: 0
+  MaxCharactersInRTL: 0
+  IgnoreNumbersInRTL: 1
+  CorrectAlignmentForRTL: 1
+  AddSpacesToJoinedLanguages: 0
+  AllowLocalizedParameters: 1
+  AllowParameters: 1
+  TranslatedObjects: []
+  LocalizeEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  AlwaysForceLocalize: 0
+  LocalizeCallBack:
+    Target: {fileID: 0}
+    MethodName: 
+  mGUI_ShowReferences: 0
+  mGUI_ShowTems: 1
+  mGUI_ShowCallback: 0
+  mLocalizeTarget: {fileID: 0}
+  mLocalizeTargetName: I2.Loc.LocalizeTarget_TextMeshPro_UGUI
 --- !u!1001 &4609008111140368599
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1667,7 +1761,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8917174764745206669}
   m_SourcePrefab: {fileID: 100100000, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
 --- !u!224 &1895051565846075234 stripped
 RectTransform:
@@ -1685,6 +1782,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbe9ec7d39842470fbf8834544ab5ca4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hakaton.DialogueUI::Hakaton.DialogueUI.StitchedLinenButton
+--- !u!1 &3018592357610310890 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+  m_PrefabInstance: {fileID: 4609008111140368599}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8917174764745206669
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3018592357610310890}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344445a89b4f74a0e9a0a766903df87e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: I2.Localization::I2.Loc.Localize
+  mTerm: Menu/ToMainMenu
+  mTermSecondary: 
+  PrimaryTermModifier: 0
+  SecondaryTermModifier: 0
+  TermPrefix: 
+  TermSuffix: 
+  LocalizeOnAwake: 1
+  IgnoreRTL: 0
+  MaxCharactersInRTL: 0
+  IgnoreNumbersInRTL: 1
+  CorrectAlignmentForRTL: 1
+  AddSpacesToJoinedLanguages: 0
+  AllowLocalizedParameters: 1
+  AllowParameters: 1
+  TranslatedObjects: []
+  LocalizeEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  AlwaysForceLocalize: 0
+  LocalizeCallBack:
+    Target: {fileID: 0}
+    MethodName: 
+  mGUI_ShowReferences: 0
+  mGUI_ShowTems: 1
+  mGUI_ShowCallback: 0
+  mLocalizeTarget: {fileID: 0}
+  mLocalizeTargetName: I2.Loc.LocalizeTarget_TextMeshPro_UGUI
 --- !u!1001 &5512498789279330283
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2348,7 +2489,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5025450141708611422}
   m_SourcePrefab: {fileID: 100100000, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
 --- !u!114 &5882944188573733442 stripped
 MonoBehaviour:
@@ -2361,6 +2505,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbe9ec7d39842470fbf8834544ab5ca4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hakaton.DialogueUI::Hakaton.DialogueUI.StitchedLinenButton
+--- !u!1 &6526307146827289558 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+  m_PrefabInstance: {fileID: 5512498789279330283}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &5025450141708611422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6526307146827289558}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344445a89b4f74a0e9a0a766903df87e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: I2.Localization::I2.Loc.Localize
+  mTerm: Menu/Continue
+  mTermSecondary: 
+  PrimaryTermModifier: 0
+  SecondaryTermModifier: 0
+  TermPrefix: 
+  TermSuffix: 
+  LocalizeOnAwake: 1
+  IgnoreRTL: 0
+  MaxCharactersInRTL: 0
+  IgnoreNumbersInRTL: 1
+  CorrectAlignmentForRTL: 1
+  AddSpacesToJoinedLanguages: 0
+  AllowLocalizedParameters: 1
+  AllowParameters: 1
+  TranslatedObjects: []
+  LocalizeEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  AlwaysForceLocalize: 0
+  LocalizeCallBack:
+    Target: {fileID: 0}
+    MethodName: 
+  mGUI_ShowReferences: 0
+  mGUI_ShowTems: 1
+  mGUI_ShowCallback: 0
+  mLocalizeTarget: {fileID: 0}
+  mLocalizeTargetName: I2.Loc.LocalizeTarget_TextMeshPro_UGUI
 --- !u!224 &7582578943453300830 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 2718748309310662581, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
@@ -3142,7 +3330,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5352890369821639428}
   m_SourcePrefab: {fileID: 100100000, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
 --- !u!224 &5623761440940734959 stripped
 RectTransform:
@@ -3160,6 +3351,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbe9ec7d39842470fbf8834544ab5ca4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hakaton.DialogueUI::Hakaton.DialogueUI.StitchedLinenButton
+--- !u!1 &9053149659560698471 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1590419056362011709, guid: 8db21cdeeeefc449f8197ba0eb77b77f, type: 3}
+  m_PrefabInstance: {fileID: 7760109057908170330}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &5352890369821639428
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9053149659560698471}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344445a89b4f74a0e9a0a766903df87e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: I2.Localization::I2.Loc.Localize
+  mTerm: Menu/QuitGame
+  mTermSecondary: 
+  PrimaryTermModifier: 0
+  SecondaryTermModifier: 0
+  TermPrefix: 
+  TermSuffix: 
+  LocalizeOnAwake: 1
+  IgnoreRTL: 0
+  MaxCharactersInRTL: 0
+  IgnoreNumbersInRTL: 1
+  CorrectAlignmentForRTL: 1
+  AddSpacesToJoinedLanguages: 0
+  AllowLocalizedParameters: 1
+  AllowParameters: 1
+  TranslatedObjects: []
+  LocalizeEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  AlwaysForceLocalize: 0
+  LocalizeCallBack:
+    Target: {fileID: 0}
+    MethodName: 
+  mGUI_ShowReferences: 0
+  mGUI_ShowTems: 1
+  mGUI_ShowCallback: 0
+  mLocalizeTarget: {fileID: 0}
+  mLocalizeTargetName: I2.Loc.LocalizeTarget_TextMeshPro_UGUI
 --- !u!1001 &8916849941878719112
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3283,8 +3518,55 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5774551446655698739, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4776346666553456003}
   m_SourcePrefab: {fileID: 100100000, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
+--- !u!1 &3142474830541309371 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5774551446655698739, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}
+  m_PrefabInstance: {fileID: 8916849941878719112}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4776346666553456003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3142474830541309371}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344445a89b4f74a0e9a0a766903df87e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: I2.Localization::I2.Loc.Localize
+  mTerm: Menu/Pause
+  mTermSecondary: 
+  PrimaryTermModifier: 0
+  SecondaryTermModifier: 0
+  TermPrefix: 
+  TermSuffix: 
+  LocalizeOnAwake: 1
+  IgnoreRTL: 0
+  MaxCharactersInRTL: 0
+  IgnoreNumbersInRTL: 1
+  CorrectAlignmentForRTL: 1
+  AddSpacesToJoinedLanguages: 0
+  AllowLocalizedParameters: 1
+  AllowParameters: 1
+  TranslatedObjects: []
+  LocalizeEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  AlwaysForceLocalize: 0
+  LocalizeCallBack:
+    Target: {fileID: 0}
+    MethodName: 
+  mGUI_ShowReferences: 0
+  mGUI_ShowTems: 1
+  mGUI_ShowCallback: 0
+  mLocalizeTarget: {fileID: 0}
+  mLocalizeTargetName: I2.Loc.LocalizeTarget_TextMeshPro_UGUI
 --- !u!224 &4728566802143493083 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 4188415493793872211, guid: 073c96fe4062d40d397df0cbda969fd7, type: 3}

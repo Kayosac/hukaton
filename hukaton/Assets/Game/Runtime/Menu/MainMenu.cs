@@ -2,6 +2,7 @@ using System.Collections;
 using Hakaton.Character;
 using Hakaton.DialogueUI;
 using Hakaton.Expeditions;
+using Hakaton.Localization;
 using UnityEngine;
 
 namespace Hakaton.Game
@@ -123,8 +124,10 @@ namespace Hakaton.Game
             // Nothing to replace and nothing to choose: the new game is the one already waiting behind the menu.
             if (!replaces && !canSkip && game.FreshStart) { StartPlaying(); return; }
             ShowHome(false);
-            dialog.Open("Начать новую игру?", replaces ? "Текущее сохранение будет заменено." : null, canSkip,
-                "Отмена", "Начать", StitchedLinenButton.Tone.Positive, BeginNewGame, () => ShowHome(true));
+            dialog.Open(Loc.T("Menu/NewGameQuestion", "Начать новую игру?"),
+                replaces ? Loc.T("Menu/SaveWillBeReplaced", "Текущее сохранение будет заменено.") : null, canSkip,
+                Loc.T("Menu/Cancel", "Отмена"), Loc.T("Menu/Start", "Начать"), StitchedLinenButton.Tone.Positive,
+                BeginNewGame, () => ShowHome(true));
         }
 
         void BeginNewGame(bool skipTutorial)
