@@ -11,7 +11,7 @@ namespace Hakaton.Expeditions
     /// E without ice: a warning like every creature attack (red «!!», the lid gapes, the body jerks, a growl), the bite
     /// (half hearts and a shove). Awake it hunts: hops after the player along the walkable ground (navmesh paths round
     /// obstacles), faster than a walk and slower than a sprint, pounces and bites again every
-    /// <see cref="HuntBiteEvery"/> seconds, keeps the trail for a few seconds when it loses sight. It gives up when the
+    /// <see cref="HuntBiteEvery"/> seconds, smells him within <see cref="ScentRange"/> even behind a wall and keeps the trail for a few seconds when it loses him. It gives up when the
     /// player outruns it (<see cref="GiveUpDistance"/>) or leaves its hunting ground (<see cref="HuntLeash"/> around
     /// where it appeared), hops home and plays chest again — on guard: then it springs at a player who comes close,
     /// E or not. Hits never scare it off. Killed by cards it pours out more than a plain chest of its tier; frozen by
@@ -60,6 +60,8 @@ namespace Hakaton.Expeditions
         public const float LoseTrailSeconds = 3.5f;
         /// <summary>On guard and shut, it springs at a player who comes this close (feet to feet), m.</summary>
         public const float AmbushRange = 2.3f;
+        /// <summary>Within this distance it finds the player without seeing him (behind a wall, round a tree), m.</summary>
+        public const float ScentRange = 8f;
         /// <summary>Hopping home, it turns back for a player seen this close, m.</summary>
         public const float ReaggroRange = 7f;
 
@@ -733,7 +735,9 @@ namespace Hakaton.Expeditions
             Vector3 feet = PlayerFeet();
             float distance = PlayerDistance();
             bool sees = Sees();
-            if (sees) { lastSeen = feet; unseenFor = 0; }
+            // Close by it smells the player even round a corner or behind a wall: the trail never goes cold there.
+            bool senses = sees || distance <= ScentRange;
+            if (senses) { lastSeen = feet; unseenFor = 0; }
             else unseenFor += Time.deltaTime;
 
             // Under the crows it forgets the player: it stays put snapping at the birds.
@@ -761,7 +765,7 @@ namespace Hakaton.Expeditions
             }
 
             if (hopping) { Hop(); return; }
-            Vector3 goal = sees ? feet : lastSeen;
+            Vector3 goal = senses ? feet : lastSeen;
             // Right by the player (or on the last spot it saw him), waiting for the jaws to be ready: it faces him,
             // jaws clacking, and edges round.
             if (Flat(goal - transform.position).magnitude < (sees ? 1.4f : .8f))
@@ -775,7 +779,7 @@ namespace Hakaton.Expeditions
             }
             float stride = HuntSpeed / HuntHops;
             // The last hop stops short of the player: it lands in front of him, not on him.
-            if (sees) stride = Mathf.Min(stride, Mathf.Max(.3f, Flat(goal - transform.position).magnitude - 1.2f));
+            if (senses) stride = Mathf.Min(stride, Mathf.Max(.3f, Flat(goal - transform.position).magnitude - 1.2f));
             BeginHop(Waypoint(goal), stride, 1 / HuntHops, world);
         }
 
