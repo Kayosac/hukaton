@@ -254,13 +254,17 @@ namespace Hakaton.Game
             lootBroughtHome = lootBroughtHome, godMet = godMet, goblinAfterGod = goblinAfterGod, finaleShown = finaleShown,
             trophyCardTaken = trophyCardTaken, displayFilled = displayFilled, wentFar = wentFar,
             anthillFound = expedition && expedition.Firsts != null && expedition.Firsts.anthillLineShown,
-            keepsakeHome = Hakaton.Expeditions.DungeonProgress.KeepsakeHome, strangerVisited = strangerVisited
+            keepsakeHome = Hakaton.Expeditions.DungeonProgress.KeepsakeHome, strangerVisited = strangerVisited,
+            strangerReturned = strangerReturned, queenSlain = queenSlain, hapayOpen = hapay && hapay.Open, hapaySold = hapaySold,
+            pitPrizeTaken = pitPrizeTaken
         };
         /// <summary>The side goal the player has now, under the main one (one at a time).</summary>
-        public SideGoal CurrentSideGoal => trade && trade.Session != null ? GoalChain.Side(CurrentGoal, GoalFactsNow()) : SideGoal.None;
+        /// <summary>The side goals in their own list now (all at once, any order; not tied to the main goal).</summary>
+        public System.Collections.Generic.List<SideGoal> CurrentSideGoals => trade && trade.Session != null
+            ? GoalChain.Sides(GoalFactsNow()) : new System.Collections.Generic.List<SideGoal>();
         // The goals chain's own facts (saved in GameSave.goals).
-        bool goblinCardBought, lootBroughtHome, goblinAfterGod, finaleShown, trophyCardTaken, displayFilled, wentFar;
-        SideGoal shownSide;
+        bool goblinCardBought, lootBroughtHome, goblinAfterGod, finaleShown, trophyCardTaken, displayFilled, wentFar, hapaySold, pitPrizeTaken;
+        int shownSides = -1;
         // The main goal on screen; a change is announced (sound, the line glowing, the banner of a revenue goal) once the
         // goals are in view. A loaded save takes its goal silently.
         MainGoal shownGoal;
@@ -434,6 +438,7 @@ namespace Hakaton.Game
             trade.AwayFromShop = () => InGodMountains;
             trade.ExpeditionRequested += TryDepartFromDoor;
             trade.DoorPrompt = () => finalePending && !finaleShown ? answerDoorPrompt : null;
+                hapay.Sold += NoteHapaySale;
             workshop.OutingCompleted += CompleteOuting;
             trade.Session.Changed += MarkDirty;
             workshop.Model.Changed += MarkDirty;
@@ -470,6 +475,7 @@ namespace Hakaton.Game
                     if (preserveInvalidSave) warning = preservationError;
                 }
             }
+            Hakaton.Expeditions.DungeonProgress.PitPrizeTaken += NotePitPrize;
             LoadedFromSave = loaded;
             SetPhase(GamePhase.Shop);
             // A new game (no save): the cave prologue, then the goblin partner on the counter.
@@ -521,7 +527,7 @@ namespace Hakaton.Game
             if (player && player.stamina) player.stamina.Upgrade.Changed -= MarkDirty;
             if (expedition && expedition.vitals) expedition.vitals.Upgrade.Changed -= MarkDirty;
             if (specialItems) specialItems.Inventory.Changed -= MarkDirty;
-            if (hapay) hapay.Market.Changed -= MarkDirty;
+            if (hapay) { hapay.Market.Changed -= MarkDirty; hapay.Sold -= NoteHapaySale; }
             if (lecture) lecture.Finished -= OnLectureFinished;
             if (guides) guides.Progress.Changed -= MarkDirty;
             if (Popups) Popups.Changed -= MarkDirty;
@@ -547,6 +553,7 @@ namespace Hakaton.Game
         void SyncPoolStage()
         {
             if (workshop && workshop.Model != null) workshop.Model.PoolStage = CardPool.StageOf(godMet, endlessVisited);
+            Hakaton.Expeditions.DungeonProgress.PitPrizeTaken -= NotePitPrize;
         }
         void LateUpdate()
         {
@@ -833,7 +840,7 @@ namespace Hakaton.Game
             if (previous != MainGoal.None)
                 for (var taken = previous; taken != goal && taken <= MainGoal.LastRevenue; taken++)
                 {
-                    string notice = GoalChain.TakenNotice(taken, GoalMarks);
+                    string notice = GoalChain.TakenNotice(taken, GoalMarks, trade.Session.GrossRevenue);
                     if (notice != null) goalNoticePending = notice;
                 }
             goalFanfarePending = goal != MainGoal.None || goalNoticePending != null;
@@ -853,16 +860,20 @@ namespace Hakaton.Game
         /// </summary>
         void TrackSideGoal()
         {
-            var side = CurrentSideGoal;
-            if (side == SideGoal.FullDisplay && trade.Session.DisplayCount >= trade.Session.Slots.Count) { displayFilled = true; dirty = true; }
-            if (!wentFar && Phase == GamePhase.Expedition && !InCave && !InGodMountains && expedition.DistanceFromCentre > farGoalMetres)
-            { wentFar = true; MarkDirty(); }
-            side = CurrentSideGoal;
-            if (side == shownSide) return;
-            var previous = shownSide;
-            shownSide = side;
-            if (previous != SideGoal.None && GoalChain.Done(previous, GoalFactsNow()) && progressCanvas.enabled && sfx) sfx.Play(goalCue);
+            if (!GoalGiven || tutorial.Active || InCave) return;
+            if (!displayFilled && trade.Session.Slots.Count > 0 && trade.Session.DisplayCount >= trade.Session.Slots.Count)
+            { displayFilled = true; dirty = true; }
+            var facts = GoalFactsNow();
+            int done = 0;
+            for (var goal = SideGoal.TrophyCard; goal <= SideGoal.PitPrize; goal++)
+                if (GoalChain.Done(goal, facts)) done++;
+            // A side goal done goes with the goal's sound (not when a save is loaded).
+            if (shownSides >= 0 && done > shownSides && progressCanvas.enabled && sfx) sfx.Play(goalCue);
+            shownSides = done;
         }
+        void NoteHapaySale(Hakaton.Hapay.HapayLot lot, int price) { if (!hapaySold) { hapaySold = true; MarkDirty(); } }
+        void NotePitPrize() { if (!pitPrizeTaken) { pitPrizeTaken = true; MarkDirty(); } }
+
 
         /// <summary>The goals are in view: the new main goal's sound and glow, and the notice of a revenue goal just taken.</summary>
         void AnnounceGoal(bool celebrating)
@@ -958,16 +969,19 @@ namespace Hakaton.Game
                 objectiveLabel.color = Time.unscaledTime < goalHighlightUntil ? goalCaptionColour : objectiveColour;
             }
             if (sideGoalLabel)
-                sideGoalLabel.text = goalListed ? GoalChain.SideLine(CurrentSideGoal, trade.Session.DisplayCount, trade.Session.Slots.Count,
-                    farGoalMetres, GoalFactsNow().anthillFound) : "";
+                sideGoalLabel.text = goalListed && !tutorial.Active ? GoalChain.SideBlock(GoalFactsNow(), trade.Session.DisplayCount,
+                    trade.Session.Slots.Count) : "";
             if (bagLabel)
             {
                 bagLabel.text = bag;
                 // Right under the last line shown: the main line's place, the side line's, or its own.
-                int slot = 1 + (goalListed ? 1 : 0) + (sideGoalLabel && sideGoalLabel.text.Length > 0 ? 1 : 0);
+                int sideLines = sideGoalLabel && sideGoalLabel.text.Length > 0 ? sideGoalLabel.text.Split('\n').Length : 0;
+                int slot = 1 + (goalListed ? 1 : 0) + (sideLines > 0 ? 1 : 0);
                 if (goalLineHomes != null && slot < goalLineHomes.Length)
                 {
-                    var place = goalLineHomes[Mathf.Min(slot, 3)] + (outing ? outingGoalsShift : Vector2.zero);
+                    // The side block may run to several lines: the bag goes under its last one.
+                    var step = goalLineHomes[2] - goalLineHomes[1];
+                    var place = goalLineHomes[Mathf.Min(slot, 3)] + step * Mathf.Max(0, sideLines - 1) + (outing ? outingGoalsShift : Vector2.zero);
                     if (bagLabel.rectTransform.anchoredPosition != place) bagLabel.rectTransform.anchoredPosition = place;
                 }
             }
@@ -1325,7 +1339,10 @@ namespace Hakaton.Game
                 case MainGoal.BringLoot: lootBroughtHome = true; break;
                 case MainGoal.MeetGod: MarkGodMet(); break;
                 case MainGoal.GoblinNews: goblinAfterGod = true; break;
-                case MainGoal.WorkShift: finaleShown = true; break;
+                case MainGoal.FindAnthill: if (expedition.Firsts != null) expedition.Firsts.anthillLineShown = true; break;
+                case MainGoal.AnthillDepth: Hakaton.Expeditions.DungeonProgress.NoteKeepsakeHome(); break;
+                case MainGoal.WorkShift: strangerReturned = true; Knock(); break;
+                case MainGoal.AnswerDoor: finalePending = false; finaleShown = true; break;
                 default:
                     if (!trade.Session.CompleteRevenueGoal(GoalChain.RevenueTarget(goal, GoalMarks))) return false;
                     break;
@@ -1370,7 +1387,7 @@ namespace Hakaton.Game
             nailFear = NailFear ? NailFear.Save() : null,
             goals = new GoalsSave { version = GoalsSave.Current, goblinCardBought = goblinCardBought, lootBroughtHome = lootBroughtHome,
                 goblinAfterGod = goblinAfterGod, finaleShown = finaleShown, trophyCardTaken = trophyCardTaken,
-                displayFilled = displayFilled, wentFar = wentFar }
+                displayFilled = displayFilled, wentFar = wentFar, hapaySold = hapaySold, pitPrizeTaken = pitPrizeTaken }
         };
         /// <summary>Items taken out of the game. Old saves still hold them in stock: they quietly drop out on load.</summary>
         static readonly string[] RetiredItems = { "common_find", "special_find", "blue_mushroom", "fire_seed", "ice_amber", "wind_feather" };
@@ -1481,3 +1498,5 @@ namespace Hakaton.Game
         }
     }
 }
+            hapaySold = goals.hapaySold;
+            pitPrizeTaken = goals.pitPrizeTaken;

@@ -37,14 +37,19 @@ namespace Hakaton.Game.Tests
             facts.revenue = 807;
             Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.SecondRevenue));
             facts.revenue = 808;
-            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.ThirdRevenue));
-            facts.revenue = 1615;
-            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.ThirdRevenue));
-            facts.revenue = 1616;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.FindAnthill));
+            facts.revenue = 5000;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.FindAnthill), "Revenue no longer leads past the story.");
+            facts.anthillFound = true;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.AnthillDepth));
+            facts.keepsakeHome = true;
             Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.WorkShift));
+            facts.strangerReturned = true;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.AnswerDoor));
             facts.finaleShown = true;
-            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.LastRevenue));
-            facts.revenue = 3231;
+            facts.revenue = 1615;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.ThirdRevenue), "1616 comes after the end of the demo.");
+            facts.revenue = 1616;
             Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.LastRevenue));
             facts.revenue = 3232;
             Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.None), "After the last goal the list is empty.");
@@ -58,14 +63,16 @@ namespace Hakaton.Game.Tests
             facts.goblinCardBought = true;
             facts.godMet = true;
             Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.FirstRevenue), "The god met early does not pass over 404.");
-            facts.revenue = 900;
+            facts.revenue = 500;
             Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.GoblinNews));
             facts.goblinAfterGod = true;
-            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.ThirdRevenue), "808 already taken: straight to 1616.");
-            facts.revenue = 2000;
-            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.WorkShift), "Past 1616 the end of the demo still waits.");
-            facts.revenue = 4000;
-            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.WorkShift), "The last revenue goal never passes over the end.");
+            facts.strangerVisited = true;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.FindAnthill), "808 passes with the stranger's visit too.");
+            facts.keepsakeHome = true;
+            Assert.That(GoalChain.Main(facts, Marks), Is.EqualTo(MainGoal.WorkShift), "The apron home: the anthill is behind.");
+            var older = Given(2000);
+            older.goblinCardBought = older.lootBroughtHome = older.godMet = older.goblinAfterGod = older.finaleShown = true;
+            Assert.That(GoalChain.Main(older, Marks), Is.EqualTo(MainGoal.LastRevenue), "The end shown: the story goals are behind.");
         }
 
         [Test]
@@ -91,12 +98,14 @@ namespace Hakaton.Game.Tests
         }
 
         [Test]
-        public void OnlyTheSecondAndTheLastRevenueGoalsHaveATakenNotice()
+        public void RevenueGoalsBut404HaveATakenNotice()
         {
-            Assert.That(GoalChain.TakenNotice(MainGoal.SecondRevenue, Marks), Is.EqualTo("Выручка 808 взята."));
-            Assert.That(GoalChain.TakenNotice(MainGoal.LastRevenue, Marks), Is.EqualTo("Выручка 3232 взята."));
+            Assert.That(GoalChain.TakenNotice(MainGoal.SecondRevenue, Marks, 808), Is.EqualTo("Выручка 808 взята."));
+            Assert.That(GoalChain.TakenNotice(MainGoal.SecondRevenue, Marks, 500), Is.Null, "Passed with the stranger: no revenue notice.");
+            Assert.That(GoalChain.TakenNotice(MainGoal.ThirdRevenue, Marks, 1616), Is.EqualTo("Выручка 1616 взята."));
+            Assert.That(GoalChain.TakenNotice(MainGoal.LastRevenue, Marks, 3232), Is.EqualTo("Выручка 3232 взята."));
             foreach (MainGoal goal in Enum.GetValues(typeof(MainGoal)))
-                if (goal != MainGoal.SecondRevenue && goal != MainGoal.LastRevenue)
+                if (goal != MainGoal.SecondRevenue && goal != MainGoal.ThirdRevenue && goal != MainGoal.LastRevenue)
                     Assert.That(GoalChain.TakenNotice(goal, Marks), Is.Null, goal.ToString());
         }
 
@@ -146,7 +155,7 @@ namespace Hakaton.Game.Tests
             Assert.That(GoalChain.FromOlderSave(null, 500, false, false, false, true).goblinAfterGod, Is.False);
             // An old save far along: the end of the demo still waits.
             var far = GoalChain.FromOlderSave(null, 2500, true, true, true, true);
-            Assert.That(MainOf(far, 2500, true), Is.EqualTo(MainGoal.WorkShift));
+            Assert.That(MainOf(far, 2500, true), Is.EqualTo(MainGoal.FindAnthill));
             Assert.That(far.version, Is.EqualTo(GoalsSave.Current));
         }
 
@@ -180,27 +189,22 @@ namespace Hakaton.Game.Tests
         }
 
         [Test]
-        public void SideGoalsComeOneAtATimeInTheirWindows()
+        public void SideGoalsAreAllListedAtOnceWhateverTheMainGoal()
         {
+            Assert.That(GoalChain.Sides(new GoalFacts()), Is.Empty, "None before the tutorial is behind.");
             var facts = Given();
-            Assert.That(GoalChain.Side(MainGoal.GoblinCard, facts), Is.EqualTo(SideGoal.None));
-            Assert.That(GoalChain.Side(MainGoal.BringLoot, facts), Is.EqualTo(SideGoal.TrophyCard));
-            Assert.That(GoalChain.Side(MainGoal.FirstRevenue, facts), Is.EqualTo(SideGoal.TrophyCard));
-            Assert.That(GoalChain.Side(MainGoal.MeetGod, facts), Is.EqualTo(SideGoal.None), "Not done by the end of its window: it just goes.");
-            Assert.That(GoalChain.Side(MainGoal.GoblinNews, facts), Is.EqualTo(SideGoal.None));
-            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FullDisplay), "The display first, the walk waits.");
-            facts.displayFilled = true;
-            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.GoFar));
-            Assert.That(GoalChain.Side(MainGoal.ThirdRevenue, facts), Is.EqualTo(SideGoal.GoFar));
-            facts.wentFar = true;
-            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FindAnthill), "The anthill already with 808.");
-            Assert.That(GoalChain.Side(MainGoal.ThirdRevenue, facts), Is.EqualTo(SideGoal.FindAnthill));
-            Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.FindAnthill));
-            Assert.That(GoalChain.Side(MainGoal.LastRevenue, facts), Is.EqualTo(SideGoal.None));
-            facts.anthillFound = true;
-            Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.FindAnthill), "found, but the depth not yet brought home");
+            Assert.That(GoalChain.Sides(facts), Is.EqualTo(new[] { SideGoal.TrophyCard, SideGoal.FullDisplay }), "From goal 1 on.");
+            facts.godMet = true;
+            Assert.That(GoalChain.Sides(facts), Is.EqualTo(new[] { SideGoal.TrophyCard, SideGoal.FullDisplay, SideGoal.PitPrize }),
+                "The crater with the endless world.");
+            facts.hapayOpen = true;
             facts.keepsakeHome = true;
-            Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.None));
+            Assert.That(GoalChain.Sides(facts), Is.EqualTo(new[] { SideGoal.TrophyCard, SideGoal.FullDisplay, SideGoal.QueenSlain,
+                SideGoal.HapaySale, SideGoal.PitPrize }), "The Queen after the apron, хаPAY with its account.");
+            facts.displayFilled = facts.queenSlain = true;
+            Assert.That(GoalChain.Sides(facts), Is.EqualTo(new[] { SideGoal.TrophyCard, SideGoal.HapaySale, SideGoal.PitPrize }), "Any order.");
+            facts.trophyCardTaken = facts.hapaySold = facts.pitPrizeTaken = true;
+            Assert.That(GoalChain.Sides(facts), Is.Empty);
         }
 
         [Test]
@@ -214,41 +218,30 @@ namespace Hakaton.Game.Tests
         }
 
         [Test]
-        public void AfterTheStrangerTheAnthillGoesFirst()
-        {
-            var facts = Given();
-            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FullDisplay));
-            facts.strangerVisited = true;
-            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FindAnthill), "the story waits on the anthill");
-            Assert.That(GoalChain.Side(MainGoal.GoblinNews, facts), Is.EqualTo(SideGoal.None), "only in its own window");
-            facts.keepsakeHome = true;
-            Assert.That(GoalChain.Side(MainGoal.SecondRevenue, facts), Is.EqualTo(SideGoal.FullDisplay), "then the others again");
-        }
-
-        [Test]
-        public void AWindowClosedWithoutTheGoalLetsTheNextOneIn()
-        {
-            var facts = Given();
-            // The display was never filled while 808 was the goal: with 1616 the walk is next.
-            Assert.That(GoalChain.Side(MainGoal.ThirdRevenue, facts), Is.EqualTo(SideGoal.GoFar));
-            // Never walked 250 m: past 1616 the anthill is next.
-            Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.FindAnthill));
-            // Done before its window: never shown.
-            facts.trophyCardTaken = true;
-            Assert.That(GoalChain.Side(MainGoal.BringLoot, facts), Is.EqualTo(SideGoal.None));
-            facts.keepsakeHome = true;
-            Assert.That(GoalChain.Side(MainGoal.WorkShift, facts), Is.EqualTo(SideGoal.None));
-        }
-
-        [Test]
         public void TheSideLinesAsThePlayerReadsThem()
         {
-            Assert.That(GoalChain.SideLine(SideGoal.TrophyCard, 0, 6, 250), Is.EqualTo("+ Добудь трофейную карту: 0/1"));
-            Assert.That(GoalChain.SideLine(SideGoal.FullDisplay, 4, 6, 250), Is.EqualTo("+ Заполни витрину: 4/6"));
-            Assert.That(GoalChain.SideLine(SideGoal.GoFar, 0, 6, 250), Is.EqualTo("+ Отойди от холма на 250 м"));
-            Assert.That(GoalChain.SideLine(SideGoal.FindAnthill, 0, 6, 250), Is.EqualTo("+ Найди Муравейник"));
-            Assert.That(GoalChain.SideLine(SideGoal.FindAnthill, 0, 6, 250, true), Is.EqualTo("+ Принеси добычу из глубины Муравейника"));
-            Assert.That(GoalChain.SideLine(SideGoal.None, 0, 6, 250), Is.Empty);
+            Assert.That(GoalChain.SideLine(SideGoal.TrophyCard, 0, 6), Is.EqualTo("+ Добудь трофейную карту: 0/1"));
+            Assert.That(GoalChain.SideLine(SideGoal.FullDisplay, 4, 6), Is.EqualTo("+ Заполни витрину: 4/6"));
+            Assert.That(GoalChain.SideLine(SideGoal.QueenSlain, 0, 6), Is.EqualTo("+ Убей Матку Муравейника"));
+            Assert.That(GoalChain.SideLine(SideGoal.HapaySale, 0, 6), Is.EqualTo("+ Продай вещь на хаPAY"));
+            Assert.That(GoalChain.SideLine(SideGoal.PitPrize, 0, 6), Is.EqualTo("+ Забери приз со дна кратера"));
+            Assert.That(GoalChain.SideLine(SideGoal.None, 0, 6), Is.Empty);
+            var facts = Given();
+            facts.trophyCardTaken = true;
+            Assert.That(GoalChain.SideBlock(facts, 4, 6), Is.EqualTo("Побочные:\n+ Заполни витрину: 4/6"));
+            facts.displayFilled = true;
+            Assert.That(GoalChain.SideBlock(facts, 6, 6), Is.Empty);
+            Assert.That(GoalChain.MainLine(MainGoal.FindAnthill, 0, Marks), Is.EqualTo("Найди Муравейник"));
+            Assert.That(GoalChain.MainLine(MainGoal.AnthillDepth, 0, Marks), Is.EqualTo("Принеси добычу из глубины Муравейника"));
+            Assert.That(GoalChain.MainLine(MainGoal.AnswerDoor, 0, Marks), Is.EqualTo("Открой дверь: кто-то стучит"));
+        }
+
+        [Test]
+        public void TheNewSideGoalsSurviveSaveAndLoad()
+        {
+            var record = new GoalsSave { version = GoalsSave.Current, hapaySold = true };
+            var copy = UnityEngine.JsonUtility.FromJson<GoalsSave>(UnityEngine.JsonUtility.ToJson(record));
+            Assert.That((copy.hapaySold, copy.pitPrizeTaken), Is.EqualTo((true, false)));
         }
 
         [Test]

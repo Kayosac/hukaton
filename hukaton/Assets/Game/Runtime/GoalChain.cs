@@ -16,29 +16,39 @@ namespace Hakaton.Game
         MeetGod = 4,
         /// <summary>«Загляни к гоблину: у него новинки» — the goblin called at least once after the god.</summary>
         GoblinNews = 5,
-        /// <summary>«Выручка: X/808».</summary>
+        /// <summary>«Выручка: X/808» — or the stranger has called (a slow trader meets him by outings first).</summary>
         SecondRevenue = 6,
-        /// <summary>«Выручка: X/1616».</summary>
-        ThirdRevenue = 7,
-        /// <summary>«Отработай смену до конца» — the end of the demo has been shown.</summary>
-        WorkShift = 8,
+        /// <summary>«Найди Муравейник» — come up to an anthill's mouth (or the apron already home).</summary>
+        FindAnthill = 7,
+        /// <summary>«Принеси добычу из глубины Муравейника» — the previous owner's apron from the prize chest has come home.</summary>
+        AnthillDepth = 8,
+        /// <summary>«Отработай смену до конца» — the stranger has come back at a shift's end.</summary>
+        WorkShift = 9,
+        /// <summary>«Открой дверь» — somebody knocks; done once the end of the demo has been shown.</summary>
+        AnswerDoor = 10,
+        /// <summary>«Выручка: X/1616» — after the end of the demo.</summary>
+        ThirdRevenue = 11,
         /// <summary>«Выручка: X/3232»; after it the goals list is empty.</summary>
-        LastRevenue = 9
+        LastRevenue = 12
     }
 
-    /// <summary>The side goal under the main one, one at a time (balance stage 6).</summary>
+    /// <summary>
+    /// The side goals: their own list under the main goal, all at once and in any order, not tied to the main chain. Each
+    /// shows from when it can be done (<see cref="GoalChain.Open"/>) until it is done.
+    /// </summary>
     public enum SideGoal
     {
         None = 0,
-        /// <summary>«+ Добудь трофейную карту: 0/1» — while the main goal is 2 or 3.</summary>
+        /// <summary>«+ Добудь трофейную карту» — after the tutorial.</summary>
         TrophyCard = 1,
-        /// <summary>«+ Заполни витрину: N/6» — while the main goal is 6.</summary>
+        /// <summary>«+ Заполни витрину: N/6» — after the tutorial.</summary>
         FullDisplay = 2,
-        /// <summary>«+ Отойди от холма на 250 м» — while the main goal is 6 or 7, after the display.</summary>
-        GoFar = 3,
-        /// <summary>«+ Найди Муравейник», then «+ Принеси добычу из глубины Муравейника» (the previous owner's apron in its
-        /// prize chest) — while the main goal is 6, 7 or 8, after the 250 m; first of all once the stranger has called.</summary>
-        FindAnthill = 4
+        /// <summary>«+ Убей Матку Муравейника» — once the apron is home (the large anthills with the Queen come after a prize chest).</summary>
+        QueenSlain = 3,
+        /// <summary>«+ Продай вещь на хаPAY» — once the хаPAY account is open.</summary>
+        HapaySale = 4,
+        /// <summary>«+ Забери приз со дна кратера» — once the endless world is open (the god met).</summary>
+        PitPrize = 5
     }
 
     /// <summary>The revenue marks of the chain. The first is the shop's <see cref="GameLoop.revenueGoal"/>.</summary>
@@ -60,8 +70,10 @@ namespace Hakaton.Game
         public bool trophyCardTaken, displayFilled, wentFar, anthillFound;
         /// <summary>The previous owner's apron from the anthill's prize chest has come home (DungeonProgress.KeepsakeHome).</summary>
         public bool keepsakeHome;
-        /// <summary>The stranger has called once: the anthill goes before the other side goals.</summary>
-        public bool strangerVisited;
+        /// <summary>The stranger has called once / has come back.</summary>
+        public bool strangerVisited, strangerReturned;
+        /// <summary>Side goals: an anthill's Queen slain, a sale on хаPAY (and its account open), a crater pit's prize taken.</summary>
+        public bool queenSlain, hapayOpen, hapaySold, pitPrizeTaken;
     }
 
     /// <summary>The goals' own record in the save. Null in saves from before balance stage 6 (see <see cref="GoalChain.FromOlderSave"/>).</summary>
@@ -72,6 +84,8 @@ namespace Hakaton.Game
         public int version;
         public bool goblinCardBought, lootBroughtHome, goblinAfterGod, finaleShown;
         public bool trophyCardTaken, displayFilled, wentFar;
+        /// <summary>Side goals since 05.12.2026 (false in older saves).</summary>
+        public bool hapaySold, pitPrizeTaken;
         public const int Current = 1;
     }
 
@@ -87,8 +101,11 @@ namespace Hakaton.Game
         public const string GoblinNewsLine = "Загляни к гоблину: у него новинки";
         public const string WorkShiftLine = "Отработай смену до конца";
         public const string TrophyCardLine = "+ Добудь трофейную карту: 0/1";
-        public const string FindAnthillLine = "+ Найди Муравейник";
-        public const string AnthillDepthLine = "+ Принеси добычу из глубины Муравейника";
+        public const string FindAnthillLine = "Найди Муравейник";
+        public const string AnthillDepthLine = "Принеси добычу из глубины Муравейника";
+        public const string AnswerDoorLine = "Открой дверь: кто-то стучит";
+        /// <summary>The heading over the side goals' list.</summary>
+        public const string SideHeading = "Побочные:";
 
         /// <summary>Is this goal done?</summary>
         public static bool Done(MainGoal goal, in GoalFacts facts, GoalMarks marks)
@@ -100,9 +117,12 @@ namespace Hakaton.Game
                 case MainGoal.FirstRevenue: return facts.revenue >= marks.first;
                 case MainGoal.MeetGod: return facts.godMet;
                 case MainGoal.GoblinNews: return facts.goblinAfterGod;
-                case MainGoal.SecondRevenue: return facts.revenue >= marks.second;
+                case MainGoal.SecondRevenue: return facts.revenue >= marks.second || facts.strangerVisited || facts.finaleShown;
+                case MainGoal.FindAnthill: return facts.anthillFound || facts.keepsakeHome || facts.finaleShown;
+                case MainGoal.AnthillDepth: return facts.keepsakeHome || facts.finaleShown;
+                case MainGoal.WorkShift: return facts.strangerReturned || facts.finaleShown;
+                case MainGoal.AnswerDoor: return facts.finaleShown;
                 case MainGoal.ThirdRevenue: return facts.revenue >= marks.third;
-                case MainGoal.WorkShift: return facts.finaleShown;
                 case MainGoal.LastRevenue: return facts.revenue >= marks.last;
                 default: return true;
             }
@@ -133,18 +153,22 @@ namespace Hakaton.Game
                 case MainGoal.BringLoot: return BringLootLine;
                 case MainGoal.MeetGod: return MeetGodLine;
                 case MainGoal.GoblinNews: return GoblinNewsLine;
+                case MainGoal.FindAnthill: return FindAnthillLine;
+                case MainGoal.AnthillDepth: return AnthillDepthLine;
                 case MainGoal.WorkShift: return WorkShiftLine;
+                case MainGoal.AnswerDoor: return AnswerDoorLine;
                 case MainGoal.None: return "";
                 default: return "Выручка: " + revenue + "/" + RevenueTarget(goal, marks);
             }
         }
 
         /// <summary>
-        /// The notice when a revenue goal is taken: «Выручка 808 взята.» for the second and the last; null for the others (the
-        /// first has its own celebration, the third goes straight on to the next goal).
+        /// The notice when a revenue goal is taken: «Выручка 808 взята.» for the second, the third and the last, when the revenue
+        /// is really there (808 also passes with the stranger's visit); null for the others (the first has its own celebration).
         /// </summary>
-        public static string TakenNotice(MainGoal taken, GoalMarks marks) =>
-            taken == MainGoal.SecondRevenue || taken == MainGoal.LastRevenue ? "Выручка " + RevenueTarget(taken, marks) + " взята." : null;
+        public static string TakenNotice(MainGoal taken, GoalMarks marks, long revenue = long.MaxValue) =>
+            (taken == MainGoal.SecondRevenue || taken == MainGoal.ThirdRevenue || taken == MainGoal.LastRevenue)
+            && revenue >= RevenueTarget(taken, marks) ? "Выручка " + RevenueTarget(taken, marks) + " взята." : null;
 
         /// <summary>
         /// The goals' record for a save made before them (<paramref name="save"/> null or version 0), from what the save does
@@ -172,50 +196,63 @@ namespace Hakaton.Game
             {
                 case SideGoal.TrophyCard: return facts.trophyCardTaken;
                 case SideGoal.FullDisplay: return facts.displayFilled;
-                case SideGoal.GoFar: return facts.wentFar;
-                case SideGoal.FindAnthill: return facts.keepsakeHome;
+                case SideGoal.QueenSlain: return facts.queenSlain;
+                case SideGoal.HapaySale: return facts.hapaySold;
+                case SideGoal.PitPrize: return facts.pitPrizeTaken;
                 default: return true;
             }
         }
 
-        /// <summary>Is the side goal's window open while <paramref name="main"/> is the main goal?</summary>
-        public static bool InWindow(SideGoal goal, MainGoal main)
+        /// <summary>Can the side goal be done now (is it in the list)? From the end of the tutorial; the walk from the hill once
+        /// the endless world is open. Not tied to the main goal.</summary>
+        public static bool Open(SideGoal goal, in GoalFacts facts)
         {
+            if (!facts.given) return false;
             switch (goal)
             {
-                case SideGoal.TrophyCard: return main == MainGoal.BringLoot || main == MainGoal.FirstRevenue;
-                case SideGoal.FullDisplay: return main == MainGoal.SecondRevenue;
-                case SideGoal.GoFar: return main == MainGoal.SecondRevenue || main == MainGoal.ThirdRevenue;
-                case SideGoal.FindAnthill: return main == MainGoal.SecondRevenue || main == MainGoal.ThirdRevenue || main == MainGoal.WorkShift;
-                default: return false;
+                case SideGoal.QueenSlain: return facts.keepsakeHome || facts.queenSlain;
+                case SideGoal.HapaySale: return facts.hapayOpen || facts.hapaySold;
+                case SideGoal.PitPrize: return facts.godMet;
+                default: return true;
             }
         }
 
-        /// <summary>
-        /// The side goal shown under <paramref name="main"/>: the first, in order, whose window is open and that is not done
-        /// yet. One at a time: the next waits until the one before is done or its window has closed.
-        /// </summary>
-        public static SideGoal Side(MainGoal main, in GoalFacts facts)
+        /// <summary>The side goals in the list now: open and not done, in their order.</summary>
+        public static System.Collections.Generic.List<SideGoal> Sides(in GoalFacts facts)
         {
-            // After the stranger the anthill is what the story waits on: it goes first.
-            if (facts.strangerVisited && InWindow(SideGoal.FindAnthill, main) && !Done(SideGoal.FindAnthill, facts)) return SideGoal.FindAnthill;
-            for (var goal = SideGoal.TrophyCard; goal <= SideGoal.FindAnthill; goal++)
-                if (InWindow(goal, main) && !Done(goal, facts)) return goal;
-            return SideGoal.None;
+            var list = new System.Collections.Generic.List<SideGoal>();
+            for (var goal = SideGoal.TrophyCard; goal <= SideGoal.PitPrize; goal++)
+                if (Open(goal, facts) && !Done(goal, facts)) list.Add(goal);
+            return list;
         }
 
         /// <summary>The side line as the player reads it: <paramref name="display"/> of <paramref name="slots"/> places taken,
-        /// <paramref name="farMetres"/> to walk from the hill; the anthill's line once one has been found (<paramref name="anthillFound"/>).</summary>
-        public static string SideLine(SideGoal goal, int display, int slots, int farMetres, bool anthillFound = false)
+        /// <paramref name="farMetres"/> to walk from the hill.</summary>
+        public static string SideLine(SideGoal goal, int display, int slots)
         {
             switch (goal)
             {
                 case SideGoal.TrophyCard: return TrophyCardLine;
                 case SideGoal.FullDisplay: return "+ Заполни витрину: " + display + "/" + slots;
-                case SideGoal.GoFar: return "+ Отойди от холма на " + farMetres + " м";
-                case SideGoal.FindAnthill: return anthillFound ? AnthillDepthLine : FindAnthillLine;
+                case SideGoal.QueenSlain: return QueenLine;
+                case SideGoal.HapaySale: return HapayLine;
+                case SideGoal.PitPrize: return PitLine;
                 default: return "";
             }
+        }
+
+        public const string QueenLine = "+ Убей Матку Муравейника";
+        public const string HapayLine = "+ Продай вещь на хаPAY";
+        public const string PitLine = "+ Забери приз со дна кратера";
+
+        /// <summary>The side goals' block: the heading and a line each; empty when there are none.</summary>
+        public static string SideBlock(in GoalFacts facts, int display, int slots)
+        {
+            var sides = Sides(facts);
+            if (sides.Count == 0) return "";
+            var text = new System.Text.StringBuilder(SideHeading);
+            foreach (var goal in sides) text.Append('\n').Append(SideLine(goal, display, slots));
+            return text.ToString();
         }
 
         /// <summary>An older save with this much revenue is past goals 1 and 2.</summary>

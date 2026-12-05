@@ -44,6 +44,11 @@ namespace Hakaton.Expeditions
         /// <summary>A new outing: a prize chest may pour the keepsake out again (if it has not reached home).</summary>
         public static void NewOuting() => keepsakeOut = false;
 
+        /// <summary>A crater pit's prize has just been taken (the game notes the side goal).</summary>
+        public static event Action PitPrizeTaken;
+
+        public static void NotePitPrizeTaken() => PitPrizeTaken?.Invoke();
+
         /// <summary>The keepsake has been brought home: no prize chest pours it out any more.</summary>
         public static void NoteKeepsakeHome()
         {

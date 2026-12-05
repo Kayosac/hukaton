@@ -190,6 +190,7 @@ namespace Hakaton.WorldAssembly.Unity
             if (!Sprung && (!prize || prize.Taken))
             {
                 Sprung = true;
+                if (prize) DungeonProgress.NotePitPrizeTaken();
                 Spring();
             }
             if (Twist == PitTwist.Elements) PulseGlyphs();
