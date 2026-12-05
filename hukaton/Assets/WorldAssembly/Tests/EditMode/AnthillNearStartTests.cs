@@ -25,20 +25,26 @@ namespace Hakaton.WorldAssembly.Tests
         }
 
         [Test]
-        public void UntilTheFirstIsFoundTheyStandThickJustPastTheStart()
+        public void TheLongerTheSearchTheThickerTheyStand()
         {
-            var go = new GameObject("first anthill");
-            try
+            var plain = new WorldRules();
+            Assert.That(plain.HuntChanceAt(-1), Is.EqualTo(plain.NearDungeonChance), "no search: the world's own chance");
+            Assert.That(plain.HuntChanceAt(0), Is.EqualTo(plain.NearDungeonChance), "a quick player searches as usual");
+            double before = 0, coveredBefore = 0;
+            for (int outing = 0; outing < plain.HuntDungeonChance.Length + 1; outing++)
             {
-                var streamer = go.AddComponent<WorldStreamer>();
-                var rules = new WorldRules();
-                Assert.That(streamer.firstAnthillChance, Is.GreaterThan(rules.NearDungeonChance), "the first time is an exception");
-                rules.NearDungeonChance = streamer.firstAnthillChance;
-                var (covered, worst) = Survey(rules, "until the first is found");
-                Assert.That(covered, Is.GreaterThanOrEqualTo(.95), "nearly every direction out of the start has an anthill within reach");
-                Assert.That(worst, Is.GreaterThanOrEqualTo(6));
+                double chance = plain.HuntChanceAt(outing);
+                Assert.That(chance, Is.GreaterThanOrEqualTo(before), "never thinner as the search goes on");
+                before = chance;
+                var rules = new WorldRules { NearDungeonChance = chance };
+                var (covered, _) = Survey(rules, $"search outing {outing + 1} (chance {chance:0.00})");
+                Assert.That(covered, Is.GreaterThanOrEqualTo(coveredBefore - .03));
+                coveredBefore = covered;
             }
-            finally { UnityEngine.Object.DestroyImmediate(go); }
+            var last = new WorldRules { NearDungeonChance = plain.HuntChanceAt(99) };
+            var (coveredLast, worstLast) = Survey(last, "a long search");
+            Assert.That(coveredLast, Is.GreaterThanOrEqualTo(.97), "in the end nearly every direction out of the start has an anthill within reach");
+            Assert.That(worstLast, Is.GreaterThanOrEqualTo(7));
         }
 
         static (double covered, int worst) Survey(WorldRules rules, string what)

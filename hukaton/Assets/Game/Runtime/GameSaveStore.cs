@@ -43,6 +43,9 @@ namespace Hakaton.Game
         /// <summary>Outings made (the workshop's journeys) when the god was met, and at the stranger's first visit: the slow
         /// player's way to the stranger and to the end. -1: not yet, or an older save (counted from its load).</summary>
         public int journeysAtGod = -1, journeysAtStranger = -1;
+        /// <summary>Outings made when the story first sent the player off to find an anthill (the search thickens the
+        /// anthills outing by outing until the apron is home). -1: not yet, or an older save (counted from its next outing).</summary>
+        public int journeysAtHunt = -1;
         /// <summary>An anthill's Queen has been slain (the ant compass is on the goblin's table). False in older saves.</summary>
         public bool queenSlain;
         /// <summary>An anthill's prize chest has been opened (from now on an anthill may be the large one, with the Queen).

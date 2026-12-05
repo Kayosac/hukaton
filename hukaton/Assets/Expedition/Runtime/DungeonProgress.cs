@@ -27,6 +27,13 @@ namespace Hakaton.Expeditions
 
         static bool keepsakeOut;
 
+        /// <summary>
+        /// While the story sends the player to an anthill (until the apron is home): which outing of that search this is,
+        /// counted from 0 at the first; -1 when it does not. The game sets it before each outing; the world stands the
+        /// anthills thicker past the calm start the longer the search goes (WorldRules.HuntDungeonChance).
+        /// </summary>
+        public static int HuntOuting { get; set; } = -1;
+
         /// <summary>A prize chest opened now pours out the keepsake.</summary>
         public static bool KeepsakeDue => !KeepsakeHome && !keepsakeOut;
 
@@ -36,6 +43,7 @@ namespace Hakaton.Expeditions
             AnthillPrizeOpened = anthillPrizeOpened;
             KeepsakeHome = keepsakeHome;
             keepsakeOut = false;
+            HuntOuting = -1;
         }
 
         /// <summary>A prize chest has poured the keepsake out: not again this outing.</summary>

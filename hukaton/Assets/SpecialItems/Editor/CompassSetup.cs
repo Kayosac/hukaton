@@ -30,13 +30,13 @@ static class CompassSetup
         item.id = "ant_compass";
         item.displayName = "Компас-муравей";
         item.price = 800;
-        item.unlock = SpecialItemUnlock.AfterQueen;
+        item.unlock = SpecialItemUnlock.AfterAnthill;
         item.use = SpecialItemUse.AlongsideCards;
         item.tableSprite = icon;
         item.menuIcon = icon;
         item.introduction = new[]
         {
-            "Слышал, ты Матку завалил. Уважаю. А у меня тут кое-что с её стола.",
+            "Говорят, ты под холм лазил. Держи, это у муравьёв со стола.",
             "Компас. Только вместо стрелки — муравей. Живой. Не трогай его пальцем.",
             "Он всегда тянется к своим: наверху — к муравейнику, внизу — к их заначкам.",
         };

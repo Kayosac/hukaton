@@ -168,9 +168,10 @@ namespace Hakaton.Game
         [Tooltip("Once the goblin has had his word after the stranger and gone: the end of the demo, once per game (ScreenFade " +
                  "title with titleCue). The game goes on after it.")]
         public string finaleTitle = "Конец демо";
-        public string finaleCaption = "Спасибо за игру · лавка остаётся открытой";
-        [Tooltip("The hook under the title, above the caption.")]
-        public string finaleHook = "Delmon так и не вернулся. Пока.";
+        // Not serialized: the scene once kept an older caption (Kayosac picked the new lines, 2026-12-05).
+        [NonSerialized] public string finaleCaption = "Спасибо за игру";
+        /// <summary>The hook under the title, above the caption.</summary>
+        [NonSerialized] public string finaleHook = "Он ещё постучит.";
         [Tooltip("The end card stays at least this long, then until any key or click.")]
         [Min(.5f)] public float finaleSeconds = 4;
         public string finalePrompt = "Нажми любую клавишу";
@@ -344,6 +345,9 @@ namespace Hakaton.Game
         // the god and at the first visit (saved; -1: not yet).
         bool strangerReturned, strangerReturnSent, goblinAfterReturn;
         int journeysAtGod = -1, journeysAtStranger = -1;
+        // Outings made (the workshop's journeys) when the story first sent the player off to find an anthill (saved; -1: not yet).
+        int journeysAtHunt = -1;
+        KeepsakeShow keepsakeShow;
         string lastAside;
         // The old chance's count of shifts (saved as it was, so older saves keep it; no longer used).
         int strangerChances;
@@ -423,8 +427,10 @@ namespace Hakaton.Game
                     || unlock == SpecialItemUnlock.AfterGod && godMet && !godLectureRunning
                     // The goblin's word after the stranger ends with «загляни ко мне…»: the хаPAY account opens then.
                     || unlock == SpecialItemUnlock.AfterStranger && strangerVisited && !strangerGoblinDue && !strangerLectureRunning
-                    // The first slain Queen: the ant compass lies on the goblin's table from the next visit.
-                    || unlock == SpecialItemUnlock.AfterQueen && queenSlain;
+                    // The apron home from the first anthill (once the goblin has had his word about it), or a slain Queen:
+                    // the ant compass lies on the goblin's table from then on.
+                    || unlock == SpecialItemUnlock.AfterAnthill
+                        && (Hakaton.Expeditions.DungeonProgress.KeepsakeHome && !keepsakeLectureRunning || queenSlain);
                 if (expedition) expedition.CreatureDied += NoteSlain;
                 cardShop.SpecialItems = specialItems;
                 if (services.computer) services.computer.SpecialItems = specialItems;
@@ -1165,9 +1171,33 @@ namespace Hakaton.Game
             yield return fade.FadeTo(0, .6f);
         }
 
+        /// <summary>
+        /// The outing about to start in the search for the anthill (goals «Найди Муравейник» and «Принеси добычу из
+        /// глубины», until the apron is home), counted from 0: the world stands the anthills thicker the longer the search
+        /// goes (DungeonProgress.HuntOuting, WorldRules.HuntDungeonChance); -1 outside it.
+        /// </summary>
+        public int HuntOutingNow
+        {
+            get
+            {
+                var goal = CurrentGoal;
+                bool hunting = !Hakaton.Expeditions.DungeonProgress.KeepsakeHome && (goal == MainGoal.FindAnthill || goal == MainGoal.AnthillDepth);
+                if (!hunting) return -1;
+                return journeysAtHunt < 0 ? 0 : Math.Max(0, Journeys - journeysAtHunt);
+            }
+        }
+
+        void NoteHuntOuting()
+        {
+            int outing = HuntOutingNow;
+            if (outing >= 0 && journeysAtHunt < 0) { journeysAtHunt = Journeys; dirty = true; }
+            Hakaton.Expeditions.DungeonProgress.HuntOuting = outing;
+        }
+
         public bool TryDepart()
         {
             if (!CanDepartNow(out var error)) { if (error != null) Notify(error); return false; }
+            NoteHuntOuting();
             // Capture the safe state before cards are shuffled or the world is changed.
             SaveNow();
             restoring = true;
@@ -1223,11 +1253,24 @@ namespace Hakaton.Game
             { noticeAfterLecture = notice; Notify(string.Empty, 0); }
             else if (keepsakeNow && !tutorial.Active && lecture && keepsakeLecture != null && keepsakeLecture.Length > 0
                 && (keepsakeLectureRunning = lecture.Play(keepsakeLecture, tutorial.goblin)))
-            { noticeAfterLecture = notice; Notify(string.Empty, 0); }
+            { noticeAfterLecture = notice; Notify(string.Empty, 0); ShowKeepsake(); }
             // The first loot brought home: what to do with it is a lesson card, once per game.
             else if (!(kept > 0 && !defeated && Tips.ShowOnce("loot-home", notice))) Notify(notice, 8);
             dirty = true;
         }
+
+        /// <summary>While the goblin talks about the apron, it comes up out of the player into his hands, then back into the bag.</summary>
+        void ShowKeepsake()
+        {
+            var item = trade && trade.lootCatalog ? trade.lootCatalog.Find(KeepsakeId) : null;
+            if (!item || !item.icon) return;
+            if (!keepsakeShow) keepsakeShow = gameObject.AddComponent<KeepsakeShow>();
+            var holder = tutorial.goblin && tutorial.goblin.face ? tutorial.goblin.face.transform : null;
+            keepsakeShow.Play(item.icon, holder, () => lecture.Line >= 0, () => keepsakeLectureRunning && lecture.Active);
+        }
+
+        /// <summary>The apron is up on the screen (flying or in the goblin's hands): tests.</summary>
+        public bool KeepsakeShowing => keepsakeShow && keepsakeShow.Showing;
 
         void OnLectureFinished()
         {
@@ -1405,6 +1448,7 @@ namespace Hakaton.Game
             keepsakeHome = Hakaton.Expeditions.DungeonProgress.KeepsakeHome,
             endlessVisited = endlessVisited, strangerVisited = strangerVisited, strangerChances = strangerChances,
             strangerReturned = strangerReturned, journeysAtGod = journeysAtGod, journeysAtStranger = journeysAtStranger,
+            journeysAtHunt = journeysAtHunt,
             specialItems = specialItems ? specialItems.Inventory.Save() : null,
             guides = guides ? guides.Progress.Save() : null,
             hapay = hapay ? hapay.Market.Save() : null,
@@ -1461,6 +1505,7 @@ namespace Hakaton.Game
             journeysAtGod = !godMet ? -1 : save.journeysAtGod >= 0 ? save.journeysAtGod : journeysNow;
             // A save without the record (older, or the stranger came before it was kept): counted as one outing since him.
             journeysAtStranger = !strangerVisited ? -1 : save.journeysAtStranger >= 0 ? save.journeysAtStranger : journeysNow - 1;
+            journeysAtHunt = save.journeysAtHunt;
             if (outingMap)
             {
                 outingMap.Restore(save.map);

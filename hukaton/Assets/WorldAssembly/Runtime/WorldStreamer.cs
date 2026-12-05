@@ -37,9 +37,6 @@ namespace Hakaton.WorldAssembly.Unity
         public int fixedSeed;
         [Tooltip("0: the world rules' own ring scale. Any other value: the rings stretched by this instead (tests use 1, the compact world, ring 0 at its full 64 m).")]
         public float ringScale;
-        [Tooltip("Until the first anthill has been come up to: the chance of one per fitting chunk just past the calm start " +
-                 "(WorldRules.NearDungeonChance otherwise), so the first is hard to miss.")]
-        [Range(0, 1)] public float firstAnthillChance = .2f;
 
         public WorldMap Map { get; private set; }
         public int Seed { get; private set; }
@@ -119,9 +116,9 @@ namespace Hakaton.WorldAssembly.Unity
             world = expedition;
             Seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, int.MaxValue);
             var rules = ringScale > 0 ? new WorldRules { RingScale = ringScale, RingZeroScale = ringScale == 1 ? 1 : new WorldRules().RingZeroScale } : new WorldRules();
-            // Until the player has come up to an anthill once, they stand thick just past the calm start: the first one
-            // is not missed (an exception for the first time only; after it the world's own chance holds).
-            if (world.Firsts != null && !world.Firsts.anthillLineShown) rules.NearDungeonChance = System.Math.Max(rules.NearDungeonChance, firstAnthillChance);
+            // While the story sends the player to an anthill (until the apron is home) they stand thicker past the calm
+            // start the longer the search goes (WorldRules.HuntDungeonChance); otherwise the world's own chance holds.
+            rules.NearDungeonChance = rules.HuntChanceAt(DungeonProgress.HuntOuting);
             Map = new WorldMap(Seed, rules);
             Active = true;
             world.finds.Clear();

@@ -172,7 +172,7 @@ namespace Hakaton.Game.Tests
             Assert.That(game.FinaleShown, Is.False, "The title waits for the player at the door.");
             yield return AnswerTheDoor(game);
             Assert.That(game.FinaleShown, Is.True, "«Конец демо» comes once the door is opened.");
-            Assert.That((game.finaleTitle, game.finaleCaption), Is.EqualTo(("Конец демо", "Спасибо за игру · лавка остаётся открытой")));
+            Assert.That((game.finaleTitle, game.finaleCaption), Is.EqualTo(("Конец демо", "Спасибо за игру")));
             yield return WaitFor(() => game.fade.titleGroup.alpha > .5f, 3);
             Assert.That(game.fade.title.text, Does.StartWith(game.finaleTitle).And.Contain(game.finaleHook).And.Contain(game.finaleCaption),
                 "The title, the hook and the thanks are on screen.");

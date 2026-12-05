@@ -15,8 +15,9 @@ namespace Hakaton.SpecialItems
         AfterGod,
         /// <summary>After the stranger at the end of a shift: once the goblin has had his word about him (the хаPAY account).</summary>
         AfterStranger,
-        /// <summary>Once the anthill's Queen has been slain for the first time (the ant compass).</summary>
-        AfterQueen
+        /// <summary>Once the first anthill's story point is past (the previous owner's apron is home and the goblin has had
+        /// his word about it), or a Queen has been slain: the ant compass.</summary>
+        AfterAnthill
     }
 
     /// <summary>How a special item sits with the cards while it is out.</summary>
