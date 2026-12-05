@@ -6,8 +6,9 @@ namespace Hakaton.Trading.Unity
     /// <summary>
     /// The shop's front door. Shut by default; swings open while a visitor walks through the doorway (in or out), stands
     /// a crack open while the map at the door is up (<see cref="Ajar"/>), opens a little wider when the player answers the
-    /// knock at the end of the demo (<see cref="Answering"/>). <see cref="Knock"/> rattles the shut leaf on the beats of
-    /// the knock sound, with dust off the frame and a small shake of the view.
+    /// knock at the end of the demo (<see cref="Answering"/>). While <see cref="KnockingWanted"/> somebody knocks from the
+    /// street in series of blows with short pauses: each blow is its own sound, rattles the shut leaf and shakes the view a
+    /// little; the first blow of a series shakes dust off the frame.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ShopDoor : MonoBehaviour
@@ -42,12 +43,22 @@ namespace Hakaton.Trading.Unity
         public SfxCue openCue;
         [Tooltip("Creeping a crack open (the map, the knock).")]
         public SfxCue creakCue;
+        [Tooltip("Opened slowly to the knock at the end of the demo.")]
+        public SfxCue answerCue;
         [Tooltip("The leaf comes to in its frame.")]
         public SfxCue closeCue;
 
         [Header("Knock")]
-        [Tooltip("Seconds into the knock sound at which each blow lands.")]
-        public float[] knockBeats = { .15f, .72f, 1.26f };
+        [Tooltip("One blow of a fist on the leaf (several clips: a different one each blow).")]
+        public SfxCue knockCue;
+        [Tooltip("Blows in one series (inclusive range).")]
+        public Vector2Int blowsPerSeries = new Vector2Int(3, 5);
+        [Tooltip("Seconds between blows of a series (range).")]
+        public Vector2 blowGap = new Vector2(.22f, .34f);
+        [Tooltip("Seconds of quiet between series (range).")]
+        public Vector2 seriesPause = new Vector2(1.3f, 2.4f);
+        [Tooltip("The volume of a blow: the softest and the hardest (the last of a series lands hardest).")]
+        public Vector2 blowVolume = new Vector2(.75f, 1f);
         [Tooltip("A blow kicks the shut leaf in its frame: degrees per second, and how it springs back.")]
         public float knockKick = 70;
         [Min(1)] public float rattleStiffness = 900;
@@ -68,11 +79,13 @@ namespace Hakaton.Trading.Unity
         public bool VisitorNear { get; private set; }
         /// <summary>The leaf's current hinge angle (without the rattle).</summary>
         public float Yaw => yaw;
-        public bool Knocking => knockAt >= 0;
+        public bool Knocking => KnockingWanted;
+        /// <summary>Somebody knocks from the street, series after series, until this is cleared.</summary>
+        public bool KnockingWanted { get; set; }
 
-        float yaw, yawVelocity, rattle, rattleVelocity, knockAt = -1, lastTarget;
+        float yaw, yawVelocity, rattle, rattleVelocity, nextBlowIn, lastTarget;
         bool closeDue;
-        int nextBeat;
+        int blowsLeft, blowIndex;
         Quaternion rest;
         bool ready;
 
@@ -118,6 +131,7 @@ namespace Hakaton.Trading.Unity
             closeDue = false;
             // Wider open from a crack (a visitor while the map is up) creaks again; narrowing to a crack is silent.
             if (target == openYaw) Play(openCue);
+            else if (target == answerYaw) Play(answerCue ? answerCue : creakCue);
             else if (wasClosed) Play(creakCue);
         }
 
@@ -144,35 +158,30 @@ namespace Hakaton.Trading.Unity
             return offset.sqrMagnitude <= visitorReach * visitorReach;
         }
 
-        /// <summary>A knock from the street: the leaf rattles on each blow of the knock sound (played by the caller).</summary>
-        public void Knock()
-        {
-            knockAt = 0;
-            nextBeat = 0;
-        }
-
         void TickKnock(float dt)
         {
-            if (knockAt < 0) return;
-            knockAt += dt;
-            while (knockBeats != null && nextBeat < knockBeats.Length && knockAt >= knockBeats[nextBeat])
-            {
-                nextBeat++;
-                Blow();
-            }
-            if (knockBeats == null || nextBeat >= knockBeats.Length) knockAt = -1;
+            if (!KnockingWanted || yaw < closedYaw - 3) { blowsLeft = 0; nextBlowIn = 0; return; }
+            nextBlowIn -= dt;
+            if (nextBlowIn > 0) return;
+            if (blowsLeft <= 0) { blowsLeft = Random.Range(blowsPerSeries.x, blowsPerSeries.y + 1); blowIndex = 0; }
+            blowsLeft--;
+            Blow(blowIndex++ == 0, blowsLeft == 0);
+            nextBlowIn = blowsLeft > 0 ? Random.Range(blowGap.x, blowGap.y) : Random.Range(seriesPause.x, seriesPause.y);
         }
 
-        void Blow()
+        void Blow(bool first, bool last)
         {
+            float strength = last ? 1 : Random.Range(0f, .75f);
+            if (sfx && knockCue)
+                sfx.Play(knockCue, hinge.position, Mathf.Lerp(blowVolume.x, blowVolume.y, strength), Random.Range(.96f, 1.04f));
             // Pushed in from the street: the shut leaf jumps against its frame and springs back.
-            rattleVelocity += knockKick * Mathf.Sign(closedYaw - openYaw);
-            if (knockDust)
+            rattleVelocity += knockKick * (.7f + .3f * strength) * Mathf.Sign(closedYaw - openYaw);
+            if (first && knockDust)
             {
                 var point = knockDustPoint ? knockDustPoint : transform;
                 VfxBurst.Spawn(knockDust, point.position, point.rotation, null, Color.white, knockDustScale);
             }
-            if (feel) feel.AddTrauma(knockTrauma);
+            if (feel) feel.AddTrauma(knockTrauma * (.6f + .4f * strength));
         }
 
         void Apply() => hinge.localRotation = Quaternion.Euler(0, yaw + rattle, 0) * rest;

@@ -165,7 +165,8 @@ namespace Hakaton.Game.Tests
             yield return ReadTheStranger(game, true);
             yield return HearTheGoblin(game);
             Assert.That(game.FinalePending, Is.True, "The knock: somebody waits at the door.");
-            Assert.That(game.door.Knocking, Is.True, "The leaf rattles under the knock.");
+            yield return WaitFor(() => game.door.Knocking, 1);
+            Assert.That(game.door.Knocking, Is.True, "Somebody knocks, series after series.");
             Assert.That(game.trade.DoorPrompt(), Is.EqualTo(game.answerDoorPrompt), "The door offers to open it.");
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.That(game.FinaleShown, Is.False, "The title waits for the player at the door.");

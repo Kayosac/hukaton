@@ -150,14 +150,13 @@ namespace Hakaton.Game
             "Дверь как дверь. Ходил через неё и будешь ходить.",
             "За работу, партнёр."
         };
-        [Tooltip("After the goblin's last word: a knock on the shop's door (2D cue, the leaf rattles) and this notice. It knocks " +
-                 "again until the player answers the door with E; then the door opens a little, the screen goes dark, the title.")]
-        public SfxCue knockCue;
+        [Tooltip("After the goblin's last word somebody knocks on the shop's door (ShopDoor: series of blows with short " +
+                 "pauses) and does not stop until the player answers the door with E; then the door opens a little, the end card.")]
         public string knockLine = "Кто-то стучит. С той стороны двери.";
         [Tooltip("Seconds the knock's notice stays up (plus one).")]
         [Min(0)] public float knockSeconds = 3;
-        [Tooltip("Seconds between knocks while nobody answers the door.")]
-        [Min(1)] public float knockRepeatSeconds = 9;
+        [Tooltip("Seconds between reminders of the knock's notice while nobody answers the door.")]
+        [Min(1)] public float knockLineEvery = 20;
         [Tooltip("The door's prompt while somebody knocks.")]
         public string answerDoorPrompt = "E  Открыть дверь";
         [Tooltip("Seconds the door stands opened to the knock before the screen goes dark.")]
@@ -727,22 +726,14 @@ namespace Hakaton.Game
         public static bool StrangerReturnDue(bool returned, bool keepsakeHome, int outingsSince) => !returned && keepsakeHome && outingsSince >= 1;
 
         /// <summary>
-        /// The goblin is gone after the stranger's second visit: a knock on the shop's door. It knocks again every
-        /// <see cref="knockRepeatSeconds"/> until the player answers the door (<see cref="AnswerTheKnock"/>).
+        /// The goblin is gone after the stranger's second visit: somebody knocks on the shop's door and goes on knocking
+        /// until the player answers the door (<see cref="KnockUntilAnswered"/>, <see cref="AnswerTheKnock"/>).
         /// </summary>
         void Knock()
         {
             if (finaleShown) return;
             finalePending = true;
-            KnockOnce();
-        }
-
-        void KnockOnce()
-        {
-            if (sfx && knockCue) sfx.Play(knockCue);
-            if (door) door.Knock();
-            if (!string.IsNullOrEmpty(knockLine)) Notify(knockLine, knockSeconds + 1);
-            finaleAt = Time.unscaledTime + knockRepeatSeconds;
+            finaleAt = 0;
         }
 
         /// <summary>
@@ -761,17 +752,20 @@ namespace Hakaton.Game
         }
 
         /// <summary>
-        /// Somebody knocks and waits: the knock comes again while the player stays in the shop with nothing on the screen.
-        /// The end of the demo comes only through the door (<see cref="AnswerTheKnock"/>), once per game.
+        /// Somebody knocks and waits: series of blows go on, without end, while the player is in the quiet shop (they hush
+        /// while a window, a talk or the pause is up). The notice reminds now and then. The end of the demo comes only
+        /// through the door (<see cref="AnswerTheKnock"/>), once per game.
         /// </summary>
         void KnockUntilAnswered()
         {
-            if (!finalePending) return;
-            if (finaleShown) { finalePending = false; return; }
-            if (answeringKnock || Time.unscaledTime < finaleAt) return;
-            if (Phase != GamePhase.Shop || trade.Session.IsOpen || trade.ViewTransitioning || services.IsOpen || LectureActive
-                || GamePause.Suspended || expedition.Returning || departing || fade && fade.Busy) return;
-            KnockOnce();
+            if (finaleShown) finalePending = false;
+            bool knocking = finalePending && !answeringKnock && Phase == GamePhase.Shop && !trade.Session.IsOpen
+                && !trade.ViewTransitioning && !services.IsOpen && !LectureActive && !GamePause.Suspended && !expedition.Returning
+                && !departing && !(fade && fade.Busy);
+            if (door) door.KnockingWanted = knocking;
+            if (!knocking || Time.unscaledTime < finaleAt) return;
+            if (!string.IsNullOrEmpty(knockLine)) Notify(knockLine, knockSeconds + 1);
+            finaleAt = Time.unscaledTime + knockLineEvery;
         }
 
         /// <summary>The door can be answered: the player stands in the quiet shop.</summary>
