@@ -19,8 +19,8 @@ namespace Hakaton.Game
         /// <summary>What the diamond points at; None hides it.</summary>
         public enum Target { None, DisplaySlot, Counter, Curtain, Rope, Goblin, Door }
 
-        /// <summary>World size of the diamond up close; further off it keeps about the size it has at <see cref="KeepSizeFrom"/>.</summary>
-        const float Size = .13f, KeepSizeFrom = 2.5f, Opacity = .8f;
+        /// <summary>World height of the diamond up close; further off it keeps about the size it has at <see cref="KeepSizeFrom"/>.</summary>
+        const float Size = .16f, KeepSizeFrom = 2.5f, Opacity = .92f;
         const float BobMetres = .02f, BobPeriod = 2.2f, FadeSpeed = 4;
         /// <summary>Over a display place / the counter / the rope's handle / the goblin's head.</summary>
         const float OverSlot = .22f, SlotOut = .32f, OverCounter = .3f, UnderGrip = .12f, OverGoblin = .22f;
@@ -31,6 +31,7 @@ namespace Hakaton.Game
         GameLoop loop;
         Transform marker, curtain, counter;
         SpriteRenderer sprite;
+        float baseScale = 1;
         float shown;
         Vector3 lastSpot;
         Collider grip;
@@ -97,7 +98,7 @@ namespace Hakaton.Game
                 marker.rotation = eye.transform.rotation;
                 far = Mathf.Max(1, Vector3.Distance(eye.transform.position, marker.position) / KeepSizeFrom);
             }
-            marker.localScale = Vector3.one * far;
+            marker.localScale = Vector3.one * (far * baseScale);
             sprite.color = new Color(1, 1, 1, Opacity * Mathf.SmoothStep(0, 1, shown));
         }
 
@@ -278,7 +279,10 @@ namespace Hakaton.Game
             var root = new GameObject("Shop marker");
             marker = root.transform;
             sprite = root.AddComponent<SpriteRenderer>();
-            sprite.sprite = DiamondSprite();
+            // The drawn diamond (Assets/Resources/ShopMarkerDiamond.png, in the style of the HUD's pips); a plain one if it is missing.
+            var drawn = Resources.Load<Sprite>("ShopMarkerDiamond");
+            sprite.sprite = drawn ? drawn : DiamondSprite();
+            baseScale = Size / Mathf.Max(.001f, sprite.sprite.bounds.size.y);
             var drawing = loop && loop.services && loop.services.goblin && loop.services.goblin.drawing ? loop.services.goblin.drawing.spriteRenderer : null;
             if (drawing && drawing.sharedMaterial) sprite.sharedMaterial = drawing.sharedMaterial;
             sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
