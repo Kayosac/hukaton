@@ -47,9 +47,20 @@ namespace Hakaton.Game.Tests
             Assert.That(map, Is.Not.Null);
             Assert.That(map.card, Is.Not.Null);
             yield return Frames(3);
+            var door = typeof(GameLoop).GetMethod("TryDepartFromDoor", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            // While the goblin's card is the goal the door stays shut: the chain must not run on past it.
+            Assert.That(game.CurrentGoal, Is.EqualTo(MainGoal.GoblinCard));
+            door.Invoke(game, null);
+            yield return null;
+            Assert.That(map.IsOpen, Is.False, "the goblin's card first");
+            var bought = game.Capture();
+            bought.goals.goblinCardBought = true;
+            Assert.That(game.Restore(bought), Is.True);
+            yield return Frames(2);
 
             // The door, before the revenue goal: the old apiary only.
-            typeof(GameLoop).GetMethod("TryDepartFromDoor", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(game, null);
+            door.Invoke(game, null);
             yield return null;
             Assert.That(map.IsOpen, Is.True, "the door opens the map");
             Assert.That(map.OpenedSites.Count, Is.EqualTo(1));

@@ -127,6 +127,15 @@ namespace Hakaton.Game.Tests
             yield return null;
             Assert.That((game.strangerRevenue, game.finaleRevenue), Is.EqualTo((808, 1616)));
             Assert.That(game.EndlessVisited, Is.False, "No endless outing is needed any more.");
+            // Not before the goblin's news after the god.
+            yield return OpenShift(game, 808);
+            yield return CloseShift(game, Closing.Player);
+            Assert.That((game.trade.Session.IsOpen, game.StrangerVisited), Is.EqualTo((false, false)), "Before the goblin's news: no stranger.");
+            var past = game.Capture();
+            past.godMet = true;
+            past.goals.goblinAfterGod = true;
+            Assert.That(game.Restore(past), Is.True);
+            yield return null;
             // The first visit: no end yet.
             yield return OpenShift(game, 808);
             yield return CloseShift(game, Closing.Player);
@@ -140,6 +149,16 @@ namespace Hakaton.Game.Tests
             Assert.That(game.trade.Session.IsOpen, Is.False, "Without the apron: no return.");
             Assert.That(game.StrangerReturned, Is.False);
             Hakaton.Expeditions.DungeonProgress.Restore(false, true);
+            Assert.That(game.OutingsSinceStranger, Is.Zero);
+            yield return OpenShift(game, 1616);
+            yield return CloseShift(game, Closing.Player);
+            Assert.That(game.StrangerReturned, Is.False, "The apron home but no outing since him: not yet.");
+            var later = game.Capture();
+            later.keepsakeHome = true;
+            later.journeysAtStranger = -1; // as if one outing since him
+            Assert.That(game.Restore(later), Is.True);
+            Assert.That(game.OutingsSinceStranger, Is.EqualTo(1));
+            yield return null;
             // The return: the end.
             yield return OpenShift(game, 1616, how == Closing.BulkBuyer);
             yield return CloseShift(game, how);

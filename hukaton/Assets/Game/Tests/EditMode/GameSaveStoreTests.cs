@@ -315,9 +315,10 @@ namespace Hakaton.Game.Tests
             Assert.That(GameLoop.StrangerFirstDue(false, 300, 808, true, 1, 2), Is.False);
             Assert.That(GameLoop.StrangerFirstDue(false, 300, 808, true, 2, 2), Is.True, "The slow trader's way.");
             Assert.That(GameLoop.StrangerFirstDue(true, 5000, 808, true, 9, 2), Is.False, "Once.");
-            Assert.That(GameLoop.StrangerReturnDue(false, false), Is.False, "Not before the apron is home from the anthill.");
-            Assert.That(GameLoop.StrangerReturnDue(false, true), Is.True);
-            Assert.That(GameLoop.StrangerReturnDue(true, true), Is.False, "Once.");
+            Assert.That(GameLoop.StrangerReturnDue(false, false, 5), Is.False, "Not before the apron is home from the anthill.");
+            Assert.That(GameLoop.StrangerReturnDue(false, true, 1), Is.True);
+            Assert.That(GameLoop.StrangerReturnDue(false, true, 0), Is.False, "Not at the very next shift after his first visit.");
+            Assert.That(GameLoop.StrangerReturnDue(true, true, 9), Is.False, "Once.");
             var older = JsonUtility.FromJson<GameSave>("{\"version\":1,\"coins\":0,\"strangerVisited\":true}");
             Assert.That((older.strangerReturned, older.journeysAtGod, older.journeysAtStranger), Is.EqualTo((false, -1, -1)),
                 "An older save has no record of the outings: they are counted from its load.");

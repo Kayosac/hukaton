@@ -204,6 +204,16 @@ namespace Hakaton.Game.Tests
         }
 
         [Test]
+        public void GoalsDoneInTheShopHoldTheDoor()
+        {
+            Assert.That(GameLoop.GoalHoldsDoor(MainGoal.GoblinCard), Is.Not.Null);
+            Assert.That(GameLoop.GoalHoldsDoor(MainGoal.GoblinNews), Is.Not.Null);
+            foreach (var free in new[] { MainGoal.None, MainGoal.BringLoot, MainGoal.FirstRevenue, MainGoal.MeetGod, MainGoal.SecondRevenue,
+                         MainGoal.ThirdRevenue, MainGoal.WorkShift, MainGoal.LastRevenue })
+                Assert.That(GameLoop.GoalHoldsDoor(free), Is.Null, free.ToString());
+        }
+
+        [Test]
         public void AfterTheStrangerTheAnthillGoesFirst()
         {
             var facts = Given();

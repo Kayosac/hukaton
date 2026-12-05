@@ -346,7 +346,7 @@ namespace Hakaton.Game
         /// <summary>Outings since the god was met (0 before).</summary>
         public int OutingsSinceGod => godMet && journeysAtGod >= 0 ? Math.Max(0, Journeys - journeysAtGod) : 0;
         /// <summary>Outings since the stranger's first visit (0 before).</summary>
-        public int OutingsSinceStranger => strangerVisited && journeysAtStranger >= 0 ? Math.Max(0, Journeys - journeysAtStranger) : 0;
+        public int OutingsSinceStranger => strangerVisited ? Math.Max(0, Journeys - journeysAtStranger) : 0;
         /// <summary>An outing into the endless world has come back (saved): the card pool's third stage.</summary>
         public bool EndlessVisited => endlessVisited;
         /// <summary>The end of the demo has been shown (saved): once per game.</summary>
@@ -638,6 +638,8 @@ namespace Hakaton.Game
             if (tutorial.Active || InCave || strangerLines == null || strangerLines.Length == 0) return null;
             if (!strangerVisited)
             {
+                // Not before the goblin's news after the god: the stranger comes after the goblin's part of the story.
+                if (!strangerForced && !goblinAfterGod) return null;
                 if (!strangerForced && !StrangerFirstDue(strangerVisited, trade.Session.GrossRevenue, strangerRevenue, godMet,
                         OutingsSinceGod, strangerOutingsAfterGod)) return null;
                 strangerForced = false;
@@ -648,7 +650,7 @@ namespace Hakaton.Game
             // Again, once: the end of the demo. Not while his first visit's word is still going on.
             if (strangerReturned || strangerGoblinDue || strangerLectureRunning || strangerReturnLines == null
                 || strangerReturnLines.Length == 0) return null;
-            if (!strangerForced && !StrangerReturnDue(strangerReturned, Hakaton.Expeditions.DungeonProgress.KeepsakeHome)) return null;
+            if (!strangerForced && !StrangerReturnDue(strangerReturned, Hakaton.Expeditions.DungeonProgress.KeepsakeHome, OutingsSinceStranger)) return null;
             strangerForced = false;
             strangerSent = true;
             strangerReturnSent = true;
@@ -694,8 +696,9 @@ namespace Hakaton.Game
             !visited && (revenue >= threshold || godMet && outingsSinceGod >= outings);
 
         /// <summary>Does the stranger come back (the end of the demo)? Not yet back, and the previous owner's apron brought
-        /// home from the anthill: the end waits until the player has seen the anthill's depth.</summary>
-        public static bool StrangerReturnDue(bool returned, bool keepsakeHome) => !returned && keepsakeHome;
+        /// home from the anthill, and at least one outing since his first visit (an apron brought before he came does not
+        /// bring him back at the very next shift): the end waits until the player has seen the anthill's depth.</summary>
+        public static bool StrangerReturnDue(bool returned, bool keepsakeHome, int outingsSince) => !returned && keepsakeHome && outingsSince >= 1;
 
         /// <summary>
         /// The goblin is gone after the stranger's second visit: a knock on the shop's door. It knocks again every
@@ -987,6 +990,9 @@ namespace Hakaton.Game
                 return;
             }
             if (!CanDepartNow(out var error)) { if (error != null) Notify(error); return; }
+            // A goal done in the shop holds the door: leaving would let the chain run on past it.
+            string held = GoalHoldsDoor(CurrentGoal);
+            if (held != null) { Notify(held, 4); return; }
             // The door opens the map. Before the revenue goal it holds only the ready-made location (the old apiary);
             // the god's «?» grows next to it with the goal, and the endless world once the god has been met.
             if (outingMap)
@@ -1009,7 +1015,19 @@ namespace Hakaton.Game
             StartCoroutine(DepartWithTransition());
         }
 
-        bool MapSiteUnlocked(OutingMap.Site site) => site.unlock == OutingMapUnlock.GodMeeting
+        /// <summary>
+        /// The notice when the main goal <paramref name="goal"/> is done inside the shop and so keeps the door shut (the
+        /// goblin's card, the goblin's news after the god); null when the door is free.
+        /// </summary>
+        public static string GoalHoldsDoor(MainGoal goal) =>
+            goal == MainGoal.GoblinCard ? "Сначала возьми карту у гоблина: дёрни верёвку в подсобке."
+            : goal == MainGoal.GoblinNews ? "Сначала загляни к гоблину: у него новинки."
+            : null;
+
+        /// <summary>While the god is the goal the map shows only his «?»: other trips would run the chain on past him.</summary>
+        bool MapSiteUnlocked(OutingMap.Site site) => (CurrentGoal != MainGoal.MeetGod || site.place == OutingPlace.God) && MapSiteOpen(site);
+
+        bool MapSiteOpen(OutingMap.Site site) => site.unlock == OutingMapUnlock.GodMeeting
             ? site.place == OutingPlace.God && godVisit && PlaceChoiceUnlocked && !godMet
             : expedition.HasPlace(site.place)
               && (site.unlock == OutingMapUnlock.Always || site.unlock == OutingMapUnlock.RevenueGoal && PlaceChoiceUnlocked
@@ -1399,7 +1417,8 @@ namespace Hakaton.Game
             strangerReturned = save.strangerReturned || save.strangerVisited && save.goals != null && save.goals.finaleShown;
             int journeysNow = save.cards != null ? save.cards.journeys : Journeys;
             journeysAtGod = !godMet ? -1 : save.journeysAtGod >= 0 ? save.journeysAtGod : journeysNow;
-            journeysAtStranger = !strangerVisited ? -1 : save.journeysAtStranger >= 0 ? save.journeysAtStranger : journeysNow;
+            // A save without the record (older, or the stranger came before it was kept): counted as one outing since him.
+            journeysAtStranger = !strangerVisited ? -1 : save.journeysAtStranger >= 0 ? save.journeysAtStranger : journeysNow - 1;
             if (outingMap)
             {
                 outingMap.Restore(save.map);
