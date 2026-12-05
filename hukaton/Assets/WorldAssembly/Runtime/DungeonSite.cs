@@ -411,6 +411,8 @@ namespace Hakaton.WorldAssembly.Unity
                             if (streamer.fire) streamer.fire.JoinThorns(thicket);
                         }
                         if (lockGo.TryGetComponent(out RubblePlug plug)) plug.Init(World, kit.debris, kit.collapseDust, kit.collapseCrash);
+                        // The creatures plan round it until it is opened.
+                        lockGo.AddComponent<StashLockNavigation>();
                     }
                 }
                 var end = stash.Cells[stash.Cells.Count - 1];
