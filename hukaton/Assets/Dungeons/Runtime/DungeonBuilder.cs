@@ -575,9 +575,16 @@ namespace Hakaton.Dungeons.Unity
             // agent's radius off them. The chambers were just placed and turned: the physics must see where their
             // colliders are now (transforms are not synced on their own).
             Physics.SyncTransforms();
+            // Underground the way keeps a narrower berth off the earth than the agent's own radius (the shell sheet
+            // below already keeps it off what bulges into a cell): at the agent's full radius the chambers' props and
+            // the earth together parted about a fifth of the ways through an anthill.
             var agent = NavMesh.GetSettingsByID(0);
+            float own = agent.agentRadius;
+            agent.agentRadius = Mathf.Min(own, BurrowRadius);
             var footprint = kit.Footprint;
             footprint.radius = agent.agentRadius;
+            // The props keep the clearance they had with the agent's own radius (the bodies are that wide).
+            footprint.margin += own - agent.agentRadius;
             var placed = new List<(ChamberTemplate kind, ChamberTemplate placed)>();
             foreach (var kv in Chambers)
                 if (kv.Value) placed.Add((Template(Plan.Rooms[kv.Key]), kv.Value));
@@ -589,8 +596,167 @@ namespace Hakaton.Dungeons.Unity
                 propSheets.Add(sheet);
                 sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = sheet, transform = placed[c].placed.transform.localToWorldMatrix, area = NotWalkable });
             }
-            navData = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0), sources, bounds, Vector3.zero, Quaternion.identity);
-            navigation = NavMesh.AddNavMeshData(navData);
+            // The earth shell (walls, corners, tunnel collars, wall roots, corridor dressing) bulges into the cells: what
+            // of it stands in a body's way is not walkable either, else the way runs along the cell's edge into the earth.
+            // Where that would part two open cells (a narrow doorway with a prop just inside), those cells go without it:
+            // a way that scrapes the earth beats no way at all.
+            int fixedSources = sources.Count;
+            var bare = new HashSet<Cell>();
+            for (int round = 0; ; round++)
+            {
+                var shell = ShellSheet(agent, bare);
+                if (shell)
+                {
+                    propSheets.Add(shell);
+                    sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = shell, transform = Built.localToWorldMatrix, area = NotWalkable });
+                }
+                navData = NavMeshBuilder.BuildNavMeshData(agent, sources, bounds, Vector3.zero, Quaternion.identity);
+                navigation = NavMesh.AddNavMeshData(navData);
+                if (!shell || round >= 3) break;
+                int before = bare.Count;
+                Parted(bare);
+                if (bare.Count == before) break;
+                // Again without the shell of the cells it parted.
+                navigation.Remove();
+                Kill(navData);
+                sources.RemoveRange(fixedSources, sources.Count - fixedSources);
+                propSheets.Remove(shell);
+                Kill(shell);
+            }
+            ShellBareCells = bare.Count;
+        }
+
+        /// <summary>How many cells were left without the shell sheet so as not to part the way (tests).</summary>
+        public int ShellBareCells { get; private set; }
+
+        /// <summary>Adds to <paramref name="bare"/> both cells of every open edge the navigation does not cross (from a step inside one to a step inside the other).</summary>
+        void Parted(HashSet<Cell> bare)
+        {
+            var path = new NavMeshPath();
+            foreach (var kv in Plan.Cells)
+                foreach (var d in Dirs.All)
+                {
+                    if (d != Dir.North && d != Dir.East || !Plan.IsOpen(kv.Key, d)) continue;
+                    var n = kv.Key.Step(d);
+                    if (!Plan.Cells.TryGetValue(n, out var ni) || bare.Contains(kv.Key) && bare.Contains(n)) continue;
+                    var o = DungeonGeometry.Offset(d);
+                    var a = DungeonGeometry.Center(kv.Key, kv.Value.Floor) + o * (S / 2 - 1);
+                    a.y = Plan.EdgeFloor(kv.Key, d);
+                    var b = DungeonGeometry.Center(n, ni.Floor) - o * (S / 2 - 1);
+                    b.y = Plan.EdgeFloor(n, d.Opposite());
+                    bool joined = NavMesh.SamplePosition(Built.TransformPoint(a), out var ha, 1.2f, NavMesh.AllAreas)
+                                  && NavMesh.SamplePosition(Built.TransformPoint(b), out var hb, 1.2f, NavMesh.AllAreas)
+                                  && NavMesh.CalculatePath(ha.position, hb.position, NavMesh.AllAreas, path)
+                                  && path.status == NavMeshPathStatus.PathComplete && Length(path.corners) < 6;
+                    if (joined) continue;
+                    bare.Add(kv.Key);
+                    bare.Add(n);
+                }
+            // Within a cell: its middle reaches a step inside each of its open sides.
+            foreach (var kv in Plan.Cells)
+            {
+                if (bare.Contains(kv.Key)) continue;
+                var centre = DungeonGeometry.Center(kv.Key, kv.Value.Floor);
+                if (kv.Value.Kind == CellKind.Ramp) centre.y += DungeonPlan.RampRise / 2;
+                if (!NavMesh.SamplePosition(Built.TransformPoint(centre), out var hc, 1f, NavMesh.AllAreas)) continue;
+                foreach (var d in Dirs.All)
+                {
+                    if (!Plan.IsOpen(kv.Key, d)) continue;
+                    var a = centre + DungeonGeometry.Offset(d) * (S / 2 - 1);
+                    a.y = Plan.EdgeFloor(kv.Key, d);
+                    bool joined = NavMesh.SamplePosition(Built.TransformPoint(a), out var ha, 1.2f, NavMesh.AllAreas)
+                                  && NavMesh.CalculatePath(hc.position, ha.position, NavMesh.AllAreas, path)
+                                  && path.status == NavMeshPathStatus.PathComplete && Length(path.corners) < 4.5f;
+                    if (joined) continue;
+                    bare.Add(kv.Key);
+                    break;
+                }
+            }
+        }
+
+        static float Length(Vector3[] corners)
+        {
+            float l = 0;
+            for (int i = 1; i < corners.Length; i++) l += Vector3.Distance(corners[i - 1], corners[i]);
+            return l;
+        }
+
+        /// <summary>The agent radius the dungeon's navigation keeps off what is in the way, m.</summary>
+        const float BurrowRadius = .35f;
+        /// <summary>Side of the grid the shell is read on, m.</summary>
+        const float ShellGrid = .25f;
+        /// <summary>A grid square is in the way when the shell reaches into this share of it round its middle.</summary>
+        const float ShellReach = .8f;
+        /// <summary>The part of a body's height that the shell is looked for in, over the floor, m: lower is a bump it steps over.</summary>
+        const float ShellLow = .3f, ShellHigh = 1.9f;
+        static readonly Collider[] shellHits = new Collider[24];
+
+        /// <summary>
+        /// Where the earth shell of the cells stands in a body's way, as one not-walkable sheet (in <see cref="Built"/>'s
+        /// frame) over the climb and under the height of the agent, like the chambers' props (<see cref="PropFootprint"/>):
+        /// the modules' meshes are not readable at runtime, so the physics is asked, a box per grid square of every cell
+        /// from <see cref="ShellLow"/> to <see cref="ShellHigh"/> over its floor (a ramp's floor follows its slope).
+        /// Anything under <see cref="Built"/> counts except the chambers' own props (their sheets do that, with walking
+        /// under and onto them) and loose bodies. Runs of squares along a row make one quad each.
+        /// </summary>
+        Mesh ShellSheet(NavMeshBuildSettings agent, HashSet<Cell> bare)
+        {
+            float sheet = (agent.agentClimb + agent.agentHeight) / 2;
+            var half = new Vector3(ShellGrid / 2 * ShellReach, (ShellHigh - ShellLow) / 2, ShellGrid / 2 * ShellReach);
+            int n = Mathf.RoundToInt(S / ShellGrid);
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            const int mask = ~(1 << 2);
+            foreach (var kv in Plan.Cells)
+            {
+                if (bare.Contains(kv.Key)) continue;
+                var info = kv.Value;
+                var centre = DungeonGeometry.Center(kv.Key, info.Floor);
+                bool ramp = info.Kind == CellKind.Ramp;
+                var up = ramp ? DungeonGeometry.Offset(info.RampUp) : Vector3.zero;
+                float FloorAt(float x, float z) => info.Floor + (ramp ? DungeonPlan.RampRise * (.5f + Vector3.Dot(new Vector3(x, 0, z), up) / S) : 0);
+                for (int i = 0; i < n; i++)
+                {
+                    float x0 = -S / 2 + i * ShellGrid, x1 = x0 + ShellGrid, x = x0 + ShellGrid / 2;
+                    int run = -1;
+                    for (int j = 0; j <= n; j++)
+                    {
+                        bool blocked = false;
+                        if (j < n)
+                        {
+                            float z = -S / 2 + (j + .5f) * ShellGrid;
+                            var at = Built.TransformPoint(centre + new Vector3(x, FloorAt(x, z) - info.Floor + (ShellLow + ShellHigh) / 2, z));
+                            int count = Physics.OverlapBoxNonAlloc(at, half, shellHits, Built.rotation, mask, QueryTriggerInteraction.Ignore);
+                            for (int h = 0; h < count && !blocked; h++) blocked = InTheWay(shellHits[h]);
+                        }
+                        if (blocked) { if (run < 0) run = j; continue; }
+                        if (run < 0) continue;
+                        float z0 = -S / 2 + run * ShellGrid, z1 = -S / 2 + j * ShellGrid;
+                        int v = vertices.Count;
+                        vertices.Add(centre + new Vector3(x0, FloorAt(x0, z0) - info.Floor + sheet, z0));
+                        vertices.Add(centre + new Vector3(x0, FloorAt(x0, z1) - info.Floor + sheet, z1));
+                        vertices.Add(centre + new Vector3(x1, FloorAt(x1, z1) - info.Floor + sheet, z1));
+                        vertices.Add(centre + new Vector3(x1, FloorAt(x1, z0) - info.Floor + sheet, z0));
+                        triangles.Add(v); triangles.Add(v + 1); triangles.Add(v + 2);
+                        triangles.Add(v); triangles.Add(v + 2); triangles.Add(v + 3);
+                        run = -1;
+                    }
+                }
+            }
+            if (vertices.Count == 0) return null;
+            var mesh = new Mesh { name = "Shell in the way", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        bool InTheWay(Collider col)
+        {
+            if (!col || col.isTrigger || !col.enabled) return false;
+            if (col.attachedRigidbody && !col.attachedRigidbody.isKinematic) return false;
+            if (!col.transform.IsChildOf(Built)) return false;
+            return !col.GetComponentInParent<ChamberTemplate>();
         }
     }
 }
