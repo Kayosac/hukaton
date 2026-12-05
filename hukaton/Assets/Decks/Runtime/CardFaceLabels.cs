@@ -43,7 +43,10 @@ namespace Hakaton.Decks.Unity
                 label.textWrappingMode = line.kind == CardFaceLine.Kind.Rules || line.kind == CardFaceLine.Kind.Title
                     ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
                 label.color = ink;
-                label.text = line.kind == CardFaceLine.Kind.Title ? (title ?? string.Empty).ToUpperInvariant() : line.text;
+                // In the current language before fitting: a translation is longer or shorter than the printed Russian.
+                label.text = line.kind == CardFaceLine.Kind.Title
+                    ? Hakaton.Localization.Loc.Auto(title ?? string.Empty).ToUpperInvariant()
+                    : Hakaton.Localization.Loc.Auto(line.text);
                 FitToPrintArea(label, line.fontSize);
             }
         }
@@ -75,6 +78,14 @@ namespace Hakaton.Decks.Unity
                 var glyph = info.characterInfo[i];
                 if (glyph.isVisible && (glyph.bottomLeft.x < area.xMin || glyph.topRight.x > area.xMax ||
                                        glyph.bottomLeft.y < area.yMin || glyph.topRight.y > area.yMax))
+                    return false;
+            }
+            // A word broken across two lines («STRIK / E») does not fit either: smaller type instead.
+            for (int l = 1; l < info.lineCount; l++)
+            {
+                int first = info.lineInfo[l].firstCharacterIndex;
+                if (first <= 0 || first >= info.characterCount) continue;
+                if (char.IsLetterOrDigit(info.characterInfo[first - 1].character) && char.IsLetterOrDigit(info.characterInfo[first].character))
                     return false;
             }
             return true;
