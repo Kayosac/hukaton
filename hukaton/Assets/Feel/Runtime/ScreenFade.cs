@@ -242,6 +242,7 @@ namespace Hakaton.Feel
             title.text = heading + (string.IsNullOrEmpty(caption) ? "" : "\n<size=" + captionPercent + "%>" + caption + "</size>");
             string subtitleText = subtitle ? subtitle.text : null;
             float subtitleAlpha = subtitle ? subtitle.alpha : 1;
+            Vector3 subtitlePlace = subtitle ? subtitle.rectTransform.position : Vector3.zero;
             if (subtitle) subtitle.text = "";
             var rect = (RectTransform)titleGroup.transform;
             Vector2 basePosition = rect.anchoredPosition;
@@ -264,6 +265,14 @@ namespace Hakaton.Feel
                 {
                     if (subtitle)
                     {
+                        if (subtitle.text.Length == 0)
+                        {
+                            // Under the whole card (the heading and its caption lines), not across them.
+                            title.ForceMeshUpdate();
+                            float bottom = title.textBounds.size.y > 0 ? title.textBounds.min.y : -title.rectTransform.rect.height / 2;
+                            var below = title.rectTransform.TransformPoint(new Vector3(0, bottom - title.fontSize * .35f, 0));
+                            subtitle.rectTransform.position = new Vector3(subtitlePlace.x, below.y, subtitlePlace.z);
+                        }
                         subtitle.text = prompt ?? "";
                         subtitle.alpha = .55f + .45f * Mathf.Sin((held - minHold) * 3);
                     }
@@ -279,7 +288,7 @@ namespace Hakaton.Feel
                 yield return null;
             }
             titleGroup.alpha = 0;
-            if (subtitle) { subtitle.text = subtitleText; subtitle.alpha = subtitleAlpha; }
+            if (subtitle) { subtitle.text = subtitleText; subtitle.alpha = subtitleAlpha; subtitle.rectTransform.position = subtitlePlace; }
             RestoreHeading();
             Set(Amount);
         }
