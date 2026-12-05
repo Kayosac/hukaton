@@ -1,5 +1,5 @@
+using System.Collections.Generic;
 using System.Linq;
-using Hakaton.ShopBlockout;
 using Hakaton.Trading.Unity;
 using Hakaton.Tutorial;
 using UnityEngine;
@@ -8,39 +8,36 @@ using UnityEngine.SceneManagement;
 namespace Hakaton.Game
 {
     /// <summary>
-    /// A small, quiet pixel diamond (a sprite turned to the eye) over the one thing in the shop the player should go to now, while learning the shop: the free
-    /// display place and the counter in the goblin's lesson; the curtain, the rope and the goblin while a goal waits on him;
-    /// the door on the way to the first outing, to the god's «?» and to the knock; the display and the counter again until the
-    /// first revenue goal is taken. Shown only while the player walks the closed shop with nothing else holding them.
+    /// While the player learns the shop, the one thing to use next glows: lit the way the aimed-at display place is lit
+    /// (its colour pushed above white), breathing. The free display place and the counter in the
+    /// goblin's lesson; the curtain, the rope and the goblin while a goal waits on him; the door on the way to the first
+    /// outing, the god's «?», the anthill and the knock; the display and the counter again until the first revenue goal is
+    /// taken. Only while the player walks the closed shop with nothing else holding them.
     /// Added to the <see cref="GameLoop"/> on its own when a scene loads: nothing to wire in the scene.
     /// </summary>
     public sealed class ShopMarkers : MonoBehaviour
     {
-        /// <summary>What the diamond points at; None hides it.</summary>
+        /// <summary>What glows; None: nothing.</summary>
         public enum Target { None, DisplaySlot, Counter, Curtain, Rope, Goblin, Door }
 
-        /// <summary>World height of the diamond up close; further off it keeps about the size it has at <see cref="KeepSizeFrom"/>.</summary>
-        const float Size = .16f, KeepSizeFrom = 2.5f, Opacity = .92f;
-        const float BobMetres = .02f, BobPeriod = 2.2f, FadeSpeed = 4;
-        /// <summary>Over a display place / the counter / the rope's handle / the goblin's head.</summary>
-        const float OverSlot = .22f, SlotOut = .32f, OverCounter = .3f, UnderGrip = .12f, OverGoblin = .22f;
-        /// <summary>In the middle of a doorway, a little above the eyes; it fades when the player is about to step through.</summary>
-        const float DoorwayHeight = 1.85f, DoorwayNear = .3f, DoorwayFar = .6f;
-        static readonly Color32 Fill = new Color32(232, 176, 64, 255), Light = new Color32(255, 222, 128, 255), Rim = new Color32(52, 30, 14, 255);
+        /// <summary>The shop's highlight colour (TradingPrototype.slotHighlightColor); the small display place is lit ×4; whole things here breathe at ×1.6–2.6 (more blooms over the room).</summary>
+        static readonly Color Glow = new Color(.9f, .8f, .35f);
+        const float BrightLow = 1.6f, BrightHigh = 2.6f, BreathSeconds = 1.3f, FadeSpeed = 5;
 
         GameLoop loop;
-        Transform marker, curtain, counter;
-        SpriteRenderer sprite;
-        float baseScale = 1;
+        Transform curtain;
+        Renderer[] counterParts = new Renderer[0];
+        bool lookedForCurtain, lookedForCounter;
+        readonly List<Renderer> wanted = new List<Renderer>();
+        readonly List<Renderer> lit = new List<Renderer>();
+        readonly Dictionary<Renderer, bool> hadBlock = new Dictionary<Renderer, bool>();
+        MaterialPropertyBlock block;
         float shown;
-        Vector3 lastSpot;
-        Collider grip;
-        bool lookedForCurtain, lookedForCounter, lookedForGrip;
 
-        /// <summary>Where the diamond points now (tests and probes).</summary>
+        /// <summary>What glows now (tests).</summary>
         public Target Current { get; private set; }
-        public Vector3 Spot => marker ? marker.position : Vector3.zero;
-        public bool Visible => marker && marker.gameObject.activeSelf;
+        /// <summary>The renderers lit now (tests).</summary>
+        public IReadOnlyList<Renderer> Lit => lit;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -61,52 +58,64 @@ namespace Hakaton.Game
         void Awake()
         {
             loop = GetComponent<GameLoop>();
-            Build();
+            block = new MaterialPropertyBlock();
         }
 
-        void OnDestroy()
-        {
-            if (marker) Destroy(marker.gameObject);
-        }
+        void OnDisable() => Release(lit);
 
+        // After TradingPrototype's Update, which sets the display places' own tint every frame.
         void LateUpdate()
         {
-            Current = Pick(out Vector3 spot, out bool doorway);
-            float want = Current == Target.None ? 0 : 1;
-            if (Current != Target.None && doorway && loop.player)
+            var target = Pick();
+            if (target != Current || !wanted.SequenceEqual(lit))
             {
-                // Walking through: let it go, so it does not sit in the player's face.
-                Vector3 flat = loop.player.transform.position - spot;
-                flat.y = 0;
-                want *= Mathf.InverseLerp(DoorwayNear, DoorwayFar, flat.magnitude);
+                Release(lit.Where(r => !wanted.Contains(r)).ToList());
+                if (target != Current) shown = 0;
+                lit.Clear();
+                lit.AddRange(wanted.Where(r => r));
+                Current = target;
             }
-            if (Current != Target.None)
+            if (lit.Count == 0) return;
+            shown = Mathf.MoveTowards(shown, 1, FadeSpeed * Time.unscaledDeltaTime);
+            float breath = .5f - .5f * Mathf.Cos(Time.unscaledTime * Mathf.PI * 2 / BreathSeconds);
+            Color colour = Color.Lerp(Color.white, Glow * Mathf.Lerp(BrightLow, BrightHigh, breath), shown);
+            colour.a = 1;
+            foreach (var r in lit)
             {
-                if (shown <= .01f || (spot - lastSpot).sqrMagnitude > .25f) shown = Mathf.Min(shown, .01f);
-                lastSpot = spot;
+                if (!r) continue;
+                if (!hadBlock.ContainsKey(r)) hadBlock[r] = r.HasPropertyBlock();
+                r.GetPropertyBlock(block);
+                block.SetColor("_BaseColor", colour);
+                block.SetColor("_Color", colour);
+                r.SetPropertyBlock(block);
             }
-            shown = Mathf.MoveTowards(shown, want, FadeSpeed * Time.unscaledDeltaTime);
-            bool on = shown > .01f;
-            if (marker.gameObject.activeSelf != on) marker.gameObject.SetActive(on);
-            if (!on) return;
-            float t = Time.unscaledTime;
-            marker.position = lastSpot + Vector3.up * (Mathf.Sin(t * Mathf.PI * 2 / BobPeriod) * BobMetres);
-            var eye = loop.trade && loop.trade.World ? loop.trade.World.ViewCamera : Camera.main;
-            float far = 1;
-            if (eye)
-            {
-                marker.rotation = eye.transform.rotation;
-                far = Mathf.Max(1, Vector3.Distance(eye.transform.position, marker.position) / KeepSizeFrom);
-            }
-            marker.localScale = Vector3.one * (far * baseScale);
-            sprite.color = new Color(1, 1, 1, Opacity * Mathf.SmoothStep(0, 1, shown));
         }
 
-        /// <summary>The thing to point at now, and the spot over it.</summary>
-        Target Pick(out Vector3 spot, out bool doorway)
+        /// <summary>Gives renderers back their own look.</summary>
+        void Release(List<Renderer> renderers)
         {
-            spot = default;
-            doorway = false;
+            foreach (var r in renderers)
+            {
+                if (!r) continue;
+                if (hadBlock.TryGetValue(r, out bool had) && had)
+                {
+                    r.GetPropertyBlock(block);
+                    var material = r.sharedMaterial;
+                    if (material && material.HasProperty("_BaseColor")) block.SetColor("_BaseColor", material.GetColor("_BaseColor"));
+                    if (material && material.HasProperty("_Color")) block.SetColor("_Color", material.GetColor("_Color"));
+                    r.SetPropertyBlock(block);
+                }
+                else r.SetPropertyBlock(null);
+                hadBlock.Remove(r);
+            }
+        }
+
+        static Renderer[] Visible(Transform root) => root ? root.GetComponentsInChildren<Renderer>().Where(r => r.enabled && !(r is ParticleSystemRenderer)).ToArray() : new Renderer[0];
+
+        /// <summary>The thing to light now, and its renderers (filled into <see cref="wanted"/>).</summary>
+        Target Pick()
+        {
+            wanted.Clear();
             if (!loop || !loop.trade || loop.trade.Session == null || loop.Phase != GamePhase.Shop || loop.InCave) return Target.None;
             var trade = loop.trade;
             var session = trade.Session;
@@ -119,35 +128,34 @@ namespace Hakaton.Game
             {
                 var stage = loop.tutorial.Stage;
                 if (stage != ShopTutorialStage.Stocking && stage != ShopTutorialStage.Trading) return Target.None;
-                return Stock(out spot);
+                return Stock();
             }
 
-            if (loop.FinalePending || loop.AnsweringKnock) return Door(out spot, out doorway);
+            if (loop.FinalePending || loop.AnsweringKnock) return Door();
             switch (loop.CurrentGoal)
             {
                 case MainGoal.GoblinCard:
                 case MainGoal.GoblinNews:
-                    return Goblin(out spot, out doorway);
+                    return Goblin();
                 case MainGoal.BringLoot:
                 case MainGoal.MeetGod:
                 case MainGoal.FindAnthill:
                 case MainGoal.AnthillDepth:
                 case MainGoal.AnswerDoor:
-                    return Door(out spot, out doorway);
+                    return Door();
                 case MainGoal.FirstRevenue:
                     // The first goal of revenue is still learning the round: what came home goes out, then the shop opens;
                     // with nothing to sell, out of the door for more.
-                    var target = Stock(out spot);
-                    return target != Target.None ? target : Door(out spot, out doorway);
+                    var target = Stock();
+                    return target != Target.None ? target : Door();
                 default:
                     return Target.None;
             }
         }
 
         /// <summary>A free display place while there is stock to put out; then the counter while something is on display.</summary>
-        Target Stock(out Vector3 spot)
+        Target Stock()
         {
-            spot = default;
             var session = loop.trade.Session;
             var world = loop.trade.World;
             bool anyDisplayed = false;
@@ -157,77 +165,58 @@ namespace Hakaton.Game
                 if (session.Slots[i] != null) anyDisplayed = true;
                 else if (free < 0) free = i;
             }
-            if (session.Inventory.Count > 0 && free >= 0 && world && world.SlotAnchors != null && free < world.SlotAnchors.Length && world.SlotAnchors[free])
+            if (session.Inventory.Count > 0 && free >= 0 && world && world.SlotRenderers != null && free < world.SlotRenderers.Length && world.SlotRenderers[free])
             {
-                // In front of the shelf, a little over the place: the shelf above would hide it right over the place.
-                Vector3 place = world.SlotAnchors[free].position;
-                Vector3 outward = world.CounterPose ? world.CounterPose.position - place : Vector3.zero;
-                outward.y = 0;
-                spot = place + Vector3.up * OverSlot + (outward.sqrMagnitude > .01f ? outward.normalized * SlotOut : Vector3.zero);
+                wanted.Add(world.SlotRenderers[free]);
                 return Target.DisplaySlot;
             }
             if (anyDisplayed && Counter())
             {
-                spot = Top(counter, OverCounter);
+                wanted.AddRange(counterParts);
                 return Target.Counter;
             }
             return Target.None;
         }
 
         /// <summary>The goblin over the backroom: the curtain from the shop, the rope in the backroom, he himself once down.</summary>
-        Target Goblin(out Vector3 spot, out bool doorway)
+        Target Goblin()
         {
-            spot = default;
-            doorway = false;
             var rig = loop.services ? loop.services.goblin : null;
             if (!rig || rig.IsMoving) return Target.None;
             if (rig.IsDeployed)
             {
-                spot = rig.bodyCollider ? rig.bodyCollider.bounds.center + Vector3.up * (rig.bodyCollider.bounds.extents.y + OverGoblin)
-                    : rig.goblinRoot.position + Vector3.up * 1.2f;
-                return Target.Goblin;
+                if (rig.drawing && rig.drawing.spriteRenderer) wanted.Add(rig.drawing.spriteRenderer);
+                else if (rig.goblinRoot) wanted.AddRange(Visible(rig.goblinRoot));
+                return wanted.Count > 0 ? Target.Goblin : Target.None;
             }
             if (Curtain() && !InBackroom())
             {
-                spot = curtain.position + Vector3.up * DoorwayHeight;
-                doorway = true;
-                return Target.Curtain;
+                wanted.AddRange(Visible(curtain));
+                return wanted.Count > 0 ? Target.Curtain : Target.None;
             }
-            if (!Grip()) return Target.None;
-            // Just under the grip: over it the rope itself would cross the diamond.
-            var bounds = grip.bounds;
-            spot = bounds.center + Vector3.down * (bounds.extents.y + UnderGrip);
-            return Target.Rope;
+            if (rig.pullHandle) wanted.AddRange(Visible(rig.pullHandle));
+            return wanted.Count > 0 ? Target.Rope : Target.None;
         }
 
-        Target Door(out Vector3 spot, out bool doorway)
+        Target Door()
         {
-            spot = default;
-            doorway = false;
             if (!loop.door) return Target.None;
-            var target = FindTarget(TradingTargetKind.Door);
-            Vector3 middle = target ? Middle(target.transform) : loop.door.transform.position;
-            spot = new Vector3(middle.x, (target ? Floor(target.transform) : loop.door.transform.position.y) + DoorwayHeight, middle.z);
-            doorway = true;
-            return Target.Door;
+            wanted.AddRange(Visible(loop.door.hinge ? loop.door.hinge : loop.door.transform));
+            return wanted.Count > 0 ? Target.Door : Target.None;
         }
 
         bool Counter()
         {
-            if (!counter && !lookedForCounter) { lookedForCounter = true; var target = FindTarget(TradingTargetKind.Counter); counter = target ? target.transform : null; }
-            return counter;
-        }
-
-        /// <summary>The rope's grip: the lowest collider of the rope's interaction target (the other one is the rope above it).</summary>
-        bool Grip()
-        {
-            if (!grip && !lookedForGrip)
+            if (!lookedForCounter)
             {
-                lookedForGrip = true;
-                var rope = FindObjectsByType<ShopInteractionTarget>(FindObjectsSortMode.None).FirstOrDefault(t => t.kind == ShopServiceKind.GoblinRope);
-                grip = rope ? rope.GetComponentsInChildren<Collider>().OrderBy(c => c.bounds.center.y).FirstOrDefault() : null;
+                lookedForCounter = true;
+                var target = FindObjectsByType<TradingInteractionTarget>(FindObjectsSortMode.None).FirstOrDefault(t => t.kind == TradingTargetKind.Counter);
+                // The aim's target may be a bare collider: then the counter is drawn by its parent.
+                // Only the counter itself, not the scales and mugs standing on it.
+                var root = target ? (Visible(target.transform).Length > 0 ? target.transform : target.transform.parent) : null;
+                counterParts = Visible(root).Where(r => r.name.StartsWith("Counter")).ToArray();
             }
-            return grip;
+            return counterParts.Length > 0;
         }
 
         bool Curtain()
@@ -235,8 +224,8 @@ namespace Hakaton.Game
             if (!curtain && !lookedForCurtain)
             {
                 lookedForCurtain = true;
-                var found = FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "Curtained Backroom Entrance");
-                curtain = found;
+                var cloth = FindAnyObjectByType<BackroomCurtain>();
+                curtain = cloth ? cloth.transform : null;
             }
             return curtain;
         }
@@ -250,64 +239,6 @@ namespace Hakaton.Game
             float shop = Vector3.Dot(world.CounterPose.position - curtain.position, across);
             float player = Vector3.Dot(loop.player.transform.position - curtain.position, across);
             return Mathf.Sign(shop) != Mathf.Sign(player);
-        }
-
-        static TradingInteractionTarget FindTarget(TradingTargetKind kind) =>
-            FindObjectsByType<TradingInteractionTarget>(FindObjectsSortMode.None).FirstOrDefault(t => t.kind == kind);
-
-        static Vector3 Top(Transform t, float over)
-        {
-            var bounds = Bounds(t);
-            return new Vector3(bounds.center.x, bounds.max.y + over, bounds.center.z);
-        }
-
-        static Vector3 Middle(Transform t) => Bounds(t).center;
-        static float Floor(Transform t) => Bounds(t).min.y;
-
-        static Bounds Bounds(Transform t)
-        {
-            var colliders = t.GetComponentsInChildren<Collider>();
-            if (colliders.Length == 0) return new Bounds(t.position, Vector3.zero);
-            var bounds = colliders[0].bounds;
-            for (int i = 1; i < colliders.Length; i++) bounds.Encapsulate(colliders[i].bounds);
-            return bounds;
-        }
-
-        /// <summary>A flat pixel diamond, drawn like the shop's other sprites (the goblin's material) and turned to the eye.</summary>
-        void Build()
-        {
-            var root = new GameObject("Shop marker");
-            marker = root.transform;
-            sprite = root.AddComponent<SpriteRenderer>();
-            // The drawn diamond (Assets/Resources/ShopMarkerDiamond.png, in the style of the HUD's pips); a plain one if it is missing.
-            var drawn = Resources.Load<Sprite>("ShopMarkerDiamond");
-            sprite.sprite = drawn ? drawn : DiamondSprite();
-            baseScale = Size / Mathf.Max(.001f, sprite.sprite.bounds.size.y);
-            var drawing = loop && loop.services && loop.services.goblin && loop.services.goblin.drawing ? loop.services.goblin.drawing.spriteRenderer : null;
-            if (drawing && drawing.sharedMaterial) sprite.sharedMaterial = drawing.sharedMaterial;
-            sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            sprite.receiveShadows = false;
-            root.SetActive(false);
-        }
-
-        /// <summary>11×11 pixels: a dark rim, a warm fill, a lighter upper-left facet.</summary>
-        static Sprite DiamondSprite()
-        {
-            const int size = 11, mid = size / 2;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Shop marker" };
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                int d = Mathf.Abs(x - mid) + Mathf.Abs(y - mid);
-                Color32 c = new Color32(0, 0, 0, 0);
-                if (d == mid) c = Rim;
-                else if (d < mid) c = x <= mid && y >= mid ? Light : Fill;
-                pixels[y * size + x] = c;
-            }
-            tex.SetPixels32(pixels);
-            tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(.5f, .5f), size / Size);
         }
     }
 }
