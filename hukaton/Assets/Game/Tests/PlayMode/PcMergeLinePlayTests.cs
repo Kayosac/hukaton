@@ -15,7 +15,7 @@ namespace Hakaton.Game.Tests
     /// <summary>
     /// Balance stage 9, «Окно слияния показывает цену»: in the PC's «Карты», a copy with a partner shows in the window's
     /// status line — before it is dropped — what the merge gives and takes, with the card's own numbers: damage
-    /// (Удар), seconds (Лёд), metres (Ветвь-мост). The line of every card fits the status bar at its own size (Pixeloid 9).
+    /// (Удар), seconds (Тонкий лёд), metres (Ветвь-мост). The line of every card fits the status bar at its own size (Pixeloid 9).
     /// The save goes to a temporary folder of the test (GameSaveFolder): the player's own files are never touched.
     /// </summary>
     public sealed class PcMergeLinePlayTests
@@ -70,7 +70,7 @@ namespace Hakaton.Game.Tests
             var expected = new (string id, string line)[]
             {
                 ("strike", "Отпустите на другую «Удар»: 2 броска × 3 урона → 1 бросок × 5 урона"),
-                ("ice", "Отпустите на другую «Лёд»: 2 броска × 3 с → 1 бросок × 5 с"),
+                ("ice", "Отпустите на другую «Тонкий лёд»: 2 броска × 3 с → 1 бросок × 5 с"),
                 ("branch_bridge", "Отпустите на другую «Ветвь-мост»: 2 броска × 5 м → 1 бросок × 8 м"),
             };
             foreach (var (id, line) in expected)
