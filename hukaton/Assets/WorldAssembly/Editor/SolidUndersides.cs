@@ -53,7 +53,7 @@ namespace Hakaton.WorldAssembly.EditorTools
         /// <summary>How far a hole's edge may stray from its plane, against its perimeter, to be capped flat.</summary>
         const float Flatness = .09f;
 
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         /// <summary>Editor-only switch for before/after pictures: while set, models import as they were made.</summary>
         internal static bool Off;
@@ -162,7 +162,12 @@ namespace Hakaton.WorldAssembly.EditorTools
                 // the biggest face round the hole lends the cap its material and its patch of texture
                 var face = loop.OrderByDescending(e => e.area).First();
                 mine.Add((ring, face.sub, normal, face));
-                report.Append($"  closed: {meshName} {facing}, {ring.Count} edges, {perimeter:0.00} m round\n");
+                var test = Flatten(rootPts, normal);
+                float drawn = Triangulate(test).Sum(t => Mathf.Abs((test[t.Item2].x - test[t.Item1].x) * (test[t.Item3].y - test[t.Item1].y) - (test[t.Item2].y - test[t.Item1].y) * (test[t.Item3].x - test[t.Item1].x))) * .5f;
+                float whole = 0;
+                for (int i = 0; i < test.Count; i++) { var p0 = test[i]; var p1 = test[(i + 1) % test.Count]; whole += p0.x * p1.y - p1.x * p0.y; }
+                whole = Mathf.Abs(whole) * .5f;
+                report.Append($"  closed: {meshName} {facing}, {ring.Count} edges, {perimeter:0.00} m round, covered {(whole > 0 ? drawn / whole : 1):0.00}\n");
                 closed++;
             }
             foreach (var kv in caps) Cap(filters[kv.Key], toRoot[kv.Key], kv.Value);
@@ -273,7 +278,9 @@ namespace Hakaton.WorldAssembly.EditorTools
                     int i0 = idx[(k + idx.Count - 1) % idx.Count], i1 = idx[k], i2 = idx[(k + 1) % idx.Count];
                     var a = p[i0]; var b = p[i1]; var c = p[i2];
                     float cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-                    if (cross * sign <= 1e-12f) continue;
+                    if (cross * sign < -1e-9f) continue;
+                    // a point on a straight run (a plank's joint) is no corner: drop it, nothing to draw
+                    if (Mathf.Abs(cross) <= 1e-9f) { idx.RemoveAt(k); clipped = true; break; }
                     bool inside = false;
                     foreach (int j in idx)
                     {
