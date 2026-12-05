@@ -12,16 +12,21 @@ namespace Hakaton.Game
     /// </summary>
     public sealed class KeepsakeShow : MonoBehaviour
     {
-        /// <summary>Where it is held, against the goblin's middle (his sprite's centre): in front of his belly, a little to
-        /// his left (the player's right) and down, so his face stays clear.</summary>
-        public Vector3 holdOffset = new Vector3(.06f, -.09f, 0);
-        [Min(16)] public float heldSize = 120;
+        /// <summary>Where its middle is held, against the goblin's middle (his sprite's centre): beside him, to his left
+        /// (the player's right), held up a little, metres.</summary>
+        public Vector3 holdOffset = new Vector3(.32f, .08f, 0);
+        /// <summary>Its height in the world, metres: the item's own (LootItem.iconHeight, as on the display shelf).</summary>
+        [Min(.05f)] public float worldHeight = .45f;
+        /// <summary>The size on screen (canvas units) when it cannot be worked out from the camera.</summary>
+        [Min(16)] public float heldSize = 260;
         [Min(.05f)] public float flySeconds = .45f;
 
         RectTransform frame;
         Image picture;
         Coroutine run;
         Camera view;
+        float heldNow;
+        float Held => heldNow > 0 ? heldNow : heldSize;
 
         /// <summary>The picture is up (flying or held).</summary>
         public bool Showing => run != null;
@@ -30,8 +35,9 @@ namespace Hakaton.Game
         /// Out of the player once <paramref name="started"/> holds (the first line is up), held by <paramref name="holder"/>
         /// while <paramref name="talking"/> holds, then back down into the bag.
         /// </summary>
-        public void Play(Sprite icon, Transform holder, Camera view, Func<bool> started, Func<bool> talking)
+        public void Play(Sprite icon, float height, Transform holder, Camera view, Func<bool> started, Func<bool> talking)
         {
+            if (height > 0) worldHeight = height;
             this.view = view;
             if (!icon || talking == null) return;
             Build();
@@ -74,16 +80,20 @@ namespace Hakaton.Game
             Vector3 world = holder.position + cam.transform.right * holdOffset.x + Vector3.up * holdOffset.y;
             Vector3 screen = cam.WorldToScreenPoint(world);
             if (screen.z <= 0) return fallback;
+            // As big as it stands on the shelf: its world height seen from here.
+            Vector3 top = cam.WorldToScreenPoint(world + Vector3.up * worldHeight);
+            float tall = Mathf.Abs(top.y - screen.y) / cam.pixelHeight * size.y;
+            if (tall > 8) heldNow = tall;
             Vector2 p = new Vector2(screen.x / cam.pixelWidth - .5f, screen.y / cam.pixelHeight - .5f);
             p = Vector2.Scale(p, size);
-            float half = heldSize * .6f;
+            float half = Held * .55f;
             p.x = Mathf.Clamp(p.x, -size.x * .5f + half, size.x * .5f - half);
             p.y = Mathf.Clamp(p.y, -size.y * .5f + half, size.y * .5f - half);
             return p;
         }
 
         /// <summary>Under the bottom edge of the screen: the player, and the bag.</summary>
-        Vector2 Below => new Vector2(0, -((RectTransform)frame.parent).rect.size.y * .5f - heldSize);
+        Vector2 Below => new Vector2(0, -((RectTransform)frame.parent).rect.size.y * .5f - Held);
 
         IEnumerator Run(Transform holder, Func<bool> started, Func<bool> talking)
         {
@@ -93,7 +103,8 @@ namespace Hakaton.Game
                 yield return null;
             }
             frame.gameObject.SetActive(true);
-            frame.sizeDelta = Vector2.one * heldSize;
+            Vector2 at0 = HeldAt(holder);
+            frame.sizeDelta = Vector2.one * Held;
             Vector2 from = Below;
             for (float t = 0; t < flySeconds; t += Time.unscaledDeltaTime)
             {
@@ -109,6 +120,7 @@ namespace Hakaton.Game
                 held += Time.unscaledDeltaTime;
                 // In his hands: a little sway, as if he turns it over.
                 frame.anchoredPosition = HeldAt(holder) + Vector2.up * Mathf.Sin(held * 3.1f) * 5;
+                frame.sizeDelta = Vector2.one * Held;
                 frame.localScale = Vector3.one;
                 frame.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(held * 2.2f) * 4);
                 yield return null;

@@ -270,7 +270,7 @@ namespace Hakaton.WorldAssembly.Tests
             Assert.That(compass.price, Is.EqualTo(800));
             Assert.That(compass.unlock, Is.EqualTo(SpecialItemUnlock.AfterAnthill));
             Assert.That(game.QueenSlain, Is.False);
-            Assert.That(host.IsUnlocked(compass), Is.False, "not for sale before the first anthill's story point (or a Queen)");
+            Assert.That(host.IsUnlocked(compass), Is.False, "not for sale before the first anthill is found");
             host.Grant(compass);
             var tool = (CompassTool)hand.ToolFor(compass);
             Assert.That(tool, Is.Not.Null, "its tool is on the player");

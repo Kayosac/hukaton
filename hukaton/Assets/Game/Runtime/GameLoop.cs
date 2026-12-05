@@ -427,10 +427,11 @@ namespace Hakaton.Game
                     || unlock == SpecialItemUnlock.AfterGod && godMet && !godLectureRunning
                     // The goblin's word after the stranger ends with «загляни ко мне…»: the хаPAY account opens then.
                     || unlock == SpecialItemUnlock.AfterStranger && strangerVisited && !strangerGoblinDue && !strangerLectureRunning
-                    // The apron home from the first anthill (once the goblin has had his word about it), or a slain Queen:
-                    // the ant compass lies on the goblin's table from then on.
+                    // The first anthill found (the player has come up to one: «Найди Муравейник» done), or later story
+                    // steps in older saves: the ant compass is for sale on the goblin's table from his next visit (Kayosac).
                     || unlock == SpecialItemUnlock.AfterAnthill
-                        && (Hakaton.Expeditions.DungeonProgress.KeepsakeHome && !keepsakeLectureRunning || queenSlain);
+                        && (expedition && expedition.Firsts != null && expedition.Firsts.anthillLineShown
+                            || Hakaton.Expeditions.DungeonProgress.KeepsakeHome || queenSlain);
                 if (expedition) expedition.CreatureDied += NoteSlain;
                 cardShop.SpecialItems = specialItems;
                 if (services.computer) services.computer.SpecialItems = specialItems;
@@ -1266,7 +1267,7 @@ namespace Hakaton.Game
             if (!item || !item.icon) return;
             if (!keepsakeShow) keepsakeShow = gameObject.AddComponent<KeepsakeShow>();
             var holder = tutorial.goblin && tutorial.goblin.face ? tutorial.goblin.face.transform : null;
-            keepsakeShow.Play(item.icon, holder, lecture.view ? lecture.view.viewCamera : null, () => lecture.Line >= 0, () => keepsakeLectureRunning && lecture.Active);
+            keepsakeShow.Play(item.icon, item.iconHeight, holder, lecture.view ? lecture.view.viewCamera : null, () => lecture.Line >= 0, () => keepsakeLectureRunning && lecture.Active);
         }
 
         /// <summary>The apron is up on the screen (flying or in the goblin's hands): tests.</summary>

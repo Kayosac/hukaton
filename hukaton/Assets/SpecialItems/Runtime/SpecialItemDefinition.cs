@@ -15,8 +15,7 @@ namespace Hakaton.SpecialItems
         AfterGod,
         /// <summary>After the stranger at the end of a shift: once the goblin has had his word about him (the хаPAY account).</summary>
         AfterStranger,
-        /// <summary>Once the first anthill's story point is past (the previous owner's apron is home and the goblin has had
-        /// his word about it), or a Queen has been slain: the ant compass.</summary>
+        /// <summary>Once the player has found the first anthill (come up to one on an outing): the ant compass, for sale.</summary>
         AfterAnthill
     }
 
