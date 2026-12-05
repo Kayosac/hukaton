@@ -38,6 +38,155 @@ namespace Hakaton.Localization
             return LocalizationManager.TryGetTranslation(term, out var text) && !string.IsNullOrEmpty(text) ? text : fallback;
         }
 
+        static Dictionary<string, string> byText;
+        static List<Template> templates;
+        static readonly Dictionary<string, string> AutoCache = new Dictionary<string, string>();
+        static string cachedLanguage;
+        static int indexedTerms = -1;
+        const int AutoCacheLimit = 4000;
+
+        /// <summary>Forget the text index, so the next <see cref="Auto"/> rebuilds it (after terms were edited in place).</summary>
+        public static void Reindex() { byText = null; AutoCache.Clear(); }
+
+        /// <summary>
+        /// <paramref name="text"/> in the current language when it is, as a whole, the text of a term in any language
+        /// (Russian inspector and code texts, or a label already switched to another language). Failing that, a term with
+        /// placeholders — <c>{0}</c>, <c>{price}</c>, <c>{penalty|монету|монеты|монет}</c> — whose Russian text matches,
+        /// its pieces translated in turn: «Продано: Банка мёда за 40 монет.» → «Sold: Jar of honey for 40 coins.».
+        /// Otherwise unchanged.
+        /// </summary>
+        public static string Auto(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var index = Index();
+            if (index.TryGetValue(text, out var term)) return T(term, text);
+            if (templates.Count == 0) return text;
+            string language = LocalizationManager.CurrentLanguage;
+            if (cachedLanguage != language || AutoCache.Count > AutoCacheLimit) { AutoCache.Clear(); cachedLanguage = language; }
+            if (AutoCache.TryGetValue(text, out var known)) return known;
+            string result = text;
+            foreach (var template in templates)
+            {
+                var match = template.Pattern.Match(text);
+                if (!match.Success) continue;
+                string target = T(template.Term, null);
+                if (string.IsNullOrEmpty(target)) break;
+                result = template.Fill(target, match);
+                break;
+            }
+            AutoCache[text] = result;
+            return result;
+        }
+
+        /// <summary>Text of every language → term, rebuilt when the sources change.</summary>
+        static Dictionary<string, string> Index()
+        {
+            LocalizationManager.InitializeIfNeeded();
+            int count = 0;
+            foreach (var source in LocalizationManager.Sources) count += source.mTerms.Count;
+            if (byText != null && count == indexedTerms) return byText;
+            byText = new Dictionary<string, string>();
+            templates = new List<Template>();
+            AutoCache.Clear();
+            indexedTerms = count;
+            foreach (var source in LocalizationManager.Sources)
+            {
+                int russian = source.GetLanguageIndexFromCode("ru");
+                foreach (var term in source.mTerms)
+                {
+                    if (term.Languages == null || term.TermType != eTermType.Text) continue;
+                    foreach (var text in term.Languages)
+                        if (!string.IsNullOrEmpty(text) && !byText.ContainsKey(text)) byText[text] = term.Term;
+                    if (russian >= 0 && russian < term.Languages.Length)
+                    {
+                        var template = Template.From(term.Term, term.Languages[russian]);
+                        if (template != null) templates.Add(template);
+                    }
+                }
+            }
+            // The most specific first: longer fixed text wins over a looser pattern.
+            templates.Sort((a, b) => b.FixedLength.CompareTo(a.FixedLength));
+            return byText;
+        }
+
+        /// <summary>A term whose Russian text has placeholders, as a pattern over finished Russian text.</summary>
+        sealed class Template
+        {
+            static readonly System.Text.RegularExpressions.Regex Token =
+                new System.Text.RegularExpressions.Regex(@"\{([A-Za-z0-9_]+)(\|[^{}]*)?\}");
+            public string Term;
+            public System.Text.RegularExpressions.Regex Pattern;
+            public int FixedLength;
+            readonly List<string> names = new List<string>();
+            readonly List<bool> plural = new List<bool>();
+
+            public static Template From(string term, string russian)
+            {
+                if (string.IsNullOrEmpty(russian) || russian.IndexOf('{') < 0) return null;
+                var tokens = Token.Matches(russian);
+                if (tokens.Count == 0) return null;
+                var template = new Template { Term = term };
+                var pattern = new System.Text.StringBuilder("^");
+                int at = 0;
+                foreach (System.Text.RegularExpressions.Match token in tokens)
+                {
+                    string literal = russian.Substring(at, token.Index - at);
+                    template.FixedLength += literal.Length;
+                    pattern.Append(System.Text.RegularExpressions.Regex.Escape(literal));
+                    bool isPlural = token.Groups[2].Success && token.Groups[2].Value.Length > 1;
+                    if (isPlural)
+                    {
+                        var forms = token.Groups[2].Value.Substring(1).Split('|');
+                        template.FixedLength += forms[forms.Length - 1].Length;
+                        pattern.Append(@"(-?\d+) (?:");
+                        for (int i = 0; i < forms.Length; i++)
+                            pattern.Append(i > 0 ? "|" : "").Append(System.Text.RegularExpressions.Regex.Escape(forms[i]));
+                        pattern.Append(")");
+                    }
+                    else pattern.Append("(.+?)");
+                    template.names.Add(token.Groups[1].Value);
+                    template.plural.Add(isPlural);
+                    at = token.Index + token.Length;
+                }
+                string tail = russian.Substring(at);
+                template.FixedLength += tail.Length;
+                if (template.FixedLength < 3) return null;
+                pattern.Append(System.Text.RegularExpressions.Regex.Escape(tail)).Append("$");
+                template.Pattern = new System.Text.RegularExpressions.Regex(pattern.ToString(),
+                    System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                return template;
+            }
+
+            /// <summary>The translation with each placeholder replaced by its captured piece (itself translated when it
+            /// is a term); a plural one gets the number and the form the translation gives for it (one, or other).</summary>
+            public string Fill(string target, System.Text.RegularExpressions.Match match)
+            {
+                return Token.Replace(target, token =>
+                {
+                    int slot = names.IndexOf(token.Groups[1].Value);
+                    if (slot < 0) return token.Value;
+                    string piece = match.Groups[slot + 1].Value;
+                    if (!plural[slot]) return Exact(piece);
+                    var forms = token.Groups[2].Success && token.Groups[2].Value.Length > 1
+                        ? token.Groups[2].Value.Substring(1).Split('|') : new string[0];
+                    if (forms.Length == 0) return piece;
+                    int.TryParse(piece, out int n);
+                    return piece + " " + (System.Math.Abs(n) == 1 || forms.Length == 1 ? forms[0] : forms[1]);
+                });
+            }
+
+            /// <summary>A captured piece in the current language: a term, or itself a template («5 карт» → «5 cards»).</summary>
+            static string Exact(string piece)
+            {
+                if (byText.TryGetValue(piece, out var term)) return T(term, piece);
+                if (depth > 3) return piece;
+                depth++;
+                try { return Auto(piece); } finally { depth--; }
+            }
+
+            static int depth;
+        }
+
         /// <summary>Like <see cref="T"/>, then fills {0}, {1}… with <paramref name="args"/>.</summary>
         public static string F(string term, string fallback, params object[] args)
         {

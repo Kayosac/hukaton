@@ -79,6 +79,15 @@ namespace Hakaton.Localization
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
+        /// <summary>The Google settings of the language source as the editor holds them (they may be unsaved).</summary>
+        public static string GoogleSettings(string unused = null)
+        {
+            var source = Source(out var asset);
+            return "url=" + source.Google_WebServiceURL + "\nkey=" + source.Google_SpreadsheetKey + "\nname=" + source.Google_SpreadsheetName
+                + "\npassword=" + source.Google_Password + "\nterms=" + source.mTerms.Count + " dirty=" + EditorUtility.IsDirty(asset);
+        }
+
+
         [MenuItem("Hakaton/Localization/Import seed CSVs")]
         static void ImportMenu() => Debug.Log(ImportSeeds());
 
@@ -95,6 +104,7 @@ namespace Hakaton.Localization
             source.UpdateDictionary(true);
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssetIfDirty(asset);
+            Loc.Reindex();
             report.Append("languages: ").AppendLine(string.Join(", ", source.mLanguages.Select(l => l.Name + " [" + l.Code + "]")));
             report.Append("terms: ").Append(source.mTerms.Count);
             return report.ToString();

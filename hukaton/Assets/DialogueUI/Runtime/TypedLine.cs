@@ -23,7 +23,7 @@ namespace Hakaton.DialogueUI
         /// <summary>As <see cref="Show(string)"/>, typed <paramref name="speed"/> times faster than the typewriter's own pace.</summary>
         public void Show(string text, float speed)
         {
-            text ??= string.Empty;
+            text = Hakaton.Localization.Loc.Auto(text ?? string.Empty);
             if (text == line) return;
             line = text;
             if (typewriter && typewriter.isActiveAndEnabled)

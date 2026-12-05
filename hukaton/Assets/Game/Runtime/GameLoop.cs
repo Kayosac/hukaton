@@ -960,7 +960,8 @@ namespace Hakaton.Game
             string bag = outing && bagLabel ? Hakaton.Expeditions.ExpeditionHud.BagLine(expedition.Loot) : "";
             bool shown = goalListed || bag.Length > 0;
             if (goalsBlock.activeSelf != shown) goalsBlock.SetActive(shown);
-            if (goalsTitleLabel && goalsTitleLabel.text != (goalListed ? goalsTitleText : "")) goalsTitleLabel.text = goalListed ? goalsTitleText : "";
+            string titleNow = goalListed ? Hakaton.Localization.Loc.T("Goals/Title", goalsTitleText) : "";
+            if (goalsTitleLabel && goalsTitleLabel.text != titleNow) goalsTitleLabel.text = titleNow;
             if (!goalListed) objectiveLabel.text = "";
             if (goalListed)
             {

@@ -1,4 +1,5 @@
 using System;
+using Hakaton.Localization;
 
 namespace Hakaton.Game
 {
@@ -149,16 +150,16 @@ namespace Hakaton.Game
         {
             switch (goal)
             {
-                case MainGoal.GoblinCard: return GoblinCardLine;
-                case MainGoal.BringLoot: return BringLootLine;
-                case MainGoal.MeetGod: return MeetGodLine;
-                case MainGoal.GoblinNews: return GoblinNewsLine;
-                case MainGoal.FindAnthill: return FindAnthillLine;
-                case MainGoal.AnthillDepth: return AnthillDepthLine;
-                case MainGoal.WorkShift: return WorkShiftLine;
-                case MainGoal.AnswerDoor: return AnswerDoorLine;
+                case MainGoal.GoblinCard: return Loc.T("Goals/GoblinCard", GoblinCardLine);
+                case MainGoal.BringLoot: return Loc.T("Goals/BringLoot", BringLootLine);
+                case MainGoal.MeetGod: return Loc.T("Goals/MeetGod", MeetGodLine);
+                case MainGoal.GoblinNews: return Loc.T("Goals/GoblinNews", GoblinNewsLine);
+                case MainGoal.FindAnthill: return Loc.T("Goals/FindAnthill", FindAnthillLine);
+                case MainGoal.AnthillDepth: return Loc.T("Goals/AnthillDepth", AnthillDepthLine);
+                case MainGoal.WorkShift: return Loc.T("Goals/WorkShift", WorkShiftLine);
+                case MainGoal.AnswerDoor: return Loc.T("Goals/AnswerDoor", AnswerDoorLine);
                 case MainGoal.None: return "";
-                default: return "Выручка: " + revenue + "/" + RevenueTarget(goal, marks);
+                default: return Loc.F("Goals/Revenue", "Выручка: {0}/{1}", revenue, RevenueTarget(goal, marks));
             }
         }
 
@@ -168,7 +169,7 @@ namespace Hakaton.Game
         /// </summary>
         public static string TakenNotice(MainGoal taken, GoalMarks marks, long revenue = long.MaxValue) =>
             (taken == MainGoal.SecondRevenue || taken == MainGoal.ThirdRevenue || taken == MainGoal.LastRevenue)
-            && revenue >= RevenueTarget(taken, marks) ? "Выручка " + RevenueTarget(taken, marks) + " взята." : null;
+            && revenue >= RevenueTarget(taken, marks) ? Loc.F("Goals/RevenueTaken", "Выручка {0} взята.", RevenueTarget(taken, marks)) : null;
 
         /// <summary>
         /// The goals' record for a save made before them (<paramref name="save"/> null or version 0), from what the save does
@@ -232,11 +233,11 @@ namespace Hakaton.Game
         {
             switch (goal)
             {
-                case SideGoal.TrophyCard: return TrophyCardLine;
-                case SideGoal.FullDisplay: return "+ Заполни витрину: " + display + "/" + slots;
-                case SideGoal.QueenSlain: return QueenLine;
-                case SideGoal.HapaySale: return HapayLine;
-                case SideGoal.PitPrize: return PitLine;
+                case SideGoal.TrophyCard: return Loc.T("Goals/TrophyCard", TrophyCardLine);
+                case SideGoal.FullDisplay: return Loc.F("Goals/FullDisplay", "+ Заполни витрину: {0}/{1}", display, slots);
+                case SideGoal.QueenSlain: return Loc.T("Goals/Queen", QueenLine);
+                case SideGoal.HapaySale: return Loc.T("Goals/Hapay", HapayLine);
+                case SideGoal.PitPrize: return Loc.T("Goals/Pit", PitLine);
                 default: return "";
             }
         }
@@ -250,7 +251,7 @@ namespace Hakaton.Game
         {
             var sides = Sides(facts);
             if (sides.Count == 0) return "";
-            var text = new System.Text.StringBuilder(SideHeading);
+            var text = new System.Text.StringBuilder(Loc.T("Goals/SideHeading", SideHeading));
             foreach (var goal in sides) text.Append('\n').Append(SideLine(goal, display, slots));
             return text.ToString();
         }
