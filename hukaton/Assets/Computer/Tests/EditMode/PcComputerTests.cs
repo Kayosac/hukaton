@@ -194,7 +194,7 @@ namespace Hakaton.Computer.Tests
             Assert.That((wallet.Balance, changes), Is.EqualTo((500, 5)));
         }
 
-        /// <summary>«Перезарядка пинка»: four steps, 150…1200 coins, take the kick's 2 s down to 0.8 s; after «Сердца».</summary>
+        /// <summary>«Перезарядка пинка»: eight steps, 150…2300 coins, take the kick's 2 s down to 0.3 s; after «Сердца».</summary>
         [Test]
         public void KickCooldownIsTheLastPlayerRowAndSpendsTheSharedWallet()
         {
@@ -206,12 +206,14 @@ namespace Hakaton.Computer.Tests
             Assert.That(tracks.Select(t => t.Title), Is.EqualTo(new[] { "Размер руки", "Сердца", "Перезарядка пинка" }));
             var row = tracks[2];
             string T(float s) => PcUpgradeTrack.Tenths(s);
-            Assert.That((row.Step, row.Steps, row.Price, row.Values), Is.EqualTo((0, 4, 150, "2 » " + T(1.6f) + " с")));
+            Assert.That((row.Step, row.Steps, row.Price, row.Values), Is.EqualTo((0, 8, 150, "2 » " + T(1.7f) + " с")));
             Assert.That(row.Buy(), Is.Null);
-            Assert.That((row.Step, row.Price, kick.Cooldown, wallet.Balance), Is.EqualTo((1, 400, 1.6f, 4850)));
-            Assert.That(row.Bought, Is.EqualTo("Пинок перезаряжается за " + T(1.6f) + " с."));
-            for (int i = 0; i < 3; i++) Assert.That(row.Buy(), Is.Null);
-            Assert.That((row.Maxed, row.Values, wallet.Balance), Is.EqualTo((true, T(.8f) + " с", 5000 - 2500)));
+            Assert.That((row.Step, row.Price, wallet.Balance), Is.EqualTo((1, 300, 4850)));
+            Assert.That(kick.Cooldown, Is.EqualTo(1.7f).Within(1e-4f));
+            Assert.That(row.Bought, Is.EqualTo("Пинок перезаряжается за " + T(1.7f) + " с."));
+            wallet.Credit(5000);
+            for (int i = 0; i < 7; i++) Assert.That(row.Buy(), Is.Null);
+            Assert.That((row.Maxed, row.Values, wallet.Balance), Is.EqualTo((true, T(.3f) + " с", 10000 - 8250)));
             Assert.That(row.Buy(), Is.Not.Null, "Nothing left to buy.");
         }
 

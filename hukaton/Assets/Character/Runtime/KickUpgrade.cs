@@ -10,10 +10,13 @@ namespace Hakaton.Character
     /// </summary>
     public sealed class KickUpgrade
     {
-        /// <summary>The cooldown after each step against the kick's own: 2 s » 1.6 » 1.3 » 1.0 » 0.8 s.</summary>
-        public static readonly float[] Factors = { .8f, .65f, .5f, .4f };
-        /// <summary>Cheaper than stamina (200…1800) and hearts (250…2200): the kick is for control, not for killing.</summary>
-        public static readonly int[] DefaultPrices = { 150, 400, 750, 1200 };
+        /// <summary>
+        /// The cooldown after each step against the kick's own (Kayosac, 2026-12-06: more steps, 0.3 s at the top):
+        /// 2 s » 1.7 » 1.4 » 1.15 » 0.95 » 0.75 » 0.6 » 0.45 » 0.3 s.
+        /// </summary>
+        public static readonly float[] Factors = { .85f, .7f, .575f, .475f, .375f, .3f, .225f, .15f };
+        /// <summary>A gentle climb, the first steps cheaper than stamina (200…) and hearts (250…).</summary>
+        public static readonly int[] DefaultPrices = { 150, 300, 500, 750, 1050, 1400, 1800, 2300 };
 
         readonly int[] prices;
 
