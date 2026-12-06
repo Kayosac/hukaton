@@ -125,13 +125,14 @@ namespace Hakaton.WorldAssembly
         public double NearDungeonChance = .09;
         public float NearDungeonBand = 112f;
         /// <summary>
-        /// While the story sends the player to an anthill and the apron is not home yet (DungeonProgress.HuntOuting), the
+        /// While the story sends the player to find an anthill and none has been found yet (DungeonProgress.HuntOuting), the
         /// chance just past the calm start by outing of that search (the last value holds from then on): the first outings
-        /// keep the world's own <see cref="NearDungeonChance"/>, so a quick player searches as usual; a slow one finds them
-        /// thicker every outing, and from the sixth one stands in nearly every direction (Kayosac, 2026-12-05: easier, but
-        /// not so easy the demo is over at once).
+        /// keep the world's own <see cref="NearDungeonChance"/>, so a quick player searches as usual; a slow one finds them a
+        /// little thicker every outing, at most .2 (the old first-time exception: one in nearly every direction, ~31 within
+        /// 360 m, against ~15 at .09). Once one is found the world's own chance holds again (Kayosac, 2026-12-06: .35 that
+        /// lasted until the apron was home put them «на каждом шагу»).
         /// </summary>
-        public double[] HuntDungeonChance = { .09, .09, .12, .16, .22, .35 };
+        public double[] HuntDungeonChance = { .09, .09, .12, .15, .18, .2 };
 
         /// <summary>The chance just past the calm start on outing <paramref name="outing"/> of the search (-1: no search).</summary>
         public double HuntChanceAt(int outing) =>

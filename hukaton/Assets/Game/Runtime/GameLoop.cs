@@ -1173,8 +1173,8 @@ namespace Hakaton.Game
         }
 
         /// <summary>
-        /// The outing about to start in the search for the anthill (goals «Найди Муравейник» and «Принеси добычу из
-        /// глубины», until the apron is home), counted from 0: the world stands the anthills thicker the longer the search
+        /// The outing about to start in the search for the first anthill (goal «Найди Муравейник», until one is found),
+        /// counted from 0: the world stands the anthills thicker the longer the search
         /// goes (DungeonProgress.HuntOuting, WorldRules.HuntDungeonChance); -1 outside it.
         /// </summary>
         public int HuntOutingNow
@@ -1182,7 +1182,9 @@ namespace Hakaton.Game
             get
             {
                 var goal = CurrentGoal;
-                bool hunting = !Hakaton.Expeditions.DungeonProgress.KeepsakeHome && (goal == MainGoal.FindAnthill || goal == MainGoal.AnthillDepth);
+                // Only until the first anthill is found: after that they stand as thick as ever (Kayosac, 2026-12-06).
+                bool found = expedition && expedition.Firsts != null && expedition.Firsts.anthillLineShown;
+                bool hunting = !found && !Hakaton.Expeditions.DungeonProgress.KeepsakeHome && goal == MainGoal.FindAnthill;
                 if (!hunting) return -1;
                 return journeysAtHunt < 0 ? 0 : Math.Max(0, Journeys - journeysAtHunt);
             }

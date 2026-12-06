@@ -43,8 +43,9 @@ namespace Hakaton.WorldAssembly.Tests
             }
             var last = new WorldRules { NearDungeonChance = plain.HuntChanceAt(99) };
             var (coveredLast, worstLast) = Survey(last, "a long search");
-            Assert.That(coveredLast, Is.GreaterThanOrEqualTo(.97), "in the end nearly every direction out of the start has an anthill within reach");
-            Assert.That(worstLast, Is.GreaterThanOrEqualTo(7));
+            Assert.That(coveredLast, Is.GreaterThanOrEqualTo(.95), "in the end nearly every direction out of the start has an anthill within reach");
+            Assert.That(worstLast, Is.GreaterThanOrEqualTo(6));
+            Assert.That(plain.HuntChanceAt(99), Is.LessThanOrEqualTo(.2), "never thicker than the old first-time exception: not one at every step");
         }
 
         static (double covered, int worst) Survey(WorldRules rules, string what)
