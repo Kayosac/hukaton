@@ -7,9 +7,11 @@ namespace Hakaton.Localization
     /// <summary>
     /// Translates every TextMeshPro label whose whole text is a known term in any language: inspector texts and code
     /// literals need no changes, the term's Russian text is the key (<see cref="Loc.Auto"/>). TMP reports a changed text
-    /// while it builds the mesh, so such a label is remembered and checked again right before every canvas render: a
-    /// label that code refills with the Russian text each frame still shows the translation, without flicker. Labels typed by Text Animator are skipped:
-    /// <c>TypedLine</c> translates what it types itself. On a language change every label on screen is translated again.
+    /// while it builds the mesh, so such a label is remembered and translated again in <see cref="Canvas.preWillRenderCanvases"/>,
+    /// before the canvases rebuild their meshes: a label that code refills with the Russian text every frame (often
+    /// «if (label.text != russian) label.text = russian», always true once the label reads English) still renders the
+    /// translation. Translating after the rebuild (willRenderCanvases) showed the English for a frame now and then and
+    /// the Russian otherwise. On a language change every label is translated again.
     /// Texts with numbers or names inside match a template term (<see cref="Loc.Auto"/>).
     /// </summary>
     public sealed class AutoTranslator : MonoBehaviour
@@ -31,7 +33,7 @@ namespace Hakaton.Localization
         {
             TMPro_EventManager.TEXT_CHANGED_EVENT.Add(OnTextChanged);
             Loc.Changed += TranslateAll;
-            Canvas.willRenderCanvases += BeforeRender;
+            Canvas.preWillRenderCanvases += BeforeRender;
             TranslateAll();
         }
 
@@ -39,17 +41,26 @@ namespace Hakaton.Localization
         {
             TMPro_EventManager.TEXT_CHANGED_EVENT.Remove(OnTextChanged);
             Loc.Changed -= TranslateAll;
-            Canvas.willRenderCanvases -= BeforeRender;
+            Canvas.preWillRenderCanvases -= BeforeRender;
         }
 
         static void OnTextChanged(Object changed)
         {
             if (!(changed is TMP_Text label)) return;
-            if (Typed(label)) { NoteUntranslated(label, label.text); return; }
+            if (rebuilding) return;
             string translated = Loc.Auto(label.text);
-            if (translated != label.text) Tracked.Add(label);
             NoteUntranslated(label, translated);
+            if (translated == label.text) return;
+            Tracked.Add(label);
+            // The mesh just built is Russian and goes on screen this frame (TMP announces the change during the canvas
+            // rebuild, after BeforeRender): rebuild it at once in the current language, so a new label never shows a
+            // Russian frame.
+            rebuilding = true;
+            try { label.text = translated; label.ForceMeshUpdate(); }
+            finally { rebuilding = false; }
         }
+
+        static bool rebuilding;
 
         /// <summary>
         /// Editor only: a Russian text with no term (whatever the language now) is written once to
@@ -94,7 +105,7 @@ namespace Hakaton.Localization
         static void TranslateAll()
         {
             foreach (var label in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (!Typed(label) && Loc.Auto(label.text) != label.text) { Tracked.Add(label); Translate(label); }
+                if (Loc.Auto(label.text) != label.text) { Tracked.Add(label); Translate(label); }
                 else if (label.gameObject.activeInHierarchy) NoteUntranslated(label, label.text);
         }
 
@@ -104,14 +115,6 @@ namespace Hakaton.Localization
             string text = label.text, translated = Loc.Auto(text);
             if (translated != text) label.text = translated;
             else NoteUntranslated(label, text);
-        }
-
-        /// <summary>Text Animator owns the label's text (a typed line, an animated caption): leave it alone.</summary>
-        static bool Typed(TMP_Text label)
-        {
-            foreach (var component in label.GetComponents<MonoBehaviour>())
-                if (component && component.GetType().Namespace?.StartsWith("Febucci") == true) return true;
-            return false;
         }
     }
 }

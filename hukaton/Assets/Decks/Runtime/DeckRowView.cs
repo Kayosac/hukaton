@@ -12,7 +12,7 @@ namespace Hakaton.Decks.Unity
         public void Bind(CardCopy copy, Color color, bool selected)
         {
             CopyId = copy?.Id ?? 0;
-            title.text = copy == null ? "—" : $"{copy.Id:00}  {copy.Spec.Name}";
+            title.text = copy == null ? "—" : $"{copy.Id:00}  {Hakaton.Localization.Loc.Auto(copy.Spec.Name)}";
             level.text = copy == null ? "" : CardCopy.UpgradeMark(copy.Level);
             marker.color = copy == null ? new Color(.17f, .20f, .18f) : color;
             button.interactable = copy != null;

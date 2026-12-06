@@ -285,6 +285,9 @@ namespace Hakaton.Localization
         public static string Language => LocalizationManager.CurrentLanguage;
         public static string LanguageCode => LocalizationManager.CurrentLanguageCode;
 
+        /// <summary>The game is in Russian, the source language (also before any language is set).</summary>
+        public static bool IsRussian => string.IsNullOrEmpty(LanguageCode) || LanguageCode == "ru";
+
         public static List<string> Languages => LocalizationManager.GetAllLanguages();
 
         /// <summary>Switches the language, remembers it for the next launch and re-localizes everything on screen.</summary>

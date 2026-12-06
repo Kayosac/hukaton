@@ -14,6 +14,8 @@ namespace Hakaton.Computer
         [TextArea] public string text = "";
         [Tooltip("The picture's frames (two blink in turn; one stays still; none hides the picture).")]
         public Sprite[] frames = Array.Empty<Sprite>();
+        [Tooltip("The frames when the game is not in Russian (a picture with Russian lettering drawn in); empty uses «frames».")]
+        public Sprite[] framesEnglish = Array.Empty<Sprite>();
         [Tooltip("Editable text laid over the picture, in the same pixel coordinates.")]
         public PcAdLettering lettering;
         [Tooltip("The window's 9-slice frame; empty keeps the prefab's.")]
@@ -99,7 +101,9 @@ namespace Hakaton.Computer
                 Destroy(lettering.gameObject);
                 lettering = null;
             }
-            frames = ad?.frames ?? Array.Empty<Sprite>();
+            frames = ad == null ? Array.Empty<Sprite>()
+                : ad.framesEnglish != null && ad.framesEnglish.Length > 0 && !Hakaton.Localization.Loc.IsRussian ? ad.framesEnglish
+                : ad.frames ?? Array.Empty<Sprite>();
             shownFrame = -1;
             clock = 0;
             if (ad != null)
