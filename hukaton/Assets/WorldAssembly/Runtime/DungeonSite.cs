@@ -123,6 +123,7 @@ namespace Hakaton.WorldAssembly.Unity
         void Update()
         {
             NotePrize();
+            WatchAshes();
             var world = World;
             // Underground the trophy cards include the dungeon's own (Вербовка, Эхолот).
             if (world && world.trophies) world.trophies.Underground = current;
@@ -381,6 +382,36 @@ namespace Hakaton.WorldAssembly.Unity
         }
 
         readonly Dictionary<DungeonBuilder, List<Burnable>> kindling = new Dictionary<DungeonBuilder, List<Burnable>>();
+        readonly Dictionary<Burnable, Collider[]> kindlingBodies = new Dictionary<Burnable, Collider[]>();
+        DungeonBuilder ashesOf;
+        int ashes;
+        float nextAshes;
+
+        /// <summary>
+        /// A prop burnt to ash (its colliders off, BurnableField.Finish) is out of the enemies' way too: when the count
+        /// of the current dungeon's burnt props changes (one more burnt, or all put back for a new outing), its
+        /// navigation is built again from what stands now (<see cref="DungeonBuilder.RefreshNavigation"/>).
+        /// </summary>
+        void WatchAshes()
+        {
+            if (!current || Time.time < nextAshes) return;
+            nextAshes = Time.time + .25f;
+            if (!kindling.TryGetValue(current, out var list)) return;
+            int gone = 0;
+            foreach (var b in list)
+            {
+                if (!b) continue;
+                if (!kindlingBodies.TryGetValue(b, out var bodies)) kindlingBodies[b] = bodies = b.GetComponentsInChildren<Collider>();
+                bool stands = false;
+                foreach (var c in bodies)
+                    if (c && c.enabled && !c.isTrigger && c.gameObject.activeInHierarchy) { stands = true; break; }
+                if (!stands && bodies.Length > 0) gone++;
+            }
+            if (ashesOf != current) { ashesOf = current; ashes = gone; return; }
+            if (gone == ashes) return;
+            ashes = gone;
+            current.RefreshNavigation();
+        }
 
         // ---------- inhabitants ----------
 
@@ -619,6 +650,8 @@ namespace Hakaton.WorldAssembly.Unity
                 foreach (var list in kindling.Values)
                     foreach (var k in list) if (k) streamer.fire.Leave(k);
             kindling.Clear();
+            kindlingBodies.Clear();
+            ashesOf = null;
             foreach (var b in built.Values) if (b) Destroy(b.gameObject);
             built.Clear();
             prizes.Clear();

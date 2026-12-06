@@ -44,6 +44,16 @@ namespace Hakaton.Dungeons.Unity
         NavMeshData navData;
         /// <summary>The chambers' props in the way, a sheet each, for the navigation (see <see cref="PropFootprint"/>).</summary>
         readonly List<Mesh> propSheets = new List<Mesh>();
+        // What the navigation was built from, to build it again when something in the way is gone (RefreshNavigation).
+        readonly List<NavMeshBuildSource> cellSources = new List<NavMeshBuildSource>();
+        readonly HashSet<Cell> navBare = new HashSet<Cell>();
+        NavMeshBuildSettings navAgent;
+        PropFootprint.Settings navFootprint;
+        Bounds navBounds;
+        AsyncOperation navUpdate;
+        bool navAgain;
+        /// <summary>Sheets of the navigation before the one being built: kept until that build is done.</summary>
+        readonly List<Mesh> retiredSheets = new List<Mesh>();
 
         const float S = DungeonPlan.CellSize;
         const float RowHeight = 4f;
@@ -62,6 +72,12 @@ namespace Hakaton.Dungeons.Unity
             navData = null;
             foreach (var sheet in propSheets) if (sheet) Kill(sheet);
             propSheets.Clear();
+            foreach (var sheet in retiredSheets) if (sheet) Kill(sheet);
+            retiredSheets.Clear();
+            cellSources.Clear();
+            navBare.Clear();
+            navUpdate = null;
+            navAgain = false;
             if (Built) Kill(Built.gameObject);
             Built = null;
             Plan = null;
@@ -585,17 +601,12 @@ namespace Hakaton.Dungeons.Unity
             footprint.radius = agent.agentRadius;
             // The props keep the clearance they had with the agent's own radius (the bodies are that wide).
             footprint.margin += own - agent.agentRadius;
-            var placed = new List<(ChamberTemplate kind, ChamberTemplate placed)>();
-            foreach (var kv in Chambers)
-                if (kv.Value) placed.Add((Template(Plan.Rooms[kv.Key]), kv.Value));
-            var inTheWay = PropFootprint.Boxes(placed, footprint);
-            for (int c = 0; c < placed.Count; c++)
-            {
-                if (inTheWay[c].Count == 0) continue;
-                var sheet = PropFootprint.Sheet(inTheWay[c], (agent.agentClimb + agent.agentHeight) / 2);
-                propSheets.Add(sheet);
-                sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = sheet, transform = placed[c].placed.transform.localToWorldMatrix, area = NotWalkable });
-            }
+            cellSources.Clear();
+            cellSources.AddRange(sources);
+            navAgent = agent;
+            navFootprint = footprint;
+            navBounds = bounds;
+            AddPropSheets(sources, agent, footprint);
             // The earth shell (walls, corners, tunnel collars, wall roots, corridor dressing) bulges into the cells: what
             // of it stands in a body's way is not walkable either, else the way runs along the cell's edge into the earth.
             // Where that would part two open cells (a narrow doorway with a prop just inside), those cells go without it:
@@ -624,6 +635,64 @@ namespace Hakaton.Dungeons.Unity
                 Kill(shell);
             }
             ShellBareCells = bare.Count;
+            navBare.Clear();
+            navBare.UnionWith(bare);
+        }
+
+        void AddPropSheets(List<NavMeshBuildSource> sources, NavMeshBuildSettings agent, PropFootprint.Settings footprint)
+        {
+            var placed = new List<(ChamberTemplate kind, ChamberTemplate placed)>();
+            foreach (var kv in Chambers)
+                if (kv.Value) placed.Add((Template(Plan.Rooms[kv.Key]), kv.Value));
+            var inTheWay = PropFootprint.Boxes(placed, footprint);
+            for (int c = 0; c < placed.Count; c++)
+            {
+                if (inTheWay[c].Count == 0) continue;
+                var sheet = PropFootprint.Sheet(inTheWay[c], (agent.agentClimb + agent.agentHeight) / 2);
+                propSheets.Add(sheet);
+                sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = sheet, transform = placed[c].placed.transform.localToWorldMatrix, area = NotWalkable });
+            }
+        }
+
+        /// <summary>
+        /// Builds the navigation again, in the background, from what is in the way now: a prop burnt to ash (its
+        /// colliders off) leaves its floor and the way through it open, one back again closes it. The cells left without
+        /// the shell sheet stay so. Asked again while a build runs, it builds once more after it.
+        /// </summary>
+        public void RefreshNavigation()
+        {
+            if (!navData || Plan == null || !Built) return;
+            if (navUpdate != null && !navUpdate.isDone) { navAgain = true; return; }
+            foreach (var sheet in retiredSheets) if (sheet) Kill(sheet);
+            retiredSheets.Clear();
+            retiredSheets.AddRange(propSheets);
+            propSheets.Clear();
+            Physics.SyncTransforms();
+            var sources = new List<NavMeshBuildSource>(cellSources);
+            AddPropSheets(sources, navAgent, navFootprint);
+            var shell = ShellSheet(navAgent, navBare);
+            if (shell)
+            {
+                propSheets.Add(shell);
+                sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = shell, transform = Built.localToWorldMatrix, area = NotWalkable });
+            }
+            navUpdate = NavMeshBuilder.UpdateNavMeshDataAsync(navData, navAgent, sources, navBounds);
+            NavigationRefreshes++;
+        }
+
+        /// <summary>How many times the navigation was built again (tests).</summary>
+        public int NavigationRefreshes { get; private set; }
+
+        /// <summary>True while a build of <see cref="RefreshNavigation"/> runs.</summary>
+        public bool RefreshingNavigation => navUpdate != null && !navUpdate.isDone;
+
+        void Update()
+        {
+            if (navUpdate == null || !navUpdate.isDone) return;
+            navUpdate = null;
+            foreach (var sheet in retiredSheets) if (sheet) Kill(sheet);
+            retiredSheets.Clear();
+            if (navAgain) { navAgain = false; RefreshNavigation(); }
         }
 
         /// <summary>How many cells were left without the shell sheet so as not to part the way (tests).</summary>
