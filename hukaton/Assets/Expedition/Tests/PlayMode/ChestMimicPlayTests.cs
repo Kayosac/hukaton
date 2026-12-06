@@ -83,7 +83,7 @@ namespace Hakaton.Expeditions.Tests.PlayMode
             yield return Seconds(mimic.warnSeconds + .4f);
             Assert.That(mimic.Bites, Is.EqualTo(1), "the bite lands on a player who stayed");
             Assert.That(mimic.Hunting, Is.True, "it does not run off: it stays on the player");
-            yield return Seconds(ChestMimic.HuntBiteEvery + ChestMimic.HuntWarnSeconds + 1f);
+            yield return Seconds(mimic.Power.biteEvery + mimic.Power.warn + 1f);
             Assert.That(mimic.Bites, Is.GreaterThanOrEqualTo(2), "a player who stays is bitten again");
             Assert.That(mimic.Current, Is.EqualTo(ChestMimic.State.Alert));
         }
@@ -108,7 +108,7 @@ namespace Hakaton.Expeditions.Tests.PlayMode
         [UnityTest]
         public IEnumerator OutrunItGoesHomeAndThenSpringsWithoutE()
         {
-            var mimic = Lab(2);
+            var mimic = Lab(3);
             StandInFront(mimic, 1.8f);
             yield return null;
             Assert.That(mimic.chest.Open(), Is.True);
@@ -116,7 +116,7 @@ namespace Hakaton.Expeditions.Tests.PlayMode
             Assert.That(mimic.Bites, Is.EqualTo(1));
 
             // Gone far: it gives up and plays chest again where it appeared, on guard.
-            world.motor.Teleport(mimic.Home + new Vector3(0, 0, -(ChestMimic.GiveUpDistance + 3)), Quaternion.identity);
+            world.motor.Teleport(mimic.Home + new Vector3(0, 0, -(mimic.Power.giveUp + 3)), Quaternion.identity);
             float until = Time.time + 10;
             while (mimic.Busy && Time.time < until) yield return null;
             Assert.That(mimic.Busy, Is.False, "plays chest again after it gives up");
@@ -125,10 +125,57 @@ namespace Hakaton.Expeditions.Tests.PlayMode
             Assert.That(Flat(mimic.transform.position - mimic.Home).magnitude, Is.LessThan(1.2f), "back home");
 
             // On guard it springs at a player who walks up, no E needed.
-            StandInFront(mimic, 1.8f);
+            StandInFront(mimic, mimic.Power.ambush - .3f);
             yield return Seconds(mimic.warnSeconds + .5f);
             Assert.That(mimic.Bites, Is.EqualTo(2));
             Assert.That(mimic.chest.Opened, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator RicherTiersAreStrongerAndTheBeggarsIsACoward()
+        {
+            yield return null;
+            // Rank 1 does not hunt (its speed is how fast it runs away): the hunters are compared from rank 2 up.
+            for (int rank = 3; rank <= 5; rank++)
+            {
+                ChestMimic.Strength weaker = ChestMimic.StrengthOf(rank - 1), stronger = ChestMimic.StrengthOf(rank);
+                Assert.That(stronger.coward, Is.False, "rank " + rank + " hunts");
+                Assert.That(stronger.speed, Is.GreaterThan(weaker.speed), "speed, rank " + rank);
+                Assert.That(stronger.biteEvery, Is.LessThan(weaker.biteEvery), "bite rate, rank " + rank);
+                Assert.That(stronger.giveUp, Is.GreaterThan(weaker.giveUp), "persistence, rank " + rank);
+            }
+            Assert.That(ChestMimic.StrengthOf(1).coward, Is.True);
+            Assert.That(ChestMimic.StrengthOf(5).speed, Is.EqualTo(ChestMimic.HuntSpeed), "the richest is as before");
+            Assert.That(ChestMimic.StrengthOf(5).biteEvery, Is.EqualTo(ChestMimic.HuntBiteEvery));
+            for (int rank = 2; rank <= 5; rank++)
+            {
+                var weaker = AssetDatabase.LoadAssetAtPath<ChestMimic>(Prefab(rank - 1));
+                var stronger = AssetDatabase.LoadAssetAtPath<ChestMimic>(Prefab(rank));
+                Assert.That(stronger.maxHealth, Is.GreaterThan(weaker.maxHealth), "health, rank " + rank);
+                Assert.That(stronger.biteHalfHearts, Is.GreaterThanOrEqualTo(weaker.biteHalfHearts), "bite, rank " + rank);
+            }
+            Assert.That(AssetDatabase.LoadAssetAtPath<ChestMimic>(Prefab(1)).maxHealth, Is.EqualTo(1), "the beggar's dies of one poke");
+        }
+
+        static string Prefab(int rank) =>
+            "Assets/Expedition/Prefabs/Chests/Mimics/" + new[] { "Mimic 1 Beggar", "Mimic 2 Common", "Mimic 3 Sturdy", "Mimic 4 Rich", "Mimic 5 Legendary" }[rank - 1] + ".prefab";
+
+        [UnityTest]
+        public IEnumerator TheBeggarsSnapsOnceAndRunsOffAndDiesOfOnePoke()
+        {
+            var mimic = Lab(1);
+            StandInFront(mimic, 1.8f);
+            yield return null;
+            Vector3 player = world.motor.transform.position;
+            Assert.That(mimic.chest.Open(), Is.True);
+            yield return Seconds(mimic.warnSeconds + .4f);
+            Assert.That(mimic.Bites, Is.EqualTo(1), "it still snaps at whoever opens it");
+            yield return Seconds(1.5f);
+            Assert.That(mimic.Hiding || !mimic.Busy, Is.True, "then it runs off instead of hunting");
+            Assert.That(mimic.Bites, Is.EqualTo(1), "and does not bite again");
+            Assert.That(Flat(mimic.transform.position - player).magnitude, Is.GreaterThan(3.5f), "away from the player");
+            Assert.That(mimic.Kicked(mimic.Centre, Vector3.forward), Is.True);
+            Assert.That(mimic.Current, Is.EqualTo(ChestMimic.State.Dead), "one kick is enough");
         }
 
         [UnityTest]
