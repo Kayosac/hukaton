@@ -1110,6 +1110,27 @@ namespace Hakaton.WorldAssembly.EditorTools
             return false;
         }
 
+        /// <summary>Lowers a piece whose lowest part stays clear of the ground under it (all of its footprint) onto the ground.</summary>
+        static void SinkToBed(GameObject go, TileTerrain t)
+        {
+            var renderers = go.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0 || !groundCollider) return;
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            var chunk = groundCollider.transform;
+            float highest = float.MinValue;
+            foreach (var (fx, fz) in new[] { (-.3f, -.3f), (.3f, -.3f), (-.3f, .3f), (.3f, .3f), (0f, 0f) })
+            {
+                var local = chunk.InverseTransformPoint(new Vector3(b.center.x + b.size.x * fx, 0, b.center.z + b.size.z * fz));
+                var at = new Vector2(local.x + 8, local.z + 8);
+                highest = Mathf.Max(highest, chunk.TransformPoint(new Vector3(local.x, GroundY(t, at), local.z)).y);
+            }
+            // Still standing on the ground somewhere under it: left as set.
+            if (b.min.y <= highest) return;
+            go.transform.position += Vector3.down * (b.min.y - highest + .05f);
+            Physics.SyncTransforms();
+        }
+
         /// <summary>Tips a piece over onto its side and sets it down on whatever is under it.</summary>
         static void LayDown(GameObject go)
         {
@@ -1745,6 +1766,9 @@ namespace Hakaton.WorldAssembly.EditorTools
                     go.transform.localRotation = Quaternion.Euler(0, prop.Yaw, 0);
                     go.transform.localPosition = new Vector3(at.x, TileTerrain.WaterLevel + (prop.OnWater ? .015f : -prop.WaterLine.Value), at.z);
                     Physics.SyncTransforms();
+                    // Set by its water line it may stand short of a shallow bed and hang in the water: it goes down to the
+                    // bed (Kayosac, 2026-12-06: better sunk than hanging).
+                    if (!prop.OnWater) SinkToBed(go, t);
                 }
                 if (prop.Lift != 0) go.transform.position += Vector3.up * prop.Lift;
                 if (prop.Lying) LayDown(go);

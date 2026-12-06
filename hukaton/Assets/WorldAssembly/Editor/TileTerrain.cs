@@ -444,7 +444,7 @@ namespace Hakaton.WorldAssembly.EditorTools
                 seatRadii[prop.Asset] = reach;
             }
             if (reach <= 0) return 0;
-            return Mathf.Clamp(reach * .9f * Mathf.Max(Mathf.Abs(prop.Scale.x), Mathf.Abs(prop.Scale.z)), .3f, 3f);
+            return Mathf.Clamp(reach * Mathf.Max(Mathf.Abs(prop.Scale.x), Mathf.Abs(prop.Scale.z)), .3f, 4.5f);
         }
 
         /// <summary>Height of the waves every chunk edge carries, m: the same on all edges of all chunks.</summary>
