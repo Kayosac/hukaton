@@ -1131,6 +1131,38 @@ namespace Hakaton.WorldAssembly.EditorTools
             Physics.SyncTransforms();
         }
 
+        /// <summary>
+        /// Hangs a piece by its top from the first solid thing over it (a bough, a crown), trying spots from
+        /// <paramref name="at"/> in towards <paramref name="toward"/>. False when nothing solid is over any of them.
+        /// </summary>
+        static bool HangFromAbove(GameObject go, TileTerrain t, Vector2 at, Vector2 toward, float keepOff)
+        {
+            var renderers = go.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return false;
+            Physics.SyncTransforms();
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            float top = b.max.y - go.transform.position.y, height = b.size.y;
+            var chunk = go.transform;
+            while (chunk.parent) chunk = chunk.parent;
+            for (float k = 0; k <= 1.001f; k += .1f)
+            {
+                var p = Vector2.Lerp(at, toward, k);
+                if (Vector2.Distance(p, toward) < keepOff) break;
+                var foot = chunk.TransformPoint(new Vector3(p.x - 8, GroundY(t, p), p.y - 8));
+                // A bough between 2.2 m (the charm clears a head) and 9 m up.
+                var from = foot + Vector3.up * (1.8f + height);
+                foreach (var hit in Physics.RaycastAll(from, Vector3.up, 9 - 1.8f - height, ~(1 << 4), QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+                {
+                    if (hit.collider.transform.IsChildOf(go.transform)) continue;
+                    go.transform.position = new Vector3(foot.x, hit.point.y - top + .05f, foot.z);
+                    Physics.SyncTransforms();
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Tips a piece over onto its side and sets it down on whatever is under it.</summary>
         static void LayDown(GameObject go)
         {
@@ -1389,7 +1421,9 @@ namespace Hakaton.WorldAssembly.EditorTools
                 var web = Place(floor, "Decals/FA_D21_WebDrape", null, Vector2.zero, Mathf.Atan2(b.x - a.x, b.y - a.y) * Mathf.Rad2Deg, Vector3.one * 1.6f);
                 var mid = (a + b) / 2;
                 if (web) web.transform.localPosition = new Vector3(mid.x - 8, GroundY(t, mid) + 2.4f, mid.y - 8);
-                Bare(web);
+                // Hung from a bough over the gap (in towards the nearer trunk), not from the air.
+                if (web && !HangFromAbove(web, t, mid, a, ra + .3f)) { Object.DestroyImmediate(web); web = null; }
+                if (web) Bare(web);
             }
 
             if (f.Heart)
@@ -1409,6 +1443,9 @@ namespace Hakaton.WorldAssembly.EditorTools
                     var at = f.Hub + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (ForestLayout.TrunkRadius + 3.2f);
                     var charm = Place(shrine, "Markers/" + (k % 2 == 0 ? "FA_MK17_MobileTwigs" : "FA_MK10_CharmTwigDiamond"), null, Vector2.zero, Rnd(0, 360), Vector3.one * 1.3f);
                     if (charm) charm.transform.localPosition = new Vector3(at.x - 8, GroundY(t, at) + Rnd(2.6f, 3.4f), at.y - 8);
+                    // A charm hangs from a bough of the great tree, never from the air (Kayosac, 2026-12-06): moved in
+                    // towards the trunk until a bough is over it, hung by its top from there; with none, left out.
+                    if (charm && !HangFromAbove(charm, t, at, f.Hub, ForestLayout.TrunkRadius + .5f)) { Object.DestroyImmediate(charm); continue; }
                     Bare(charm);
                     if (charm && great) charm.transform.SetParent(great.transform, true);
                 }
