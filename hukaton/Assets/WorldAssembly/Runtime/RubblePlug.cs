@@ -6,9 +6,10 @@ using UnityEngine;
 namespace Hakaton.WorldAssembly.Unity
 {
     /// <summary>
-    /// A heap of loose earth that fills a way from wall to wall (a dungeon stash's lock). Only the «Сквозняк» card's gust
-    /// shifts it: the heap is blown off along the wind as tumbling chunks in a cloud of dust, and the way is open for the
-    /// rest of the outing. The heap is solid as it looks; nothing invisible blocks.
+    /// A heap of loose earth that fills a way from wall to wall (a dungeon stash's lock). The «Сквозняк» card's gust or a
+    /// powder barrel going off near it (<see cref="PowderBarrel.Blasted"/>: the one the anthill stands beside it, or one
+    /// brought) shifts it: the heap is blown off, along the wind or away from the blast, as tumbling chunks in a cloud of
+    /// dust, and the way is open for the rest of the outing. The heap is solid as it looks; nothing invisible blocks.
     /// </summary>
     public sealed class RubblePlug : MonoBehaviour
     {
@@ -27,6 +28,8 @@ namespace Hakaton.WorldAssembly.Unity
         public SfxCue sound;
 
         public bool Cleared { get; private set; }
+        [Tooltip("A powder barrel's blast takes the heap when its middle is within the blast's radius and this much more, m.")]
+        [Min(0)] public float blastSlack = 1.3f;
         ExpeditionWorld world;
         float nextLook;
 
@@ -36,6 +39,18 @@ namespace Hakaton.WorldAssembly.Unity
             if (crash) sound = crash;
             if (chunkPrefab) debris = chunkPrefab;
             if (dustPrefab) dust = dustPrefab;
+        }
+
+        void OnEnable() => PowderBarrel.Blasted += Blasted;
+
+        void OnDisable() => PowderBarrel.Blasted -= Blasted;
+
+        void Blasted(Vector3 centre, float radius)
+        {
+            if (Cleared) return;
+            var middle = transform.position + Vector3.up * 1.2f;
+            if ((middle - centre).sqrMagnitude > (radius + blastSlack) * (radius + blastSlack)) return;
+            Blow(middle - centre);
         }
 
         void Update()

@@ -220,6 +220,9 @@ namespace Hakaton.Expeditions.Cards
 
         // ---------------- взрыв ----------------
 
+        /// <summary>Какая-то бочка взорвалась: центр и радиус взрыва (завал муравейника рядом разлетается).</summary>
+        public static event System.Action<Vector3, float> Blasted;
+
         /// <summary>Бум: урон, огонь и отброс всем рядом, поджиг горючего, цепь соседних бочек; бочки больше нет.</summary>
         public void Explode()
         {
@@ -236,6 +239,7 @@ namespace Hakaton.Expeditions.Cards
                 world.Play(blastSound, centre);
                 bool hit = HitEveryone(world, centre);
                 PushLooseBodies(centre);
+                Blasted?.Invoke(centre, numbers.radius);
                 using (ListPool<ICardZone>.Get(out var nearby))
                 {
                     world.Zones.Near(centre, numbers.radius, nearby, CardZoneKind.PowderBarrel);

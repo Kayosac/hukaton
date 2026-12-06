@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Hakaton.Dungeons.Unity;
 using Hakaton.Expeditions;
+using Hakaton.Expeditions.Cards;
 using Hakaton.OldApiary;
 using UnityEngine;
 using UnityEngine.AI;
@@ -13,9 +14,10 @@ namespace Hakaton.WorldAssembly.Unity
     /// (same scene, no loading), kept as the player left it for the rest of the outing, and thrown away when the outing
     /// ends. While the player is underground the air holds the <see cref="WorldAtmosphere.Burrow"/> mood.
     /// <para>
-    /// Until the player has opened an anthill's prize chest (<see cref="DungeonProgress.AnthillPrizeOpened"/>, saved with
-    /// the game) every anthill is laid small: one level, no Queen. A dungeon is sized when it is first laid, so one already
-    /// laid this outing stays as it is even if the first prize is opened meanwhile.
+    /// While the story sends the player to the anthill (until Delmon's apron is home, <see cref="DungeonProgress.KeepsakeHome"/>,
+    /// saved with the game) every anthill is laid small and easy: one level, no Queen. After it every anthill is deep, with
+    /// the Queen at the bottom (Kayosac, 2026-12-06). A dungeon is sized when it is first laid, so one already laid this
+    /// outing stays as it is.
     /// </para>
     /// <para>
     /// The way between is walked, not jumped: the surface mound and the dungeon's entrance chamber each have the same
@@ -302,8 +304,8 @@ namespace Hakaton.WorldAssembly.Unity
             Physics.SyncTransforms();
         }
 
-        /// <summary>A dungeon laid now may be the large one only once an anthill's prize chest has been opened.</summary>
-        public static bool LargeAllowed => DungeonProgress.AnthillPrizeOpened;
+        /// <summary>A dungeon laid now is the deep one (levels, the Queen) once the story's anthill is done: the apron is home.</summary>
+        public static bool Deep => DungeonProgress.KeepsakeHome;
 
         /// <summary>The prize chests of the dungeons laid this outing: the first one opened is noted for good.</summary>
         readonly List<TreasureChest> prizes = new List<TreasureChest>();
@@ -327,10 +329,12 @@ namespace Hakaton.WorldAssembly.Unity
             b = go.AddComponent<DungeonBuilder>();
             b.kit = kit;
             go.AddComponent<DungeonCulling>().viewer = Camera.main ? Camera.main.transform : null;
-            b.Build(entrance.seed, LargeAllowed);
+            b.Build(entrance.seed, Deep);
             Populate(b, entrance.seed);
             DungeonHazards.Lay(b, World, entrance.seed);
             Kindle(b);
+            Shatterable(b);
+            Barrels(b, new System.Random(entrance.seed ^ 0x6a09e667));
             built[entrance.coord] = b;
             return b;
         }
@@ -407,10 +411,166 @@ namespace Hakaton.WorldAssembly.Unity
                     if (c && c.enabled && !c.isTrigger && c.gameObject.activeInHierarchy) { stands = true; break; }
                 if (!stands && bodies.Length > 0) gone++;
             }
+            // A broken prop (a mushroom, a crate, a pot) is out of the way just the same.
+            if (shattering.TryGetValue(current, out var breakables))
+                foreach (var b in breakables) if (b && b.Broken) gone++;
             if (ashesOf != current) { ashesOf = current; ashes = gone; return; }
             if (gone == ashes) return;
             ashes = gone;
             current.RefreshNavigation();
+        }
+
+        // ---------- what breaks ----------
+
+        readonly Dictionary<DungeonBuilder, List<Breakable>> shattering = new Dictionary<DungeonBuilder, List<Breakable>>();
+
+        /// <summary>
+        /// The anthill's props that break like the surface's pumpkins, pots and crates (Kayosac, 2026-12-06: «хотя бы грибы
+        /// нужно иметь возможность разбивать»): <see cref="DungeonKit.breakables"/> by prop name. They stand fixed, so
+        /// the blows come as to a fence (<see cref="PropPhysics.HitFixed"/>): a kick, a striking card, a blast, a charging
+        /// ant. A broken one frees the enemies' way like one burnt (<see cref="WatchAshes"/>); a glow whose part broke goes
+        /// out with it.
+        /// </summary>
+        void Shatterable(DungeonBuilder dungeon)
+        {
+            var kit = dungeon.kit;
+            var list = new List<Breakable>();
+            shattering[dungeon] = list;
+            if (kit.breakables == null || kit.breakables.Count == 0) return;
+            var stack = new Stack<Transform>();
+            stack.Push(dungeon.transform);
+            while (stack.Count > 0)
+            {
+                var t = stack.Pop();
+                int match = -1;
+                for (int i = 0; i < kit.breakables.Count; i++)
+                    if (!string.IsNullOrEmpty(kit.breakables[i].prop) && kit.breakables[i].kind is BreakableKind && t.name.StartsWith(kit.breakables[i].prop)) { match = i; break; }
+                if (match < 0 || t.GetComponentInParent<TreasureChest>() || t.GetComponentInParent<WorldObstacle>() || t.GetComponentInParent<RubblePlug>())
+                {
+                    if (match < 0) for (int i = 0; i < t.childCount; i++) stack.Push(t.GetChild(i));
+                    continue;
+                }
+                var rule = kit.breakables[match];
+                var target = string.IsNullOrEmpty(rule.part) ? t : Part(t, rule.part);
+                if (!target || !target.GetComponentInChildren<Collider>()) continue;
+                if (!target.TryGetComponent(out Breakable breakable)) breakable = target.gameObject.AddComponent<Breakable>();
+                breakable.kind = (BreakableKind)rule.kind;
+                list.Add(breakable);
+                if (target != t)
+                    foreach (var glow in t.GetComponentsInChildren<Light>(true))
+                        if (!glow.transform.IsChildOf(target)) target.gameObject.AddComponent<DimWhenBroken>().Watch(breakable, glow);
+            }
+        }
+
+        static Transform Part(Transform prop, string name)
+        {
+            foreach (var t in prop.GetComponentsInChildren<Transform>(true)) if (t != prop && t.name.StartsWith(name)) return t;
+            return null;
+        }
+
+        /// <summary>The wall fungi's glow, on the prop beside its fungi: it goes out when they are broken off.</summary>
+        sealed class DimWhenBroken : MonoBehaviour
+        {
+            Breakable part;
+            Light glow;
+
+            public void Watch(Breakable breakable, Light light) { part = breakable; glow = light; }
+
+            void OnDisable() { if (part && part.Broken && glow) glow.gameObject.SetActive(false); }
+        }
+
+        // ---------- powder barrels ----------
+
+        /// <summary>
+        /// Powder barrels (<see cref="DungeonKit.powderBarrel"/>, Kayosac, 2026-12-06: «раскиданные тнт бочки… помогут
+        /// подрывать завалы и будут добавлять риска… осмысленно»), each where it has a use and a risk:
+        /// <list type="bullet">
+        /// <item>in the chamber beside every rubble plug, a step aside from the stash's mouth: its blast takes the plug
+        /// (<see cref="RubblePlug"/>), and whoever lit it from too near;</item>
+        /// <item>by the machine-gun nest: the crew behind its cover can be blown out, and a burning ant may set it off;</item>
+        /// <item>two in the Queen's chamber, either side of her: a blast for her, or for the player fighting there.</item>
+        /// </list>
+        /// Never in the entrance chamber, within 3.5 m of a chest or of the ways in and out, nor on top of anything. They go
+        /// off from fire only, as the card's do (Fire, lightning, a burning creature close by, another barrel), and roll when
+        /// kicked or pushed.
+        /// </summary>
+        void Barrels(DungeonBuilder dungeon, System.Random random)
+        {
+            var kit = dungeon.kit;
+            var world = World;
+            var root = dungeon.transform.Find(CreaturesName);
+            if (!kit.powderBarrel || !kit.powderBarrel.GetComponent<PowderBarrel>() || !world || !root) return;
+            Physics.SyncTransforms();
+            var keepAway = new List<Vector3>();
+            foreach (var chest in root.GetComponentsInChildren<TreasureChest>(true)) keepAway.Add(chest.transform.position);
+            if (dungeon.Exit) keepAway.Add(dungeon.Exit.position);
+            if (dungeon.Passage) keepAway.Add(dungeon.Passage.position);
+            var placed = new List<Vector3>();
+            const float S = Hakaton.Dungeons.DungeonPlan.CellSize;
+
+            bool InEntrance(Vector3 p)
+            {
+                var local = dungeon.Built.InverseTransformPoint(p);
+                var cell = new Hakaton.Dungeons.Cell(Mathf.RoundToInt(local.x / S), Mathf.RoundToInt(local.z / S));
+                return !dungeon.Plan.Cells.TryGetValue(cell, out var info)
+                       || info.Kind == Hakaton.Dungeons.CellKind.Room && info.Room == dungeon.Plan.Entrance.Index;
+            }
+
+            bool Free(Vector3 at, out Vector3 spot)
+            {
+                spot = at;
+                if (!NavMesh.SamplePosition(at, out var hit, 1f, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - at.y) > .8f) return false;
+                spot = hit.position;
+                if (InEntrance(spot)) return false;
+                foreach (var p in keepAway) if ((p - spot).sqrMagnitude < 3.5f * 3.5f) return false;
+                foreach (var p in placed) if ((p - spot).sqrMagnitude < 1.4f * 1.4f) return false;
+                return !Physics.CheckCapsule(spot + Vector3.up * .55f, spot + Vector3.up * 1.1f, .42f, ~0, QueryTriggerInteraction.Ignore);
+            }
+
+            // At the spot or as near it as is free (rings of 0.7 and 1.4 m).
+            bool Put(Vector3 at, Vector3 forward)
+            {
+                for (int ring = 0; ring <= 2; ring++)
+                    for (int k = 0; k < (ring == 0 ? 1 : 8); k++)
+                    {
+                        var p = at + Quaternion.Euler(0, k * 45, 0) * forward * (.7f * ring);
+                        if (!Free(p, out var spot)) continue;
+                        world.SpawnForOuting(kit.powderBarrel, spot + Vector3.up * .02f, Quaternion.Euler(0, (float)random.NextDouble() * 360, 0), root);
+                        placed.Add(spot);
+                        return true;
+                    }
+                return false;
+            }
+
+            foreach (var plug in root.GetComponentsInChildren<RubblePlug>(true))
+            {
+                var t = plug.transform;
+                var mouth = t.position - t.forward * 1.4f;
+                float side = random.NextDouble() < .5 ? 1 : -1;
+                if (!Put(mouth - t.forward * 1.6f + t.right * 1.3f * side, -t.forward))
+                    Put(mouth - t.forward * 1.6f - t.right * 1.3f * side, -t.forward);
+            }
+            foreach (var (_, name, at) in dungeon.Markers)
+            {
+                if (!at) continue;
+                if (name == "Spawn MachineGun")
+                {
+                    float side = random.NextDouble() < .5 ? 1 : -1;
+                    Put(at.position + at.right * 1.8f * side, at.forward);
+                }
+                else if (name == "Spawn Boss")
+                {
+                    Put(at.position + at.right * 4.5f, at.forward);
+                    Put(at.position - at.right * 4.5f, at.forward);
+                }
+            }
+        }
+
+        /// <summary>The powder barrels of the dungeon the player is in (debug, tests).</summary>
+        public PowderBarrel[] Barrels()
+        {
+            var root = current ? current.transform.Find(CreaturesName) : null;
+            return root ? root.GetComponentsInChildren<PowderBarrel>(true) : new PowderBarrel[0];
         }
 
         // ---------- inhabitants ----------

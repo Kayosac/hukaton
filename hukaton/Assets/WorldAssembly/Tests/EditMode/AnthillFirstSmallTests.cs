@@ -9,8 +9,8 @@ using UnityEditor;
 namespace Hakaton.WorldAssembly.Tests
 {
     /// <summary>
-    /// Until the player has opened an anthill's prize chest every anthill the world lays is the small one (one level, no
-    /// Queen); after it the kit's chance of a large one (0.4) holds.
+    /// While the story sends the player to the anthill (until Delmon's apron is home) every anthill is the small one (one
+    /// level, no Queen); after it every one is deep: three levels, the Queen at the bottom (Kayosac, 2026-12-06).
     /// </summary>
     public sealed class AnthillFirstSmallTests
     {
@@ -18,53 +18,48 @@ namespace Hakaton.WorldAssembly.Tests
         const int Seeds = 200;
 
         [Test]
-        public void EveryAnthillIsSmallUntilAPrizeChestIsOpened()
+        public void EveryAnthillIsSmallUntilTheApronIsHomeThenDeepWithTheQueen()
         {
             var kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
             Assert.That(kit, Is.Not.Null);
-            Assert.That(kit.largeChance, Is.EqualTo(.4f).Within(1e-5), "the usual chance of a large anthill is kept");
-            bool was = DungeonProgress.AnthillPrizeOpened;
+            bool was = DungeonProgress.AnthillPrizeOpened, home = DungeonProgress.KeepsakeHome;
             try
             {
-                DungeonProgress.Restore(false);
-                Assert.That(DungeonSite.LargeAllowed, Is.False);
+                DungeonProgress.Restore(true, false);
+                Assert.That(DungeonSite.Deep, Is.False, "an opened prize chest is not enough: the apron has to be home");
                 for (int seed = 1; seed <= Seeds; seed++)
                 {
-                    var plan = DungeonGenerator.Generate(seed, kit.Recipe(DungeonSite.LargeAllowed));
-                    Assert.That(plan.Large, Is.False, $"seed {seed}: large before the first prize");
+                    var plan = DungeonGenerator.Generate(seed, kit.Recipe(DungeonSite.Deep));
+                    Assert.That(plan.Large, Is.False, $"seed {seed}: large before the apron is home");
                     Assert.That(plan.Levels, Is.EqualTo(1), $"seed {seed}: one level");
                     Assert.That(plan.Rooms.Any(r => r.Shape.Role == RoomRole.Queen), Is.False, $"seed {seed}: no Queen");
                 }
 
-                DungeonProgress.NoteAnthillPrizeOpened();
-                Assert.That(DungeonSite.LargeAllowed, Is.True);
-                int large = 0;
+                DungeonProgress.NoteKeepsakeHome();
+                Assert.That(DungeonSite.Deep, Is.True);
                 for (int seed = 1; seed <= Seeds; seed++)
                 {
-                    var plan = DungeonGenerator.Generate(seed, kit.Recipe(DungeonSite.LargeAllowed));
-                    if (!plan.Large) continue;
-                    large++;
-                    Assert.That(plan.Rooms.Count(r => r.Shape.Role == RoomRole.Queen), Is.EqualTo(1), $"seed {seed}: a large one has its Queen");
+                    var plan = DungeonGenerator.Generate(seed, kit.Recipe(DungeonSite.Deep));
+                    Assert.That(plan.Large, Is.True, $"seed {seed}: deep after the apron");
+                    Assert.That(plan.Levels, Is.EqualTo(3), $"seed {seed}: three levels");
+                    Assert.That(plan.Rooms.Count(r => r.Shape.Role == RoomRole.Queen), Is.EqualTo(1), $"seed {seed}: the Queen");
+                    Assert.That(plan.Goal.Shape.Role, Is.EqualTo(RoomRole.Queen), $"seed {seed}: at the bottom");
                 }
-                UnityEngine.Debug.Log($"[Anthill] after the first prize: {large} large of {Seeds}");
-                Assert.That(large, Is.InRange(Seeds * .3, Seeds * .5), "about four in ten are large");
             }
-            finally { DungeonProgress.Restore(was); }
+            finally { DungeonProgress.Restore(was, home); }
         }
 
         [Test]
-        public void TheSmallRuleChangesOnlyTheSize()
+        public void TheSameSeedLaysASmallOrADeepAnthill()
         {
-            // A small anthill laid before the first prize is the same as the small one of that seed after it: only the
-            // seeds that would have been large are made small.
+            // The small and the deep anthill of a seed begin alike (the same entrance chamber); the rest is laid apart.
             var kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
             for (int seed = 1; seed <= 60; seed++)
             {
-                var usual = DungeonGenerator.Generate(seed, kit.Recipe());
-                if (usual.Large) continue;
-                var first = DungeonGenerator.Generate(seed, kit.Recipe(false));
-                Assert.That(first.Cells.Keys.OrderBy(c => c.X).ThenBy(c => c.Y), Is.EqualTo(usual.Cells.Keys.OrderBy(c => c.X).ThenBy(c => c.Y)), $"seed {seed}");
-                Assert.That(first.Rooms.Select(r => r.Shape.Id), Is.EqualTo(usual.Rooms.Select(r => r.Shape.Id)), $"seed {seed}");
+                var small = DungeonGenerator.Generate(seed, kit.Recipe(false));
+                var deep = DungeonGenerator.Generate(seed, kit.Recipe(true));
+                Assert.That(small.Large, Is.False, $"seed {seed}");
+                Assert.That(deep.Large, Is.True, $"seed {seed}");
             }
         }
     }

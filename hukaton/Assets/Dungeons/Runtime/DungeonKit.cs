@@ -117,6 +117,22 @@ namespace Hakaton.Dungeons.Unity
         [Tooltip("The chest at a stash's dead end.")]
         public GameObject stashChest;
 
+        [Header("Physics")]
+        [Tooltip("Props that break like the surface's pumpkins, pots and crates (a kick, a striking card, a blast, a charging " +
+                 "ant): every prop whose name starts with «prop» (only its child «part», if given) takes the kind (a BreakableKind).")]
+        public List<PropBreak> breakables = new List<PropBreak>();
+        [Tooltip("A powder barrel (the «Пороховая бочка» card's own prefab, level I numbers): one stands by every rubble plug, " +
+                 "one by the machine-gun nest, two in the Queen's chamber.")]
+        public GameObject powderBarrel;
+
+        [System.Serializable]
+        public struct PropBreak
+        {
+            public string prop;
+            public string part;
+            public ScriptableObject kind;
+        }
+
         [Header("The way out")]
         [Tooltip("Transparent black (alpha blended, back faces culled): veils in the surface passage that make its dead end read as depth.")]
         public Material passageDark;
@@ -154,8 +170,8 @@ namespace Hakaton.Dungeons.Unity
         };
 
         [Header("Planner")]
-        [Range(0, 1)] public float largeChance = .4f;
-        [Range(0, 1)] public float threeLevelChance = .5f;
+        [Tooltip("Of the deep anthills (every one once the story's anthill is done), the share that goes three levels down; the rest go two. Both have the Queen at the bottom.")]
+        [Range(0, 1)] public float threeLevelChance = 1f;
         [Range(0, 1)] public float smallBranchChance = .5f;
         [Min(1)] public int corridorMin = 2;
         [Min(1)] public int corridorMax = 6;
@@ -164,13 +180,14 @@ namespace Hakaton.Dungeons.Unity
         [Tooltip("Hidden stashes per dungeon: from and to.")]
         public Vector2Int stashes = new Vector2Int(1, 2);
 
-        /// <param name="largeAllowed">False: always the small one (one level, no Queen), whatever
-        /// <see cref="largeChance"/> says (the world's first anthills, until a prize chest has been opened).</param>
-        public DungeonRecipe Recipe(bool largeAllowed = true)
+        /// <param name="deep">True: the large one, several levels with the Queen at the bottom (every anthill once the
+        /// story's anthill is done). False: the small one, one level, no Queen (while the story sends the player there:
+        /// it has to be easy).</param>
+        public DungeonRecipe Recipe(bool deep = true)
         {
             var recipe = new DungeonRecipe
             {
-                LargeChance = largeAllowed ? largeChance : 0,
+                LargeChance = deep ? 1 : 0,
                 ThreeLevelChance = threeLevelChance,
                 SmallBranchChance = smallBranchChance,
                 CorridorMin = corridorMin,
