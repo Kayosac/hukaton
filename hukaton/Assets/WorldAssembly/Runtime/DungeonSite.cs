@@ -651,8 +651,28 @@ namespace Hakaton.WorldAssembly.Unity
                         if (prefab.patrol.enabled && group.Count > 0) PatrolSquad.Form(group, centre, random.Next());
                     }
                 }
+            Trample(dungeon, root);
             Reward(dungeon, root, random);
             Stashes(dungeon, root, random);
+        }
+
+        /// <summary>
+        /// The chambers' small props (<see cref="PropFootprint.Underfoot"/>: eggs, nests, glow clusters, bowls) are left
+        /// out of the navigation; the creatures pass through them too, else they would stick on an egg the way runs over.
+        /// </summary>
+        static void Trample(DungeonBuilder dungeon, Transform creatures)
+        {
+            var small = new List<Collider>();
+            foreach (var chamber in dungeon.Chambers.Values)
+            {
+                if (!chamber) continue;
+                foreach (var col in chamber.GetComponentsInChildren<Collider>())
+                    if (!col.isTrigger && PropFootprint.IsUnderfoot(col, chamber.transform)) small.Add(col);
+            }
+            if (small.Count == 0) return;
+            foreach (var creature in creatures.GetComponentsInChildren<WorldCreature>())
+                foreach (var body in creature.GetComponentsInChildren<Collider>())
+                    foreach (var col in small) Physics.IgnoreCollision(body, col);
         }
 
         const float AmbushChance = .35f, PatrolChance = .5f;

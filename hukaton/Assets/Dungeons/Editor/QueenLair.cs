@@ -27,42 +27,80 @@ namespace Hakaton.Dungeons.EditorTools
         }
 
         // Chamber frame: cells 0..4 at 4 m, middles x/z 0..16 (walls at -2 and 18), the door south at x 8, the Queen's
-        // bed at (8, 11.5), the way out under the arch at (8, 16) (its cell, x 6..10 z 14..18, stays clear). The enemies'
-        // ways run along the walls and round the bed: floor props go only where the bed, the arch and the old corner props
-        // already stand in the way (beside and behind the bed, the corners by the door); wall fungi hang above head height,
-        // where they stop no one (QueenLair.Nav checks it).
+        // bed at (8, 11.5), the way out under the arch at (8, 16) (its cell, x 6..10 z 14..18, stays clear). Small props
+        // (PropFootprint.Underfoot: eggs, nests, glow clusters, bowls, seeds, wall fungi) stop no one and may stand thick
+        // anywhere off the middle; the big ones (columns, mounds, lantern mushrooms) only where they leave the ways along
+        // the walls and round the bed open (QueenLair.Nav checks it).
         static readonly (string prefab, Vector3 at, float yaw, float scale)[] Dressing =
         {
             // Root columns: the hall is no box, the fight has something to go round.
             ("AN11_RootPillar", new Vector3(4.6f, 0, 5.6f), 40, .7f),
             ("AN11_RootPillar", new Vector3(11.4f, 0, 5.6f), 220, .7f),
-            // Earth hummocks in the back corners: the bed's end of the hall rises.
+            // Earth hummocks in the back corners, lantern mushrooms flanking the arch.
             ("AN41_CompostMound", new Vector3(-1f, 0, 17.4f), 20, .8f),
             ("AN41_CompostMound", new Vector3(17f, 0, 17.4f), -30, .8f),
-            // Brood heaped round her bed.
+            ("AN37_LanternMushroom", new Vector3(5.2f, 0, 16.8f), 60, 1f),
+            ("AN37_LanternMushroom", new Vector3(10.8f, 0, 16.8f), 200, 1f),
+            // Brood everywhere along the walls and round the bed: nests with clutches, clutches, loose eggs.
+            ("AN32_LeafNest", new Vector3(-.6f, 0, 8.6f), 100, 1),
+            ("AN31_EggClutch", new Vector3(-.6f, .12f, 8.6f), 10, .9f),
+            ("AN32_LeafNest", new Vector3(16.6f, 0, 8.6f), 260, 1),
+            ("AN31_EggClutch", new Vector3(16.6f, .12f, 8.6f), 200, .9f),
+            ("AN32_LeafNest", new Vector3(.6f, 0, 16f), 30, 1.1f),
+            ("AN31_EggClutch", new Vector3(.6f, .12f, 16f), 80, 1),
+            ("AN32_LeafNest", new Vector3(15.4f, 0, 16f), 210, 1.1f),
+            ("AN31_EggClutch", new Vector3(15.4f, .12f, 16f), 300, 1),
             ("AN32_LeafNest", new Vector3(5.4f, 0, 12.8f), 100, .9f),
             ("AN31_EggClutch", new Vector3(5.4f, .12f, 12.8f), 10, .8f),
             ("AN32_LeafNest", new Vector3(10.6f, 0, 12.8f), 260, .9f),
             ("AN31_EggClutch", new Vector3(10.6f, .12f, 12.8f), 200, .8f),
+            ("AN31_EggClutch", new Vector3(-.9f, 0, 1.9f), 60, .8f),
+            ("AN31_EggClutch", new Vector3(16.9f, 0, 1.9f), 150, .8f),
+            ("AN31_EggClutch", new Vector3(-1f, 0, 12.6f), 20, .8f),
+            ("AN31_EggClutch", new Vector3(17f, 0, 12.4f), 110, .8f),
+            ("AN31_Egg", new Vector3(2.6f, 0, 13.9f), 0, 1),
+            ("AN31_Egg", new Vector3(5.6f, 0, 14.0f), 40, .9f),
+            ("AN31_Egg", new Vector3(10.4f, 0, 14.0f), 90, .9f),
+            ("AN31_Egg", new Vector3(13.4f, 0, 13.9f), 130, 1),
+            ("AN31_Egg", new Vector3(-1.1f, 0, 10.8f), 10, 1.1f),
+            ("AN31_Egg", new Vector3(17.1f, 0, 10.6f), 70, 1.1f),
+            ("AN31_Egg", new Vector3(1.6f, 0, 14.6f), 200, .8f),
+            ("AN31_Egg", new Vector3(14.4f, 0, 14.8f), 250, .8f),
             ("AN31_Egg", new Vector3(5.4f, 0, 9.8f), 0, 1),
             ("AN31_Egg", new Vector3(10.6f, 0, 9.8f), 90, 1),
-            ("AN31_Egg", new Vector3(5.6f, 0, 13.6f), 40, .9f),
-            ("AN31_Egg", new Vector3(10.4f, 0, 13.6f), 130, .9f),
-            // Fungi: lantern mushrooms flanking the arch, glow clusters by the bed, shelves high on the walls.
-            ("AN37_LanternMushroom", new Vector3(5.2f, 0, 16.8f), 60, 1f),
-            ("AN37_LanternMushroom", new Vector3(10.8f, 0, 16.8f), 200, 1f),
+            ("AN31_Egg", new Vector3(-1.2f, 0, 4.2f), 300, .9f),
+            ("AN31_Egg", new Vector3(17.2f, 0, 4.6f), 30, .9f),
+            ("AN31_Egg", new Vector3(3.4f, 0, 16.8f), 160, .9f),
+            ("AN31_Egg", new Vector3(12.6f, 0, 16.9f), 220, .9f),
+            // Glow clusters at the walls' feet and by the bed, shelves of fungi on the walls at eye height.
+            ("AN38_GlowCluster", new Vector3(2.2f, 0, -1.2f), 0, 1),
+            ("AN38_GlowCluster", new Vector3(13.8f, 0, -1.2f), 90, 1),
             ("AN38_GlowCluster", new Vector3(5.2f, 0, 11.0f), 120, .8f),
             ("AN38_GlowCluster", new Vector3(10.8f, 0, 11.0f), 240, .8f),
-            ("AN39_WallFungi", new Vector3(-1.4f, 3.2f, 3f), 90, 1),
-            ("AN39_WallFungi", new Vector3(17.4f, 3.2f, 3f), -90, 1),
-            ("AN39_WallFungi", new Vector3(5.4f, 2.4f, 17.4f), 180, 1.1f),
-            ("AN39_WallFungi", new Vector3(10.6f, 2.4f, 17.4f), 180, 1.1f),
-            ("AN35_ResinPatch", new Vector3(-1.5f, 3.2f, 7.5f), 90, 1),
-            // Tribute brought to her, in the corners by the door.
+            ("AN38_GlowCluster", new Vector3(1.4f, 0, 10.4f), 120, .8f),
+            ("AN38_GlowCluster", new Vector3(14.6f, 0, 10.4f), 240, .8f),
+            ("AN38_GlowCluster", new Vector3(-1.1f, 0, 6.4f), 30, .9f),
+            ("AN38_GlowCluster", new Vector3(17.1f, 0, 6.4f), 200, .9f),
+            ("AN38_GlowCluster", new Vector3(2.4f, 0, 17.1f), 300, 1),
+            ("AN38_GlowCluster", new Vector3(13.6f, 0, 17.1f), 60, 1),
+            ("AN39_WallFungi", new Vector3(-1.4f, .8f, 3f), 90, 1),
+            ("AN39_WallFungi", new Vector3(-1.4f, 1f, 11.6f), 90, 1.2f),
+            ("AN39_WallFungi", new Vector3(17.4f, .8f, 3f), -90, 1),
+            ("AN39_WallFungi", new Vector3(17.4f, 1f, 12.2f), -90, 1.2f),
+            ("AN39_WallFungi", new Vector3(5.4f, .9f, 17.4f), 180, 1.1f),
+            ("AN39_WallFungi", new Vector3(10.6f, .9f, 17.4f), 180, 1.1f),
+            ("AN39_WallFungi", new Vector3(-1.4f, 1.2f, 14.6f), 90, 1),
+            ("AN39_WallFungi", new Vector3(17.4f, 1.2f, 14.8f), -90, 1),
+            ("AN35_ResinPatch", new Vector3(-1.5f, 1.4f, 7.5f), 90, 1),
+            // Tribute brought to her: bowls of nuts and seeds by the nests, bundles in the corners by the door.
+            ("AN21_WalnutBowl", new Vector3(.8f, 0, 10.6f), 30, 1),
+            ("AN22_Seed", new Vector3(.4f, 0, 11.6f), 80, .9f),
+            ("AN21_WalnutBowl", new Vector3(15.2f, 0, 10.6f), 200, 1),
+            ("AN22_Seed", new Vector3(15.6f, 0, 11.6f), 10, .9f),
             ("AN21_WalnutBowl", new Vector3(-.8f, 0, .6f), 30, 1),
             ("AN21_WalnutBowl", new Vector3(16.8f, 0, .6f), 200, 1),
-            ("AN26_Parcel", new Vector3(16.8f, 0, -.6f), 40, 1),
             ("AN23_LeafBundle", new Vector3(-.8f, 0, -1f), 110, 1),
+            ("AN23_LeafBundle", new Vector3(16.8f, 0, -1f), 250, 1),
             // More hanging from the vault (settled on the ceiling when the dungeon is built).
             ("AN30_Chain", new Vector3(2.5f, 7.9f, 12.5f), 0, 1),
             ("AN30_Chain", new Vector3(13.5f, 7.9f, 12.5f), 0, 1),

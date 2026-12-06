@@ -98,8 +98,9 @@ namespace Hakaton.Dungeons.Unity
             }
             if (readings.Count == 0) return result;
 
-            Cast(readings, r => r.DownRays(), (r, i, hit) => r.OnTop(i, hit));
+            Cast(readings, r => r.DownRays(), (r, i, hit) => { if (!underfoot.Contains(hit.collider)) r.OnTop(i, hit); });
             Cast(readings, r => r.UpRays(), (r, i, hit) => r.OnUnderside(i, hit));
+            underfoot.Clear();
             foreach (var r in readings) r.MarkTall();
             Overlap(readings);
             if (readings.Count == 1) readings[0].Work();
@@ -146,9 +147,30 @@ namespace Hakaton.Dungeons.Unity
             return mesh;
         }
 
-        /// <summary>Whether a collider of a chamber counts as a prop in anyone's way (not a trigger, not flat litter).</summary>
+        /// <summary>
+        /// Small props the creatures walk through (Kayosac wants the Queen's chamber thick with them, and they must not
+        /// close the ways): eggs and clutches, nests, glow clusters, bowls, seeds, leaf bundles, the fungi and resin on the
+        /// walls. They stop no one, so the navigation leaves them out (DungeonSite has the creatures pass through them);
+        /// the player still bumps into them, kicks them and breaks them.
+        /// </summary>
+        public static readonly string[] Underfoot =
+            { "AN31_Egg", "AN32_LeafNest", "AN38_GlowCluster", "AN21_WalnutBowl", "AN22_Seed", "AN23_LeafBundle", "AN39_WallFungi", "AN35_ResinPatch" };
+
+        /// <summary>The collider belongs to an <see cref="Underfoot"/> prop (by its own or an ancestor's name, up to <paramref name="chamber"/>).</summary>
+        public static bool IsUnderfoot(Collider col, Transform chamber)
+        {
+            for (var t = col ? col.transform : null; t && t != chamber; t = t.parent)
+                foreach (var name in Underfoot)
+                    if (t.name.StartsWith(name)) return true;
+            return false;
+        }
+
+        /// <summary>Whether a collider of a chamber counts as a prop in anyone's way (not a trigger, not flat litter, not underfoot).</summary>
         public static bool InTheWay(Collider col, Transform chamber, float litter) =>
-            col && !col.isTrigger && col.enabled && LocalBounds(col, chamber).size.y >= litter;
+            col && !col.isTrigger && col.enabled && LocalBounds(col, chamber).size.y >= litter && !IsUnderfoot(col, chamber);
+
+        /// <summary>Underfoot colliders of the chambers being read: the rays look through them.</summary>
+        static readonly HashSet<Collider> underfoot = new HashSet<Collider>();
 
         static List<(Collider col, Bounds local)> Props(ChamberTemplate placed, float litter)
         {
@@ -158,6 +180,7 @@ namespace Hakaton.Dungeons.Unity
             foreach (var col in found)
             {
                 if (col.isTrigger || !col.enabled) continue;
+                if (IsUnderfoot(col, frame)) { underfoot.Add(col); continue; }
                 var b = LocalBounds(col, frame);
                 if (b.size.y < litter) continue;
                 props.Add((col, b));
