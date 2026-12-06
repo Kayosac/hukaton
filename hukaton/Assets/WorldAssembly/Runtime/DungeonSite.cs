@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Hakaton.Dungeons.Unity;
 using Hakaton.Expeditions;
+using Hakaton.OldApiary;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -328,9 +329,58 @@ namespace Hakaton.WorldAssembly.Unity
             b.Build(entrance.seed, LargeAllowed);
             Populate(b, entrance.seed);
             DungeonHazards.Lay(b, World, entrance.seed);
+            Kindle(b);
             built[entrance.coord] = b;
             return b;
         }
+
+        // ---------- what burns ----------
+
+        /// <summary>
+        /// What of the anthill's props burns, and for how long, s (by prefab, as the surface has it in
+        /// ChunkPrefabBuilder.BurnRules): wood, roots, leaves, cloth, sacks and crates. Like everything that burns, they
+        /// burn away (<see cref="BurnableField"/>). Earth, stone, fungi (alive, wet), eggs, resin, seeds, nut bowls, pots,
+        /// lanterns, chains, the Queen's bed and the compost do not burn and do not change under fire.
+        /// </summary>
+        static readonly (string id, float seconds)[] AnthillKindling =
+        {
+            ("AN11_RootPillar", 6f), ("AN12_WallRoot", 4f), ("AN13_RootButtress", 6f),
+            ("AN14_TimberProp", 5f), ("AN16_DeckBracket", 4f), ("AN17_RopeRailing", 2.5f), ("AN18_Barricade", 4f), ("AN19_Handcart", 4.5f),
+            ("AN23_LeafBundle", 1.5f), ("AN26_Parcel", 2f), ("AN32_LeafNest", 2f), ("AN34_BurgundyCloth", 1.5f),
+            ("FA_PR11_SackSmall", 2.2f), ("FA_PR12_SackLarge", 2.8f), ("FA_PR13_CrateClosed", 3.4f), ("FA_PR14_CrateOpen", 3.4f),
+            ("FA_D10_LeavesSparse", 1f), ("FA_D11_LeavesPile", 1.2f),
+        };
+
+        /// <summary>
+        /// The anthill's props were never burnables (Kayosac, 2026-12-06: «какого хуя ветки в муравейнике не горят?»):
+        /// each wooden, rooty, leafy thing of a dungeon just laid becomes one and joins the world's fire, as a chunk's do.
+        /// </summary>
+        void Kindle(DungeonBuilder dungeon)
+        {
+            if (!streamer || !streamer.fire) return;
+            var list = new List<Burnable>();
+            var stack = new Stack<Transform>();
+            stack.Push(dungeon.transform);
+            while (stack.Count > 0)
+            {
+                var t = stack.Pop();
+                float seconds = 0;
+                foreach (var k in AnthillKindling) if (t.name.StartsWith(k.id)) { seconds = k.seconds; break; }
+                if (seconds > 0 && !t.GetComponentInParent<TreasureChest>() && !t.GetComponentInParent<WorldObstacle>())
+                {
+                    if (!t.TryGetComponent(out Burnable b)) b = t.gameObject.AddComponent<Burnable>();
+                    b.seconds = seconds;
+                    b.style = BurnStyle.Ash;
+                    list.Add(b);
+                    continue;
+                }
+                for (int i = 0; i < t.childCount; i++) stack.Push(t.GetChild(i));
+            }
+            foreach (var b in list) streamer.fire.Join(b);
+            kindling[dungeon] = list;
+        }
+
+        readonly Dictionary<DungeonBuilder, List<Burnable>> kindling = new Dictionary<DungeonBuilder, List<Burnable>>();
 
         // ---------- inhabitants ----------
 
@@ -565,6 +615,10 @@ namespace Hakaton.WorldAssembly.Unity
             currentEntrance = null;
             NotePrize();
             DungeonProgress.NewOuting();
+            if (streamer && streamer.fire)
+                foreach (var list in kindling.Values)
+                    foreach (var k in list) if (k) streamer.fire.Leave(k);
+            kindling.Clear();
             foreach (var b in built.Values) if (b) Destroy(b.gameObject);
             built.Clear();
             prizes.Clear();

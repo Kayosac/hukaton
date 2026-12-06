@@ -134,6 +134,58 @@ namespace Hakaton.WorldAssembly.Tests
             if (cheats) cheats.SetInvulnerable(false);
         }
 
+        /// <summary>
+        /// Fire in the anthill: its wood, roots and leaves burn away like everything that burns (Kayosac, 2026-12-06);
+        /// earth and fungi never take fire.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheAnthillsWoodBurnsAway()
+        {
+            var site = streamer.Dungeons;
+            var cheats = Object.FindAnyObjectByType<CheatPowers>();
+            if (cheats) cheats.SetInvulnerable(true);
+            var rain = streamer.GetComponent<WorldRain>();
+            if (rain) rain.enabled = false;
+            string note = streamer.GoToNearestDungeon();
+            Assert.That(note, Does.StartWith("Иду"), note);
+            DungeonEntrance entrance = null;
+            yield return WaitFor(() => (entrance = DungeonEntrance.All.FirstOrDefault(e => e && (e.outside.position - world.motor.transform.position).sqrMagnitude < 4)) != null, 8);
+            Assert.That(entrance, Is.Not.Null);
+            yield return new WaitForSeconds(1f);
+            for (float s = 0; s <= 6.6f && !site.Underground; s += .5f)
+            {
+                Stand(entrance.passage, s, 0);
+                yield return null; yield return null;
+            }
+            Assert.That(site.Underground, Is.True);
+            var dungeon = site.Current;
+            for (float s = 6; s >= -1; s -= .5f)
+            {
+                Stand(dungeon.Passage, s, 180);
+                yield return null; yield return null;
+            }
+            yield return null;
+
+            var burnables = dungeon.GetComponentsInChildren<Hakaton.OldApiary.Burnable>();
+            Debug.Log("[Anthill fire] burnables: " + string.Join(", ", burnables.GroupBy(b => b.name.Split(' ', '(')[0]).Select(g => $"{g.Key} {g.Count()}")));
+            Assert.That(burnables.Any(b => b.name.StartsWith("AN14_TimberProp")), Is.True, "the timber prop burns");
+            Assert.That(dungeon.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("AN38_GlowCluster") || t.name.StartsWith("AN01_EarthWall"))
+                .All(t => !t.GetComponentInParent<Hakaton.OldApiary.Burnable>()), Is.True, "fungi and earth do not burn");
+
+            var chamber = dungeon.Chambers[dungeon.Plan.Entrance.Index];
+            var timber = chamber.GetComponentsInChildren<Hakaton.OldApiary.Burnable>().First(b => b.name.StartsWith("AN14_TimberProp"));
+            var col = timber.GetComponentsInChildren<Collider>().First(c => !c.isTrigger && c.enabled);
+            var eye = col.bounds.center + chamber.transform.forward * 3 + Vector3.up;
+            var fire = world.workshop.config.Find("fire");
+            world.ApplyImpact(null, fire, col, col.ClosestPoint(eye), (eye - col.bounds.center).normalized, (col.bounds.center - eye).normalized * 18, eye);
+            yield return null;
+            Assert.That(streamer.fire.Touched(timber), Is.True, "fire takes the timber prop");
+            yield return new WaitForSeconds(timber.seconds + 1);
+            Assert.That(timber.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.False, "burnt, the timber prop is gone");
+            Assert.That(timber.GetComponentsInChildren<Collider>().Any(c => c.enabled && !c.isTrigger), Is.False, "burnt, it stops nobody");
+            if (cheats) cheats.SetInvulnerable(false);
+        }
+
         static Vector3[] Corners(Bounds b)
         {
             var corners = new Vector3[8];
