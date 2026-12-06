@@ -4,6 +4,12 @@ using System.Linq;
 
 namespace Hakaton.Computer
 {
+    /// <summary>
+    /// Orders of «Справочник»'s list: open items first in the catalogue's order, by name, by category, rarest first,
+    /// dearest first, or by the likeliest source (creature by creature, then finds, crates, chests).
+    /// </summary>
+    public enum PcCodexSortMode { FoundFirst, Name, Category, Rarity, Price, Source }
+
     /// <summary>What kind of place an item comes from, in the order «Справочник» lists them.</summary>
     public enum PcCodexSourceKind { Creature, Find, Container, Chest }
 

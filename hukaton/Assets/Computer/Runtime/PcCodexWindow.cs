@@ -11,7 +11,8 @@ using UnityEngine.UI;
 namespace Hakaton.Computer
 {
     /// <summary>
-    /// «Справочник»: every item of the loot catalogue, in the catalogue's order. Items the player has had in hand
+    /// «Справочник»: every item of the loot catalogue, in the order the sort button picks (<see cref="PcCodexSortMode"/>;
+    /// items not found yet always come last, in the catalogue's order, since nothing of them is known). Items the player has had in hand
     /// (<see cref="PcComputer.Seen"/>) show their picture, name, category and rarity; the rest are a question mark and
     /// «???». Clicking an open item fills the card beside the list: the picture twice as big, the name, and where it
     /// comes from — the creatures that drop it, the finds, containers and chests that hold it, each with its chance and
@@ -19,6 +20,14 @@ namespace Hakaton.Computer
     /// </summary>
     public sealed class PcCodexWindow : MonoBehaviour
     {
+        const string SortKey = "Hakaton.Computer.CodexSort";
+        /// <summary>The sort button's order, round and round.</summary>
+        public static readonly PcCodexSortMode[] SortCycle =
+        {
+            PcCodexSortMode.FoundFirst, PcCodexSortMode.Name, PcCodexSortMode.Category, PcCodexSortMode.Rarity,
+            PcCodexSortMode.Price, PcCodexSortMode.Source
+        };
+
         public PcComputer computer;
         public PcWindow window;
         [Tooltip("Names, rarities and pictures of the items (Assets/Loot/Loot catalog.asset).")]
@@ -36,6 +45,9 @@ namespace Hakaton.Computer
         [Header("Toolbar")]
         public RectTransform totals;
         public TMP_Text foundTotal;
+        [Tooltip("Cycles through the orders of the list.")]
+        public Button sortButton;
+        public TMP_Text sortLabel;
 
         [Header("Card")]
         public RectTransform card;
@@ -58,16 +70,24 @@ namespace Hakaton.Computer
         PcCodexSeen subscribed;
         bool dirty;
         int selected = -1;
+        LootItem chosen;
+        PcCodexSortMode sort;
 
         /// <summary>The rows, in the order shown (for tests and the guide).</summary>
         public IReadOnlyList<PcCodexRow> Rows => rows;
         /// <summary>The item on the card (null: none chosen).</summary>
         public LootItem Selected => selected >= 0 && selected < items.Count ? items[selected] : null;
+        /// <summary>The items in the order the rows show them.</summary>
+        public IReadOnlyList<LootItem> Items => items;
+        public int IndexOf(string id) => items.FindIndex(i => i.id == id);
+        public PcCodexSortMode Sort => sort;
         public int KnownCount => items.Count(Known);
         public int TotalCount => items.Count;
 
         void Awake()
         {
+            sort = (PcCodexSortMode)Mathf.Clamp(PlayerPrefs.GetInt(SortKey, 0), 0, SortCycle.Length - 1);
+            if (sortButton) sortButton.onClick.AddListener(NextSort);
             window.Opened += OnOpened;
             Loc.Changed += OnLanguage;
         }
@@ -119,7 +139,8 @@ namespace Hakaton.Computer
             NoteShop();
             dirty = false;
             items.Clear();
-            if (catalog) items.AddRange(catalog.items.Where(i => i && !string.IsNullOrEmpty(i.id)));
+            if (catalog) items.AddRange(Sorted(catalog.items.Where(i => i && !string.IsNullOrEmpty(i.id)).ToList()));
+            selected = chosen ? items.IndexOf(chosen) : -1;
             while (rows.Count < items.Count)
             {
                 var row = Instantiate(rowPrefab, rowsRoot);
@@ -136,6 +157,7 @@ namespace Hakaton.Computer
             }
             int known = KnownCount;
             if (foundTotal) foundTotal.text = Loc.F("PC/Codex_found", "Открыто: {0} из {1}", known, items.Count);
+            if (sortLabel) sortLabel.text = Loc.F("PC/Sorting", "Сортировка: {0}", SortLabel(sort));
             ShowCard();
         }
 
@@ -159,11 +181,79 @@ namespace Hakaton.Computer
         {
             int before = selected;
             selected = index >= 0 && index < items.Count ? index : -1;
+            chosen = Selected;
             if (clicked && computer) computer.Ui(PcComputer.UiSound.Click);
             if (before >= 0 && before < rows.Count && before < items.Count) BindRow(before);
             if (selected >= 0 && selected < rows.Count) BindRow(selected);
             ShowCard();
             if (clicked) window.SetStatus(Loc.T("PC/Codex_status_odds", "Шанс — за одного врага, одну находку, один ящик или сундук."));
+        }
+
+        /// <summary>Next order of the list (the sort button); remembered between games, like the other PC windows.</summary>
+        public void NextSort() => SetSort(SortCycle[(System.Array.IndexOf(SortCycle, sort) + 1) % SortCycle.Length], true);
+
+        public void SetSort(PcCodexSortMode mode, bool clicked = false)
+        {
+            sort = mode;
+            PlayerPrefs.SetInt(SortKey, (int)sort);
+            if (clicked && computer) computer.Ui(PcComputer.UiSound.Click);
+            Refresh();
+            if (scroll) scroll.verticalNormalizedPosition = 1;
+            if (clicked) window.SetStatus(Loc.F("PC/SortingDot", "Сортировка: {0}.", SortLabel(sort)));
+        }
+
+        public static string SortLabel(PcCodexSortMode mode)
+        {
+            switch (mode)
+            {
+                case PcCodexSortMode.Name: return Loc.Auto("по имени");
+                case PcCodexSortMode.Category: return Loc.Auto("по категории");
+                case PcCodexSortMode.Rarity: return Loc.Auto("по редкости");
+                case PcCodexSortMode.Price: return Loc.Auto("по цене");
+                case PcCodexSortMode.Source: return Loc.T("PC/Codex_sort_source", "по источнику");
+                default: return Loc.T("PC/Codex_sort_found", "открытые сначала");
+            }
+        }
+
+        /// <summary>
+        /// The list in the current order. Open items first, sorted; the ones not found yet after them in the catalogue's
+        /// order (their name, rarity and price are a secret, so sorting by them would give it away). Ties: the name.
+        /// </summary>
+        List<LootItem> Sorted(List<LootItem> all)
+        {
+            var byName = System.StringComparer.CurrentCultureIgnoreCase;
+            var known = all.Select((item, index) => (item, index, name: Loc.Auto(item.displayName))).Where(x => Known(x.item)).ToList();
+            IEnumerable<(LootItem item, int index, string name)> order;
+            switch (sort)
+            {
+                case PcCodexSortMode.Name:
+                    order = known.OrderBy(x => x.name, byName).ThenBy(x => x.index);
+                    break;
+                case PcCodexSortMode.Category:
+                    order = known.OrderBy(x => Loc.Auto(x.item.category ?? ""), byName).ThenBy(x => x.name, byName).ThenBy(x => x.index);
+                    break;
+                case PcCodexSortMode.Rarity:
+                    order = known.OrderByDescending(x => x.item.rarity).ThenBy(x => x.name, byName).ThenBy(x => x.index);
+                    break;
+                case PcCodexSortMode.Price:
+                    order = known.OrderByDescending(x => x.item.price).ThenBy(x => x.name, byName).ThenBy(x => x.index);
+                    break;
+                case PcCodexSortMode.Source:
+                    // By the likeliest source: everything the goblin dog drops together, then the next creature…, then
+                    // finds, crates and chests; items with no source at the end.
+                    var atlas = computer ? computer.Atlas : null;
+                    var main = known.ToDictionary(x => x.item, x => atlas?.SourcesOf(x.item.id)?.OrderByDescending(s => s.Chance).FirstOrDefault());
+                    order = known.OrderBy(x => main[x.item] == null)
+                        .ThenBy(x => main[x.item] != null ? (int)main[x.item].Kind : 0)
+                        .ThenBy(x => main[x.item] != null ? Loc.Auto(main[x.item].Title) : "", byName)
+                        .ThenByDescending(x => main[x.item] != null ? main[x.item].Chance : 0)
+                        .ThenBy(x => x.name, byName).ThenBy(x => x.index);
+                    break;
+                default:
+                    order = known;
+                    break;
+            }
+            return order.Select(x => x.item).Concat(all.Where(i => !Known(i))).ToList();
         }
 
         void ShowCard()
@@ -262,7 +352,7 @@ namespace Hakaton.Computer
 
         /// <summary>
         /// The parts of the window a guide can point at, by key: «icon», «totals», «list», «card», «sources», «status»,
-        /// «close»; null when the part is absent or hidden.
+        /// «sort», «close»; null when the part is absent or hidden.
         /// </summary>
         public RectTransform Spot(string key)
         {
@@ -273,6 +363,7 @@ namespace Hakaton.Computer
                     var program = computer && computer.desktop ? computer.desktop.programs.FirstOrDefault(p => p.window == window) : null;
                     return program?.icon ? (RectTransform)program.icon.transform : null;
                 case "totals": return totals && totals.gameObject.activeInHierarchy ? totals : null;
+                case "sort": return Of(sortButton);
                 case "list": return Of(scroll);
                 case "card": return card && card.gameObject.activeInHierarchy ? card : null;
                 case "sources": return Of(sourcesScroll);

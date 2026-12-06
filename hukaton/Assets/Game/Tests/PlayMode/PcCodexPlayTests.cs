@@ -70,18 +70,21 @@ namespace Hakaton.Game.Tests
             yield return null;
             yield return null;
             var codex = pc.codex;
+            codex.SetSort(PcCodexSortMode.FoundFirst);
+            yield return null;
             int listed = catalog.items.Count(i => i && !string.IsNullOrEmpty(i.id));
             Assert.That(codex.Rows.Count(r => r.gameObject.activeSelf), Is.EqualTo(listed), "Every item of the catalogue is listed.");
 
             var items = catalog.items.Where(i => i && !string.IsNullOrEmpty(i.id)).ToList();
-            var hidden = codex.Rows[items.FindIndex(i => i.id == "hypercube")];
+            var hidden = codex.Rows[codex.IndexOf("hypercube")];
             Assert.That(hidden.Known, Is.False);
             Assert.That(hidden.title.text, Is.EqualTo("???"), "An item never had has no name.");
             Assert.That(hidden.icon.sprite, Is.SameAs(codex.unknownIcon), "…and no picture of its own.");
-            int peltIndex = items.FindIndex(i => i.id == "wolf_pelt");
+            int peltIndex = codex.IndexOf("wolf_pelt");
             var pelt = codex.Rows[peltIndex];
+            var peltItem = codex.Items[peltIndex];
             Assert.That(pelt.Known, Is.True);
-            Assert.That(pelt.title.text, Is.EqualTo(items[peltIndex].displayName));
+            Assert.That(pelt.title.text, Is.EqualTo(peltItem.displayName));
             Assert.That(pelt.icon.sprite, Is.Not.SameAs(codex.unknownIcon));
             Assert.That(codex.foundTotal.text, Does.StartWith("Открыто: " + codex.KnownCount + " из " + listed));
 
@@ -93,10 +96,10 @@ namespace Hakaton.Game.Tests
             Assert.That(dog, Is.Not.Null, "The goblin dog drops the pelt.");
             var dogPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/Goblin dog.prefab")
                 .GetComponent<Hakaton.Expeditions.WorldCreature>();
-            Assert.That(dog.Chance, Is.EqualTo(dogPrefab.drops.ChanceOf(items[peltIndex])).Within(1e-5f), "The chance is the table's.");
+            Assert.That(dog.Chance, Is.EqualTo(dogPrefab.drops.ChanceOf(peltItem)).Within(1e-5f), "The chance is the table's.");
             Assert.That(dog.Places.Any(p => p.Spots.Contains("стоянка")), Is.True, "Goblin dogs live at the camp, among other places.");
             Assert.That(codex.sources.text, Does.Contain("Гоблин-пёс").And.Contain(PcCodexWindow.Percent(dog.Chance)));
-            Assert.That(codex.title.text, Is.EqualTo(items[peltIndex].displayName));
+            Assert.That(codex.title.text, Is.EqualTo(peltItem.displayName));
 
             // The anthill's own: its garrison drops the crown.
             var crown = game.Codex.SourcesOf("ant_queen_crown");
@@ -107,10 +110,37 @@ namespace Hakaton.Game.Tests
             Assert.That(items.Count(i => game.Codex.SourcesOf(i.id).Count > 0), Is.GreaterThan(items.Count * 3 / 4));
 
             // A hidden item's card says nothing of where it is.
-            codex.Select(items.FindIndex(i => i.id == "hypercube"), true);
+            codex.Select(codex.IndexOf("hypercube"), true);
             yield return null;
             Assert.That(codex.title.text, Is.EqualTo("???"));
             Assert.That(codex.sourcesScroll.gameObject.activeSelf, Is.False);
+
+            // Sorting: the open items come first in every order, sorted; the hidden ones keep the catalogue's order after them.
+            game.CodexSeen.Mark("juice_carton");
+            game.CodexSeen.Mark("honey_jar");
+            codex.Select(codex.IndexOf("wolf_pelt"), false);
+            foreach (var mode in PcCodexWindow.SortCycle)
+            {
+                codex.SetSort(mode);
+                int open = codex.KnownCount;
+                Assert.That(codex.Rows.Take(open).All(r => r.Known), Is.True, mode + ": open items first.");
+                Assert.That(codex.Rows.Skip(open).Where(r => r.gameObject.activeSelf).Any(r => r.Known), Is.False, mode + ": hidden ones last.");
+                var hiddenOrder = codex.Items.Skip(open).Select(i => items.IndexOf(i)).ToList();
+                Assert.That(hiddenOrder, Is.Ordered, mode + ": hidden ones in the catalogue's order.");
+                Assert.That(codex.Selected.id, Is.EqualTo("wolf_pelt"), mode + ": the chosen item stays chosen.");
+                Assert.That(codex.Rows[codex.IndexOf("wolf_pelt")].background.color, Is.EqualTo(codex.Rows[0].selectedColour));
+                Assert.That(codex.sortLabel.text, Does.StartWith("Сортировка: "));
+            }
+            codex.SetSort(PcCodexSortMode.Price);
+            var prices = codex.Items.Take(codex.KnownCount).Select(i => i.price).ToList();
+            Assert.That(prices, Is.Ordered.Descending, "Dearest first.");
+            codex.SetSort(PcCodexSortMode.Name);
+            var names = codex.Items.Take(codex.KnownCount).Select(i => i.displayName).ToList();
+            Assert.That(names, Is.Ordered.Using((System.Collections.Generic.IComparer<string>)System.StringComparer.CurrentCultureIgnoreCase));
+            codex.NextSort();
+            Assert.That(codex.Sort, Is.EqualTo(PcCodexSortMode.Category), "The button goes round.");
+            Assert.That(codex.Spot("sort"), Is.Not.Null, "Гвоздик can point at the sort button.");
+            codex.SetSort(PcCodexSortMode.FoundFirst);
 
             // Saved and restored.
             var save = game.Capture();
