@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Hakaton.Dungeons.Unity;
 using Hakaton.Expeditions;
 using UnityEditor;
 using UnityEngine;
@@ -19,19 +20,28 @@ namespace Hakaton.Dungeons.EditorTools
     /// </summary>
     static class FungusShards
     {
-        const string Art = "Assets/AnthillArt/Prefabs/Fungi";
-        const string Out = "Assets/AnthillArt/Prefabs/Fungi/Pieces";
+        const string Prefabs = "Assets/AnthillArt/Prefabs";
+        const string Larva = "Assets/Game/Prefabs/BubbleLarva.prefab";
+        const string Kit = "Assets/Dungeons/Anthill/Anthill Kit.asset";
+        /// <summary>Where the pieces of the source being cut go (its folder's Pieces).</summary>
+        static string Out = Prefabs + "/Fungi/Pieces";
         const string KindDir = "Assets/Game/Data/Breakables";
         const string PumpkinKind = "Assets/Game/Data/Breakables/Pumpkin.asset";
 
-        /// <summary>Prop, the part of it that breaks (null: the whole), the kind's name, the cuts (height of the level cut as a share of the height, yaws of the upright cuts).</summary>
-        static readonly (string prop, string part, string kind, float level, float[] yaws)[] Sources =
+        /// <summary>Prop, the part of it that breaks (null: the whole), the kind's name, the cuts (height of the level cut as a share of the height, yaws of the upright cuts), its folder under the anthill's prefabs.</summary>
+        static readonly (string prop, string part, string kind, float level, float[] yaws, string dir)[] Sources =
         {
-            ("AN37_LanternMushroom", null, "Fungus Lantern", .58f, new[] { 20f, 110f }),
-            ("AN38_GlowCluster", null, "Fungus Cluster", .45f, new[] { 35f, 125f }),
-            ("AN39_WallFungi", "AN39a_Props", "Fungus Wall", -1f, new[] { 0f, 90f }),
-            ("AN40_CultivationBed", "AN40a_Props", "Fungus Bed", -1f, new[] { 10f, 70f, 130f }),
+            ("AN37_LanternMushroom", null, "Fungus Lantern", .58f, new[] { 20f, 110f }, "Fungi"),
+            ("AN38_GlowCluster", null, "Fungus Cluster", .45f, new[] { 35f, 125f }, "Fungi"),
+            ("AN39_WallFungi", "AN39a_Props", "Fungus Wall", -1f, new[] { 0f, 90f }, "Fungi"),
+            ("AN40_CultivationBed", "AN40a_Props", "Fungus Bed", -1f, new[] { 10f, 70f, 130f }, "Fungi"),
+            // Kayosac, 2026-12-06: eggs break, and one in four lets out a larva (BubbleLarva, the anthill's only one).
+            ("AN31_EggClutch", null, "Anthill Egg Clutch", .5f, new[] { 30f, 100f, 150f }, "Brood"),
+            ("AN31_Egg", null, "Anthill Egg", .55f, new[] { 40f }, "Brood"),
         };
+
+        /// <summary>The brood's kinds: a larva out of one in four.</summary>
+        const float HatchChance = .25f;
 
         struct V { public Vector3 p, n; public Vector2 uv; }
         sealed class Soup
@@ -41,13 +51,16 @@ namespace Hakaton.Dungeons.EditorTools
             public int Triangles => subs.Sum(s => s.Count / 3);
         }
 
+        /// <summary>Cuts every source, or those whose prop starts with <paramref name="arg"/> (e.g. AN31).</summary>
         static string Cut(string arg)
         {
-            Directory.CreateDirectory(Out);
             var log = new StringBuilder();
             foreach (var src in Sources)
             {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/{src.prop}.prefab");
+                if (!string.IsNullOrWhiteSpace(arg) && !src.prop.StartsWith(arg.Trim())) continue;
+                Out = $"{Prefabs}/{src.dir}/Pieces";
+                Directory.CreateDirectory(Out);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Prefabs}/{src.dir}/{src.prop}.prefab");
                 if (!prefab) { log.Append($"{src.prop}: MISSING; "); continue; }
                 var source = src.part == null ? prefab.transform : prefab.GetComponentsInChildren<Transform>(true).First(t => t.name.StartsWith(src.part));
                 var soup = Gather(source);
@@ -89,12 +102,35 @@ namespace Hakaton.Dungeons.EditorTools
                 kind.piecesAtOwnSize = true;
                 kind.shardSpeed = new Vector2(1.5f, 3.2f);
                 kind.shardLifetime = new Vector2(3.5f, 5.5f);
-                kind.burstTint = new Color(.55f, .95f, .7f);
+                kind.burstTint = src.dir == "Brood" ? new Color(.95f, .9f, .62f) : new Color(.55f, .95f, .7f);
+                if (src.dir == "Brood")
+                {
+                    kind.release = AssetDatabase.LoadAssetAtPath<GameObject>(Larva).GetComponent<WorldCreature>();
+                    kind.releaseChance = HatchChance;
+                    Listed(src.prop, kind);
+                }
                 EditorUtility.SetDirty(kind);
                 log.Append($"{src.prop}: {pieces.Count} pieces ({string.Join("/", pieces.Select(p => p.Triangles))} tris); ");
             }
             AssetDatabase.SaveAssets();
             return log.ToString();
+        }
+
+        /// <summary>Puts the kind into the anthill kit's breakables (a clutch before the single egg: names match by their start).</summary>
+        static void Listed(string prop, BreakableKind kind)
+        {
+            var kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(Kit);
+            int at = kit.breakables.FindIndex(b => b.prop == prop);
+            if (at < 0)
+            {
+                int single = kit.breakables.FindIndex(b => b.prop == "AN31_Egg");
+                at = prop != "AN31_Egg" && single >= 0 ? single : kit.breakables.Count;
+                kit.breakables.Insert(at, new DungeonKit.PropBreak { prop = prop });
+            }
+            var entry = kit.breakables[at];
+            entry.kind = kind;
+            kit.breakables[at] = entry;
+            EditorUtility.SetDirty(kit);
         }
 
         /// <summary>The first pass's stand-ins (pumpkin slices recoloured, Kayosac: no), gone for good.</summary>
@@ -312,7 +348,7 @@ namespace Hakaton.Dungeons.EditorTools
                 float x = 0;
                 foreach (var src in Sources)
                 {
-                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/{src.prop}.prefab");
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Prefabs}/{src.dir}/{src.prop}.prefab");
                     var source = src.part == null ? prefab.transform : prefab.GetComponentsInChildren<Transform>(true).First(t => t.name.StartsWith(src.part));
                     var kind = AssetDatabase.LoadAssetAtPath<BreakableKind>($"{KindDir}/{src.kind}.asset");
                     var soup = Gather(source);

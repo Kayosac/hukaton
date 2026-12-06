@@ -532,6 +532,7 @@ namespace Hakaton.WorldAssembly.Unity
             var kit = dungeon.kit;
             var list = new List<Breakable>();
             shattering[dungeon] = list;
+            var creatures = dungeon.transform.Find(CreaturesName);
             if (kit.breakables == null || kit.breakables.Count == 0) return;
             var stack = new Stack<Transform>();
             stack.Push(dungeon.transform);
@@ -552,6 +553,13 @@ namespace Hakaton.WorldAssembly.Unity
                 if (!target.TryGetComponent(out Breakable breakable)) breakable = target.gameObject.AddComponent<Breakable>();
                 breakable.kind = (BreakableKind)rule.kind;
                 list.Add(breakable);
+                // A larva out of an egg joins the dungeon's creatures (put away and woken with them) and, like them,
+                // walks through the small props.
+                if (breakable.kind.release && creatures)
+                {
+                    breakable.releaseInto = creatures;
+                    breakable.Released += c => { Settle(c); Trample(dungeon, c.transform); };
+                }
                 if (target != t)
                     foreach (var glow in t.GetComponentsInChildren<Light>(true))
                         if (!glow.transform.IsChildOf(target)) target.gameObject.AddComponent<DimWhenBroken>().Watch(breakable, glow);
@@ -769,6 +777,19 @@ namespace Hakaton.WorldAssembly.Unity
                     if (queen) foreach (var col in rim) Physics.IgnoreCollision(body, col);
                 }
             }
+        }
+
+        /// <summary>
+        /// Onto the enemies' ways if it came out off them (an egg high by the wall: the creature's own search, 2.5 m,
+        /// may not reach down to them), else it would stand in the earth's bulge.
+        /// </summary>
+        static void Settle(WorldCreature creature)
+        {
+            var at = creature.transform.position;
+            if (NavMesh.SamplePosition(at, out _, .5f, NavMesh.AllAreas) || !NavMesh.SamplePosition(at, out var hit, 5, NavMesh.AllAreas)) return;
+            var to = hit.position + Vector3.up * .15f;
+            creature.transform.position = to;
+            if (creature.TryGetComponent(out Rigidbody body)) body.position = to;
         }
 
         static bool InBed(Transform t, Transform chamber)

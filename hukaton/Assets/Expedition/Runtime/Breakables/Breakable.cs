@@ -16,6 +16,12 @@ namespace Hakaton.Expeditions
 
         public bool Broken { get; private set; }
 
+        /// <summary>Where what comes out of it (<see cref="BreakableKind.release"/>) goes; none: beside it, as before.</summary>
+        [System.NonSerialized] public Transform releaseInto;
+
+        /// <summary>A creature came out of it (a larva out of an anthill egg).</summary>
+        public event System.Action<WorldCreature> Released;
+
         /// <summary>
         /// Breaks it when <paramref name="speed"/> (a blow's change of speed, m/s) is enough, or whatever the speed when
         /// the blow is a card's that breaks it (<see cref="BreakableKind.BreaksFrom"/>). True when it broke.
@@ -64,8 +70,11 @@ namespace Hakaton.Expeditions
                 if (loot) Spill(world, bounds.center);
                 if (loot && kind.release && kind.releaseChance > 0 && Random.value < kind.releaseChance)
                     // In a chunk they go with it; a ready-made place stays for the next outing, so there they go with the outing.
-                    WorldCreature.Release(kind.release, world, bounds.center,
-                        transform.parent && !GetComponentInParent<AuthoredOutingWorld>(true) ? transform.parent : world.spawnedObjects);
+                {
+                    var released = WorldCreature.Release(kind.release, world, bounds.center, releaseInto ? releaseInto
+                        : transform.parent && !GetComponentInParent<AuthoredOutingWorld>(true) ? transform.parent : world.spawnedObjects);
+                    if (released) Released?.Invoke(released);
+                }
             }
             // What stood on it falls (found while its colliders are still there).
             PhysicsProp.WakeResting(transform);

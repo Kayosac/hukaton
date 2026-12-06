@@ -147,8 +147,92 @@ namespace Hakaton.WorldAssembly.Tests
                     report.AppendLine($"    agent {(agent ? $"on {agent.isOnNavMesh} path {agent.pathStatus} corners {string.Join(" ", agent.path.corners.Select(k => { var l = chamber.InverseTransformPoint(k); return $"({l.x:F1},{l.z:F1})"; }))} desired {agent.desiredVelocity.magnitude:F2}" : "none")}, body v {(rb ? rb.linearVelocity.magnitude : 0):F2}, colliders {string.Join(", ", bodies.Select(b => b.GetType().Name + " " + b.bounds.size.ToString("F1")))}; near: {string.Join(", ", touching)}");
                 }
             }
+            // They ran through the brood: no egg broke under their feet (Kayosac wants eggs broken by the player, not by them).
+            int trampled = chamber.GetComponentsInChildren<Breakable>(true).Count(b => b.name.StartsWith("AN31") && b.Broken);
+            if (trampled > 0) { failed++; report.AppendLine($"{trampled} eggs broken by the creatures running past"); }
             Debug.Log("[Queen arena] " + report);
             System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "Logs", "queen-arena.txt"), report.ToString());
+            Assert.That(failed, Is.EqualTo(0), report.ToString());
+        }
+
+        /// <summary>
+        /// Kayosac, 2026-12-06: eggs break, one in four lets out a larva. Here every egg hatches (the chance set to 1 for
+        /// the test): each broken egg's larva stands on the enemies' ways among the dungeon's creatures, passes through the
+        /// small props like them and comes for the player across the Queen's chamber.
+        /// </summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator BrokenEggsHatchLarvaeThatComeForThePlayer()
+        {
+            var site = streamer.Dungeons;
+            Invulnerable(true);
+            DungeonProgress.Restore(true, true);
+            yield return GoIn();
+            var dungeon = site.Current;
+            var chamber = dungeon.Chambers[dungeon.Plan.Boss.Index].transform;
+            var root = dungeon.transform.Find("Creatures");
+            foreach (var c in world.creatures.Where(c => c && c.Alive && c.transform.IsChildOf(dungeon.transform)).ToList())
+                c.gameObject.SetActive(false);
+            var eggs = chamber.GetComponentsInChildren<Breakable>().Where(b => b.name.StartsWith("AN31")).ToList();
+            Assert.That(eggs.Count, Is.GreaterThanOrEqualTo(10), "the Queen's chamber is thick with breakable eggs");
+            Assert.That(eggs.All(b => b.kind && b.kind.release && b.kind.release.name.Contains("Larva") && Mathf.Approximately(b.kind.releaseChance, .25f)),
+                "every egg and clutch lets out a larva one time in four");
+            world.motor.Teleport(chamber.TransformPoint(new Vector3(8, .1f, 1)), chamber.rotation);
+            yield return null;
+            var kinds = eggs.Select(b => b.kind).Distinct().ToList();
+            var hatched = new List<WorldCreature>();
+            var report = new StringBuilder();
+            int failed = 0;
+            try
+            {
+                foreach (var k in kinds) k.releaseChance = 1;
+                // Six eggs round the chamber: the farthest from one another first.
+                var picked = new List<Breakable>();
+                foreach (var egg in eggs.OrderByDescending(e => e.transform.position.z))
+                    if (picked.Count < 6 && picked.All(o => Vector3.Distance(o.transform.position, egg.transform.position) > 3)) picked.Add(egg);
+                foreach (var egg in picked)
+                {
+                    egg.Released += hatched.Add;
+                    Assert.That(egg.Hit(99, egg.transform.position, Vector3.down), Is.True, egg.name + " breaks");
+                }
+            }
+            finally { foreach (var k in kinds) k.releaseChance = .25f; }
+            Assert.That(hatched.Count, Is.EqualTo(6), "a larva out of every egg broken");
+            var small = chamber.GetComponentsInChildren<Collider>().FirstOrDefault(col => col.name.StartsWith("AN3") && Dungeons.Unity.PropFootprint.IsUnderfoot(col, chamber));
+            foreach (var larva in hatched)
+            {
+                var local = chamber.InverseTransformPoint(larva.Position);
+                // An egg by the wall hatches by the ways' edge (they keep off the earth): within a step of them.
+                bool onWay = UnityEngine.AI.NavMesh.SamplePosition(larva.Position, out var hit, 1.2f, UnityEngine.AI.NavMesh.AllAreas);
+                if (onWay) report.AppendLine($"larva at ({local.x:F1}, {local.z:F1}), {Vector3.Distance(hit.position, larva.Position):F2} m off the ways");
+                if (!larva.transform.IsChildOf(root)) { failed++; report.AppendLine($"larva at ({local.x:F1}, {local.z:F1}) not among the dungeon's creatures"); }
+                if (!onWay) { failed++; report.AppendLine($"larva at ({local.x:F1}, {local.z:F1}) off the ways"); }
+                if (small && larva.GetComponentsInChildren<Collider>().Any(b => !Physics.GetIgnoreCollision(b, small))) { failed++; report.AppendLine($"larva at ({local.x:F1}, {local.z:F1}) bumps into the small props"); }
+                larva.MarkPlayer(40);
+                larva.FightPlayer();
+            }
+            var reachedAt = new Dictionary<WorldCreature, float>();
+            float start = Time.time;
+            while (Time.time - start < 30 && reachedAt.Count < hatched.Count)
+            {
+                foreach (var larva in hatched)
+                {
+                    if (!larva || reachedAt.ContainsKey(larva)) continue;
+                    var d = larva.Position - world.motor.transform.position; d.y = 0;
+                    float reach = larva.HasRangedAttack ? Mathf.Max(Reach, larva.ranged.keepDistance + 1) : Reach;
+                    if (d.magnitude < reach || !larva.Alive) reachedAt[larva] = Time.time - start;
+                    else larva.MarkPlayer(5);
+                }
+                yield return null;
+            }
+            foreach (var larva in hatched)
+            {
+                if (!larva) continue;
+                var local = chamber.InverseTransformPoint(larva.Position);
+                if (reachedAt.TryGetValue(larva, out float t)) report.AppendLine($"larva reached the player in {t:F1} s");
+                else { failed++; report.AppendLine($"larva STUCK at ({local.x:F1}, {local.z:F1}), state {larva.State}"); }
+            }
+            Debug.Log("[Queen arena eggs] " + report);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "Logs", "queen-eggs.txt"), report.ToString());
             Assert.That(failed, Is.EqualTo(0), report.ToString());
         }
 
