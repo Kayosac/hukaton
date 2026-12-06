@@ -142,9 +142,12 @@ namespace Hakaton.WorldAssembly.EditorTools
                 around[a].Add(t); around[b].Add(t); around[c].Add(t);
                 var normal = Vector3.Cross(nodes[b] - nodes[a], nodes[c] - nodes[a]);
                 float area = normal.magnitude;
-                if (area < 1e-12f) continue;
-                normal /= area;
-                AddPlane(q[a], normal, nodes[a], area); AddPlane(q[b], normal, nodes[a], area); AddPlane(q[c], normal, nodes[a], area);
+                // A sliver adds no plane, but its edges count: the border pass below looks every live edge up.
+                if (area >= 1e-12f)
+                {
+                    normal /= area;
+                    AddPlane(q[a], normal, nodes[a], area); AddPlane(q[b], normal, nodes[a], area); AddPlane(q[c], normal, nodes[a], area);
+                }
                 foreach (var e in new[] { Edge(a, b), Edge(b, c), Edge(c, a) }) { edgeUse.TryGetValue(e, out int u); edgeUse[e] = u + 1; }
             }
             // Borders: a plane through each open edge, upright to its face, keeps the outline.

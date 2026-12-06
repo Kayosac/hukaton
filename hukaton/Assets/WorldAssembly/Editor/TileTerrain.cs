@@ -336,7 +336,115 @@ namespace Hakaton.WorldAssembly.EditorTools
             // Whatever calms the ground inside (a pond, a lake's banks, a ramp), every edge carries the full wave: the
             // neighbour's side has it too, and anything less leaves a step between the two grounds.
             calm = Mathf.Lerp(1, calm, EdgeFade(p, 1.5f));
-            return h + Noise(p, 2f, 3) * amplitude * EdgeFade(p) + Undulation(p) * calm;
+            h += Noise(p, 2f, 3) * amplitude * EdgeFade(p) + Undulation(p) * calm;
+            return measuringSeats ? h : Seated(p, h);
+        }
+
+        // ---------- seats ----------
+
+        /// <summary>A levelled spot under an upright piece of the scene: where, how wide, at what height.</summary>
+        struct Seat { public Vector2 At; public float Radius, Level; }
+
+        List<Seat> seats;
+        bool measuringSeats;
+        static readonly Dictionary<string, float> seatRadii = new Dictionary<string, float>();
+
+        /// <summary>The bank round a seat, m: from its level back to the slope.</summary>
+        const float SeatRun = 1.2f;
+
+        /// <summary>
+        /// The ground under the scene's upright pieces (a bench, a shelter, a sign, a stone group) is levelled where the
+        /// hill, a knoll or the ground's rolls slope under them: set on the lowest point of a slope they sank into it
+        /// uphill (Kayosac, 2026-12-06: a bench half in the ground on the knoll). Pieces that lie follow the slope
+        /// instead (<c>Lies</c> in the builder); trees, rocks and soft things keep the ground as it is. Edges stay as
+        /// they are, so neighbours still meet.
+        /// </summary>
+        float Seated(Vector2 p, float h)
+        {
+            var list = Seats();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var seat = list[i];
+                float d = Vector2.Distance(p, seat.At);
+                if (d >= seat.Radius + SeatRun) continue;
+                float w = 1 - Mathf.SmoothStep(0, 1, (d - seat.Radius) / SeatRun);
+                h = Mathf.Lerp(h, seat.Level, w * EdgeFade(p, 1.5f));
+            }
+            return h;
+        }
+
+        List<Seat> Seats()
+        {
+            if (seats != null) return seats;
+            seats = new List<Seat>();
+            if (Scene == null || Swampy) return seats;
+            measuringSeats = true;
+            try
+            {
+                foreach (var prop in Scene.Props)
+                {
+                    if (!SeatedPiece(prop)) continue;
+                    var at = Local(prop.At);
+                    float r = SeatRadius(prop);
+                    if (r <= 0) continue;
+                    // Only what stands in this part or close enough for its bank to reach in.
+                    float reach = r + SeatRun;
+                    if (at.x < -reach || at.y < -reach || at.x > Size + reach || at.y > Size + reach) continue;
+                    if (WaterDistance(at) < r + .5f) continue;
+                    float low = Height(at), high = low, sum = low;
+                    int n = 1;
+                    for (int k = 0; k < 12; k++)
+                    {
+                        float a = k * Mathf.PI / 6;
+                        foreach (float f in new[] { .5f, 1f })
+                        {
+                            float hk = Height(at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * f);
+                            low = Mathf.Min(low, hk); high = Mathf.Max(high, hk); sum += hk; n++;
+                        }
+                    }
+                    // Flat enough already: left as it is.
+                    if (high - low < .12f) continue;
+                    seats.Add(new Seat { At = at, Radius = r, Level = sum / n });
+                }
+            }
+            finally { measuringSeats = false; }
+            return seats;
+        }
+
+        /// <summary>An upright piece set by the scene on the ground as it is: what gets a seat.</summary>
+        static bool SeatedPiece(ChunkScene.Prop prop)
+        {
+            if (prop.NoCollider || prop.OnWater || prop.WaterLine.HasValue || prop.Lying || prop.Lift != 0) return false;
+            if (!(prop.Asset.StartsWith("Structures/") || prop.Asset.StartsWith("Markers/") || prop.Asset.StartsWith("Special/"))) return false;
+            // These lie on the slope (they follow the ground's normal).
+            return prop.Asset != "Special/FA_SP11_BrokenWagon" && prop.Asset != "Markers/FA_MK16_StoneCircle";
+        }
+
+        /// <summary>How far a piece reaches from its pivot over the ground, m (its meshes, scaled).</summary>
+        static float SeatRadius(ChunkScene.Prop prop)
+        {
+            if (!seatRadii.TryGetValue(prop.Asset, out float reach))
+            {
+                reach = 0;
+#if UNITY_EDITOR
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/ForestArt/Prefabs/{prop.Asset}.prefab");
+                if (prefab)
+                    foreach (var filter in prefab.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (!filter.sharedMesh) continue;
+                        var b = filter.sharedMesh.bounds;
+                        var m = prefab.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                        for (int c = 0; c < 8; c++)
+                        {
+                            var corner = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1)));
+                            reach = Mathf.Max(reach, new Vector2(corner.x, corner.z).magnitude);
+                        }
+                    }
+#endif
+                seatRadii[prop.Asset] = reach;
+            }
+            if (reach <= 0) return 0;
+            return Mathf.Clamp(reach * .9f * Mathf.Max(Mathf.Abs(prop.Scale.x), Mathf.Abs(prop.Scale.z)), .3f, 3f);
         }
 
         /// <summary>Height of the waves every chunk edge carries, m: the same on all edges of all chunks.</summary>
