@@ -751,10 +751,31 @@ namespace Hakaton.WorldAssembly.Unity
                 foreach (var col in chamber.GetComponentsInChildren<Collider>())
                     if (!col.isTrigger && PropFootprint.IsUnderfoot(col, chamber.transform)) small.Add(col);
             }
-            if (small.Count == 0) return;
+            // The Queen steps over the rim of her own bed: she is wider (1.05 m) than the ways are kept off it, and
+            // caught on it she could neither leave the bed nor go round it to the arch (Kayosac, 2026-12-06).
+            var rim = new List<Collider>();
+            foreach (var chamber in dungeon.Chambers.Values)
+            {
+                if (!chamber) continue;
+                foreach (var col in chamber.GetComponentsInChildren<Collider>())
+                    if (!col.isTrigger && !col.name.EndsWith("_Floor") && InBed(col.transform, chamber.transform)) rim.Add(col);
+            }
             foreach (var creature in creatures.GetComponentsInChildren<WorldCreature>())
+            {
+                bool queen = creature.name.Contains("Queen");
                 foreach (var body in creature.GetComponentsInChildren<Collider>())
+                {
                     foreach (var col in small) Physics.IgnoreCollision(body, col);
+                    if (queen) foreach (var col in rim) Physics.IgnoreCollision(body, col);
+                }
+            }
+        }
+
+        static bool InBed(Transform t, Transform chamber)
+        {
+            for (; t && t != chamber; t = t.parent)
+                if (t.name.StartsWith("AN33_QueenBed")) return true;
+            return false;
         }
 
         const float AmbushChance = .35f, PatrolChance = .5f;
@@ -978,6 +999,8 @@ namespace Hakaton.WorldAssembly.Unity
             {
                 foreach (var c in root.GetComponentsInChildren<WorldCreature>(true))
                     if (c && !world.creatures.Contains(c)) world.creatures.Add(c);
+                // Ignored collisions are forgotten when the dungeon was put away (deactivated): pass through again.
+                Trample(dungeon, root);
                 return;
             }
             float below = dungeon.transform.position.y + depth * .5f;

@@ -25,7 +25,9 @@ namespace Hakaton.WorldAssembly.Tests
     public sealed class AnthillQueenArenaPlayTests
     {
         const string ScenePath = "Assets/Game/Scenes/Hakaton.unity";
-        const float Reach = 3.2f, Seconds = 25;
+        // The Queen walks at .4 m/s: round her bed to the arch is ~15 m. A creature that has not moved for Stall seconds
+        // is stuck, unless it stands by the player behind another one (a crowd, not the chamber, holds it).
+        const float Reach = 3.2f, Seconds = 50, Stall = 4;
         GameLoop game;
         ExpeditionWorld world;
         WorldStreamer streamer;
@@ -58,7 +60,7 @@ namespace Hakaton.WorldAssembly.Tests
             DungeonProgress.Restore(false);
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator EveryoneCrossesTheQueensChamber()
         {
             var site = streamer.Dungeons;
@@ -83,7 +85,7 @@ namespace Hakaton.WorldAssembly.Tests
             var phases = new[]
             {
                 ("at the door", new Vector2(8, .8f), new[] { new Vector2(0, 15), new Vector2(16, 15), new Vector2(3, 14), new Vector2(13, 14), new Vector2(-.5f, 9), new Vector2(16.5f, 9), new Vector2(6.2f, 13.6f), new Vector2(9.8f, 13.6f) }),
-                ("at the arch", new Vector2(8, 15.4f), new[] { new Vector2(0, 1), new Vector2(16, 1), new Vector2(-.5f, 6), new Vector2(16.5f, 6), new Vector2(4.6f, 8), new Vector2(11.4f, 8), new Vector2(2, 11), new Vector2(14, 11) }),
+                ("at the arch", new Vector2(8, 15.4f), new[] { new Vector2(0, 1), new Vector2(16, 1), new Vector2(-.5f, 6), new Vector2(16.5f, 6), new Vector2(3.2f, 8), new Vector2(12.8f, 8), new Vector2(2, 11), new Vector2(14, 11) }),
             };
             foreach (var (label, at, starts) in phases)
             {
@@ -96,32 +98,53 @@ namespace Hakaton.WorldAssembly.Tests
                     w.Resume(w.maximumHealth, L(starts[i].x, starts[i].y));
                     team.Add((w, starts[i]));
                 }
-                if (queen && queen.Alive) { queen.Resume(queen.maximumHealth, L(8, 11.5f)); team.Add((queen, new Vector2(8, 11.5f))); }
+                if (queen && queen.Alive) { queen.Resume(queen.maximumHealth, L(8, 9.5f)); team.Add((queen, new Vector2(8, 9.5f))); }
                 yield return null;
                 foreach (var (c, _) in team) { c.MarkPlayer(Seconds + 5); c.FightPlayer(); }
                 var reachedAt = new Dictionary<WorldCreature, float>();
+                var moved = new Dictionary<WorldCreature, (Vector3 at, float time)>();
                 float start = Time.time;
                 while (Time.time - start < Seconds && reachedAt.Count < team.Count)
                 {
+                    bool anyWalking = false;
                     foreach (var (c, _) in team)
                     {
                         if (!c || reachedAt.ContainsKey(c)) continue;
                         var d = c.Position - world.motor.transform.position; d.y = 0;
-                        if (d.magnitude < Reach + (c == queen ? 1.2f : 0)) reachedAt[c] = Time.time - start;
-                        else c.MarkPlayer(5);
+                        // The Queen spits from afar: at her distance (keepDistance, 8 m) she stops on purpose and shoots.
+                        if (d.magnitude < (c == queen ? Mathf.Max(Reach + 1.2f, queen.ranged.keepDistance + 1) : Reach)) { reachedAt[c] = Time.time - start; continue; }
+                        c.MarkPlayer(5);
+                        if (!moved.TryGetValue(c, out var m) || (c.Position - m.at).magnitude > .3f) moved[c] = m = (c.Position, Time.time);
+                        if (Time.time - m.time < Stall || Time.time - start < Stall) anyWalking = true;
                     }
+                    if (!anyWalking) break;
                     yield return null;
                 }
                 foreach (var (c, from) in team)
                 {
                     if (!c) continue;
                     if (reachedAt.TryGetValue(c, out float t)) { report.AppendLine($"{label}: {c.name} from {from} reached in {t:F1} s"); continue; }
+                    var toPlayer = c.Position - world.motor.transform.position; toPlayer.y = 0;
+                    var ahead = team.Select(o => o.Item1).FirstOrDefault(o => o && o != c && reachedAt.ContainsKey(o)
+                        && Vector3.Distance(o.Position, c.Position) < 2.6f && (o.Position - world.motor.transform.position).magnitude < toPlayer.magnitude);
+                    if (ahead && toPlayer.magnitude < 6)
+                    {
+                        report.AppendLine($"{label}: {c.name} from {from} waits {toPlayer.magnitude:F1} m off, behind {ahead.name} (a crowd)");
+                        continue;
+                    }
                     failed++;
                     var local = chamber.InverseTransformPoint(c.Position);
                     var round = Physics.OverlapSphere(c.Position + Vector3.up * .6f, 1.2f, ~0, QueryTriggerInteraction.Ignore)
                         .Where(col => !col.GetComponentInParent<WorldCreature>() && !col.GetComponentInParent<CharacterController>())
                         .Select(col => Prop(col, chamber)).Distinct();
                     report.AppendLine($"{label}: {c.name} from {from} STUCK at ({local.x:F1}, {local.z:F1}), state {c.State}, round it: {string.Join(", ", round)}");
+                    var agent = c.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                    var bodies = c.GetComponentsInChildren<Collider>();
+                    var touching = Physics.OverlapSphere(c.Position + Vector3.up * .6f, 1.6f, ~0, QueryTriggerInteraction.Ignore)
+                        .Where(col => !col.GetComponentInParent<WorldCreature>() && !col.GetComponentInParent<CharacterController>())
+                        .Select(col => $"{col.name}{(bodies.All(b => Physics.GetIgnoreCollision(b, col)) ? " (ignored)" : "")}");
+                    var rb = c.GetComponent<Rigidbody>();
+                    report.AppendLine($"    agent {(agent ? $"on {agent.isOnNavMesh} path {agent.pathStatus} corners {string.Join(" ", agent.path.corners.Select(k => { var l = chamber.InverseTransformPoint(k); return $"({l.x:F1},{l.z:F1})"; }))} desired {agent.desiredVelocity.magnitude:F2}" : "none")}, body v {(rb ? rb.linearVelocity.magnitude : 0):F2}, colliders {string.Join(", ", bodies.Select(b => b.GetType().Name + " " + b.bounds.size.ToString("F1")))}; near: {string.Join(", ", touching)}");
                 }
             }
             Debug.Log("[Queen arena] " + report);

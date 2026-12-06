@@ -154,7 +154,7 @@ namespace Hakaton.Dungeons.Unity
         /// the player still bumps into them, kicks them and breaks them.
         /// </summary>
         public static readonly string[] Underfoot =
-            { "AN31_Egg", "AN32_LeafNest", "AN38_GlowCluster", "AN21_WalnutBowl", "AN22_Seed", "AN23_LeafBundle", "AN39_WallFungi", "AN35_ResinPatch" };
+            { "AN31_Egg", "AN32_LeafNest", "AN34_BurgundyCloth", "AN38_GlowCluster", "AN21_WalnutBowl", "AN22_Seed", "AN23_LeafBundle", "AN39_WallFungi", "AN35_ResinPatch" };
 
         /// <summary>The collider belongs to an <see cref="Underfoot"/> prop (by its own or an ancestor's name, up to <paramref name="chamber"/>).</summary>
         public static bool IsUnderfoot(Collider col, Transform chamber)

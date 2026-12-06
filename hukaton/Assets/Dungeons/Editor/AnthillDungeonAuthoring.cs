@@ -146,8 +146,10 @@ namespace Hakaton.Dungeons.EditorTools
             // The way up after the queen is the root arch behind her bed (Kayosac took it for the exit, 2026-12-06):
             // the light slot is over it and the Exit marker under it.
             q.vents.Add(new Vector2Int(2, 4));
-            q.props.Add(("AN33_QueenBed", new Vector3(8, 0, 11.5f), 180, 1));
-            q.props.Add(("AN34_BurgundyCloth", new Vector3(8, .25f, 13.2f), 180, 1));
+            // The bed stands 2 m off the arch (and a tenth smaller): behind it the way to the arch stays open, else the
+            // enemies could not follow the player there (Kayosac, 2026-12-06: they all stuck by the arch).
+            q.props.Add(("AN33_QueenBed", new Vector3(8, 0, 9.5f), 180, .9f));
+            q.props.Add(("AN34_BurgundyCloth", new Vector3(8, .25f, 11.2f), 180, 1));
             q.props.Add(("AN13_RootButtress", new Vector3(8, 0, 16.4f), 0, 1));
             q.props.Add(("AN32_LeafNest", new Vector3(1.4f, 0, 12.5f), 30, 1));
             q.props.Add(("AN31_EggClutch", new Vector3(1.4f, .12f, 12.5f), 0, 1));
@@ -160,7 +162,7 @@ namespace Hakaton.Dungeons.EditorTools
             q.props.Add(("AN30_Chain", new Vector3(4.5f, 7.9f, 7), 0, 1));
             q.props.Add(("AN30_Chain", new Vector3(11.5f, 7.9f, 7), 0, 1));
             q.props.Add(("AN35_ResinPatch", new Vector3(17.4f, 2.2f, 9f), -90, 1.2f));
-            q.markers.Add(("Spawn Boss", new Vector3(8, .25f, 11.5f)));
+            q.markers.Add(("Spawn Boss", new Vector3(8, .25f, 9.5f)));
             q.markers.Add(("Exit", new Vector3(8, 0, 16)));
             q.lights.Add((new Vector3(8, 6, 11), new Color(.95f, .55f, .5f), 16, 2.5f, false));
             return list;

@@ -34,8 +34,6 @@ namespace Hakaton.Dungeons.EditorTools
         static readonly (string prefab, Vector3 at, float yaw, float scale)[] Dressing =
         {
             // Root columns: the hall is no box, the fight has something to go round.
-            ("AN11_RootPillar", new Vector3(4.6f, 0, 5.6f), 40, .7f),
-            ("AN11_RootPillar", new Vector3(11.4f, 0, 5.6f), 220, .7f),
             // Earth hummocks in the back corners, lantern mushrooms flanking the arch.
             ("AN41_CompostMound", new Vector3(-1f, 0, 17.4f), 20, .8f),
             ("AN41_CompostMound", new Vector3(17f, 0, 17.4f), -30, .8f),
@@ -155,6 +153,19 @@ namespace Hakaton.Dungeons.EditorTools
                         NavMesh.SamplePosition(chamber.TransformPoint(a), out var ha, 1, NavMesh.AllAreas) && NavMesh.SamplePosition(chamber.TransformPoint(b), out var hb, 1, NavMesh.AllAreas)
                         && NavMesh.CalculatePath(ha.position, hb.position, NavMesh.AllAreas, path) ? path.status.ToString() : "none";
                     log.Append($"seed {seed}: chamber {100f * allOpen / all:F0}% walkable, behind the bed (z>=11.5) {100f * backOpen / back:F0}%, door->arch {Way(new Vector3(8, 0, 0), new Vector3(8, 0, 15.6f))}, left round {Way(new Vector3(4, 0, 8), new Vector3(8, 0, 15f))}, right round {Way(new Vector3(12, 0, 8), new Vector3(8, 0, 15f))}; ");
+                    // What stands between the bed and the arch (x 3..13, z 9.5..18.5), in the chamber's frame.
+                    map.AppendLine("in the way behind the bed:");
+                    foreach (var col in chamber.GetComponentsInChildren<Collider>())
+                    {
+                        if (col.isTrigger || !col.enabled || PropFootprint.IsUnderfoot(col, chamber)) continue;
+                        var wb = col.bounds;
+                        var b = new Bounds(chamber.InverseTransformPoint(wb.center), Vector3.zero);
+                        for (int k = 0; k < 8; k++)
+                            b.Encapsulate(chamber.InverseTransformPoint(wb.center + Vector3.Scale(wb.extents, new Vector3((k & 1) * 2 - 1, (k & 2) - 1, (k & 4) / 2 - 1))));
+                        if (b.max.x < 3 || b.min.x > 13 || b.max.z < 9.5f || b.min.z > 18.5f) continue;
+                        if (b.size.x > 15 && b.size.z > 15) continue;
+                        map.AppendLine($"  {col.transform.parent?.name}/{col.name} ({col.GetType().Name}) x {b.min.x:F1}..{b.max.x:F1} y {b.min.y:F1}..{b.max.y:F1} z {b.min.z:F1}..{b.max.z:F1}");
+                    }
                     builder.Clear();
                     Object.DestroyImmediate(rootGo);
                 }
@@ -194,6 +205,24 @@ namespace Hakaton.Dungeons.EditorTools
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
             return log.ToString();
+        }
+
+        /// <summary>Moves one part of the chamber (<c>name x y z [scale]</c>, the first one whose name starts so, lair props aside).</summary>
+        static string Place(string arg)
+        {
+            var a = (arg ?? "").Split(' ');
+            var root = PrefabUtility.LoadPrefabContents(ChamberPath);
+            try
+            {
+                var t = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name.StartsWith(a[0]) && !x.name.EndsWith(Tag));
+                if (!t) return "no " + a[0];
+                var was = t.localPosition;
+                t.localPosition = new Vector3(float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture), float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture));
+                if (a.Length > 4) t.localScale = Vector3.one * float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture);
+                PrefabUtility.SaveAsPrefabAsset(root, ChamberPath);
+                return $"{t.name} {was} -> {t.localPosition} x{t.localScale.x}";
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
         /// <summary>Sizes of the props the dressing uses (renderer bounds at scale 1), to place them apart.</summary>
