@@ -9062,7 +9062,7 @@ MonoBehaviour:
       Description: "Computer/Prefabs/Ads/Ad speedup.prefab \xB7 m_text"
       Languages:
       - "\u0414\u041E"
-      - BEFORE
+      - THEN
       Flags: 0000
       Languages_Touch: []
     - Term: PCAds/AdSpeedup_text_3
@@ -9078,7 +9078,7 @@ MonoBehaviour:
       Description: "Computer/Prefabs/Ads/Ad speedup.prefab \xB7 m_text"
       Languages:
       - "\u041F\u041E\u0421\u041B\u0415"
-      - AFTER
+      - NOW
       Flags: 0000
       Languages_Touch: []
     - Term: PCAds/AdSpeedup_text_5
@@ -13327,6 +13327,81 @@ MonoBehaviour:
       Languages:
       - "{0} \xB7 {1}"
       - "{0} \xB7 {1}"
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashTitle
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u0413\u043E\u0431\u043B\u0438\u043D\u0441\u043E\u0444\u0442 XP"
+      - Goblinsoft XP
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashProblem
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u0430 \u043F\u0440\u043E\u0431\u043B\u0435\u043C\u0430,
+        \u0438 \u0440\u0430\u0431\u043E\u0442\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0430
+        \u0431\u044B\u043B\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430
+        \u0432\u043E \u0438\u0437\u0431\u0435\u0436\u0430\u043D\u0438\u0435 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F
+        \u043B\u0430\u0432\u043A\u0438."
+      - A problem has been detected and the computer has been shut down to prevent
+        damage to the shop.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashCode
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u0420\u0415\u041A\u041B\u0410\u041C\u0410_\u041D\u0415_\u0417\u0410\u041A\u0420\u042B\u0422\u0410_\u0412\u041E\u0412\u0420\u0415\u041C\u042F"
+      - AD_NOT_CLOSED_IN_TIME
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashAdvice
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u0415\u0441\u043B\u0438 \u0432\u044B \u0432\u0438\u0434\u0438\u0442\u0435
+        \u044D\u0442\u043E\u0442 \u044D\u043A\u0440\u0430\u043D \u0432\u043F\u0435\u0440\u0432\u044B\u0435,
+        \u043F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435
+        \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440. \u0415\u0441\u043B\u0438
+        \u043E\u043D \u043F\u043E\u044F\u0432\u0438\u043B\u0441\u044F \u0441\u043D\u043E\u0432\u0430,
+        \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439\u0442\u0435 \u043E\u043A\u043D\u0430
+        \u0431\u044B\u0441\u0442\u0440\u0435\u0435. \u041D\u0435 \u043D\u0430\u0436\u0438\u043C\u0430\u0439\u0442\u0435
+        \u043D\u0430 \xAB\u0412\u044B \u0432\u044B\u0438\u0433\u0440\u0430\u043B\u0438!\xBB.
+        \u041D\u0438\u043A\u043E\u0433\u0434\u0430."
+      - "If this is the first time you've seen this screen, restart your computer.
+        If it appears again, close windows faster. Do not click \xABYou won!\xBB.
+        Ever."
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashPenalty
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u0412\u0438\u0440\u0443\u0441 \xAB\u0421\u043A\u0438\u0434\u043A\u0430\u0413\u043E\u0431\u043B\u0438\u043D.exe\xBB
+        \u0441\u043F\u0438\u0441\u0430\u043B \u0441\u043E \u0441\u0447\u0451\u0442\u0430
+        \u043B\u0430\u0432\u043A\u0438 {penalty|\u043C\u043E\u043D\u0435\u0442\u0443|\u043C\u043E\u043D\u0435\u0442\u044B|\u043C\u043E\u043D\u0435\u0442}."
+      - "The virus \xABGoblinDiscount.exe\xBB has taken {penalty|coin|coins|coins}
+        from the shop's account."
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashTech
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u0422\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0438\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0438\u044F:"
+      - 'Technical information:'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/CrashDump
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0434\u0430\u043C\u043F\u0430
+        \u043F\u0430\u043C\u044F\u0442\u0438... 100%"
+      - Saving memory dump... 100%
       Flags: 0000
       Languages_Touch: []
     CaseInsensitiveTerms: 0
