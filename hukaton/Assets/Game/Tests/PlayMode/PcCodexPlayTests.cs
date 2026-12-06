@@ -167,6 +167,44 @@ namespace Hakaton.Game.Tests
             pc.CloseImmediately();
         }
 
+        [UnityTest]
+        public IEnumerator GvozdikAndHisBalloonStayOnTheScreenThroughTheCodexTour()
+        {
+            var game = Object.FindAnyObjectByType<GameLoop>();
+            game.SkipTutorial();
+            FinishTours(false);
+            var pc = Object.FindAnyObjectByType<PcComputer>();
+            game.CodexSeen.Mark("wolf_pelt");
+            Assert.That(pc.Open(), Is.True);
+            yield return WaitFor(() => pc.Running, 8);
+            var guide = Guide;
+            pc.desktop.Open(pc.codex.window);
+            yield return WaitFor(() => guide.Running, 3);
+            var screen = guide.spotlight.rectTransform;
+            var body = guide.helper.balloon.Body;
+            bool sawLeft = false;
+            for (int step = 0; step < 12 && guide.Running; step++)
+            {
+                yield return WaitFor(() => false, .5f);
+                string key = guide.Step != null ? guide.Step.key : "?";
+                foreach (var part in new[] { body, (RectTransform)guide.helper.figure.transform })
+                {
+                    var corners = new Vector3[4];
+                    part.GetWorldCorners(corners);
+                    foreach (var corner in corners)
+                    {
+                        Vector2 local = screen.InverseTransformPoint(corner);
+                        Assert.That(screen.rect.Contains(local), Is.True, key + ": " + part.name + " leaves the PC screen at " + local + " (screen " + screen.rect + ")");
+                    }
+                }
+                sawLeft |= guide.helper.root.localScale.x < 0;
+                guide.Continue();
+            }
+            Assert.That(sawLeft, Is.True, "Some step puts Гвоздик in the left corner (the card on the right is lit).");
+            guide.Abort();
+            pc.CloseImmediately();
+        }
+
         static IEnumerator WaitFor(System.Func<bool> condition, float seconds)
         {
             float end = Time.realtimeSinceStartup + seconds;

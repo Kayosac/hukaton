@@ -60,6 +60,8 @@ namespace Hakaton.Computer
         float shiverClock;
         Vector2 figureHome;
         bool figureHomeKnown;
+        Vector2 balloonHome, tailHome;
+        bool balloonHomeKnown;
 
         /// <summary>
         /// Frightened: shaking, wide-eyed, quiet, no cheerful pop. Set before he speaks; once he has gone (hidden and
@@ -80,6 +82,12 @@ namespace Hakaton.Computer
 
         void Awake()
         {
+            if (balloon)
+            {
+                balloonHome = ((RectTransform)balloon.transform).anchoredPosition;
+                if (tail) tailHome = tail.anchoredPosition;
+                balloonHomeKnown = true;
+            }
             pop.Snap(0);
             Apply(0);
             Place(false);
@@ -178,6 +186,35 @@ namespace Hakaton.Computer
             root.anchoredPosition = toLeft ? leftPlace + new Vector2(root.rect.width, 0) : rightPlace;
             root.localScale = new Vector3(toLeft ? -1 : 1, 1, 1);
             if (balloon) balloon.transform.localScale = new Vector3(toLeft ? -1 : 1, 1, 1);
+            FitBalloon();
+        }
+
+        /// <summary>
+        /// On the left the balloon (turned back so its text reads) must open to the right of the helper, as the mirror
+        /// image of the right corner. Turning it back about its own corner would open it to the left again, off the
+        /// screen; so it is moved by its width (which changes with every line) and its tail is mirrored onto the
+        /// helper's side.
+        /// </summary>
+        void FitBalloon()
+        {
+            if (!balloon || !balloonHomeKnown) return;
+            var holder = (RectTransform)balloon.transform;
+            var body = balloon.Body ? balloon.Body : holder;
+            float min = 0, max = 0;
+            if (body != holder)
+            {
+                min = body.localPosition.x + body.rect.xMin;
+                max = body.localPosition.x + body.rect.xMax;
+            }
+            holder.anchoredPosition = left ? new Vector2(balloonHome.x + min + max, balloonHome.y) : balloonHome;
+            if (!tail) return;
+            tail.localScale = new Vector3(left ? -1 : 1, 1, 1);
+            tail.anchoredPosition = left ? new Vector2(min + max - tailHome.x, tailHome.y) : tailHome;
+        }
+
+        void LateUpdate()
+        {
+            if (left) FitBalloon();
         }
 
         void Update()
