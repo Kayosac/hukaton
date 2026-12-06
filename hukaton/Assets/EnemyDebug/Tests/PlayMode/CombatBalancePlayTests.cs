@@ -197,7 +197,7 @@ namespace Hakaton.EnemyDebug.Tests.PlayMode
             float until = Time.time + 5;
             while (Time.time < until && leech.Lurking) yield return null;
             // Hurt, it latches on up close to drink its health back.
-            leech.Damage(4, Vector3.zero, leech.Centre, 0);
+            leech.Damage(2, Vector3.zero, leech.Centre, 0);
             yield return Wait(.6f);
             yield return Stand(leech, 2);
             until = Time.time + 8;

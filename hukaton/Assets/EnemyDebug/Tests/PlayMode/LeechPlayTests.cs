@@ -73,7 +73,7 @@ namespace Hakaton.EnemyDebug.Tests.PlayMode
             Assert.That(spat, Is.True, "it spits a blood clot from afar");
 
             // Hurt, it latches on up close and drinks its health back.
-            leech.Damage(4, Vector3.zero, leech.Centre, 0);
+            leech.Damage(2, Vector3.zero, leech.Centre, 0);
             int hurt = leech.Health;
             yield return Wait(.6f);
             yield return Stand(leech, 2);
