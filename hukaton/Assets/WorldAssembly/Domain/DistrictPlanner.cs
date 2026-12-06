@@ -302,7 +302,7 @@ namespace Hakaton.WorldAssembly
             for (int attempt = 0; attempt < 24; attempt++)
             {
                 int key = attempt + 37 * which;
-                var kind = Landmarks.Placed[Hash.Range(seed, Landmarks.Placed.Length, Salt.Landmark + 2, dx, dy, key)];
+                var kind = Landmarks.Draw[Hash.Range(seed, Landmarks.Draw.Length, Salt.Landmark + 2, dx, dy, key)];
                 int n = kind.Size;
                 int ox = origin.X + 1 + Hash.Range(seed, Math.Max(1, size - 1 - n), Salt.Landmark + 3, dx, dy, key);
                 int oy = origin.Y + 1 + Hash.Range(seed, Math.Max(1, size - 1 - n), Salt.Landmark + 4, dx, dy, key);

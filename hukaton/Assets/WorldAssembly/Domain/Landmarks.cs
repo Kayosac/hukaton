@@ -65,6 +65,22 @@ namespace Hakaton.WorldAssembly
             new LandmarkKind("lake", 2, 1, 1, 1, 1),
         };
 
+        /// <summary>How many lots each landmark has in the planner's draw (1 if not named): craters were 1 in 13 and a
+        /// player met barely one within 400 m of the start (Kayosac, 2026-12-06: «совсем не попадаются кратеры с камнями»),
+        /// so the crater draws three lots: ~2.6 → ~6 within 400 m.</summary>
+        public static readonly Dictionary<string, int> Lots = new Dictionary<string, int> { ["crater"] = 3 };
+
+        /// <summary>The planner's draw: every placed landmark as many times as it has lots.</summary>
+        public static readonly LandmarkKind[] Draw = MakeDraw();
+
+        static LandmarkKind[] MakeDraw()
+        {
+            var draw = new List<LandmarkKind>();
+            foreach (var k in Placed)
+                for (int n = Lots.TryGetValue(k.Id, out var lots) ? lots : 1; n > 0; n--) draw.Add(k);
+            return draw.ToArray();
+        }
+
         public static IEnumerable<LandmarkKind> All
         {
             get

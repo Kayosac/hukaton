@@ -87,14 +87,15 @@ namespace Hakaton.WorldAssembly.Unity
             return null;
         }
 
-        /// <summary>The pit's twist from a roll in [0, 1): the ambush and the element stones most often, silence now and then.</summary>
+        /// <summary>The pit's twist from a roll in [0, 1): the element stones most often (35%, they were 18% and hardly met:
+        /// Kayosac, 2026-12-06), then the ambush, silence now and then.</summary>
         public static PitTwist Pick(double roll)
         {
-            if (roll < .24) return PitTwist.Ambush;
-            if (roll < .42) return PitTwist.Elements;
-            if (roll < .58) return PitTwist.Cursed;
-            if (roll < .74) return PitTwist.Lightning;
-            if (roll < .88) return PitTwist.Landslide;
+            if (roll < .35) return PitTwist.Elements;
+            if (roll < .54) return PitTwist.Ambush;
+            if (roll < .67) return PitTwist.Cursed;
+            if (roll < .80) return PitTwist.Lightning;
+            if (roll < .91) return PitTwist.Landslide;
             return PitTwist.Silence;
         }
 
