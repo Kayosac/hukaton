@@ -266,9 +266,9 @@ namespace Hakaton.Expeditions.Cards
         void DrawCreatures()
         {
             var creatures = World.ActiveCreatures;
-            if (creatures == null) return;
             Vector3 here = transform.position;
             var player = World.Player;
+            if (creatures != null)
             foreach (var creature in creatures)
             {
                 if (!creature || !creature.isActiveAndEnabled || !creature.Alive) continue;
@@ -284,14 +284,32 @@ namespace Hakaton.Expeditions.Cards
                 if (ScarecrowRules.Draws(creature.temperament, creature.State, ReferenceEquals(target, player), creature.Brawling, distance, numbers.DrawRadius))
                     creature.SetTarget(this);
             }
+            // A hunting chest mimic goes for it like an aggressive beast; a shut one stays a chest, the beggar's coward runs.
+            foreach (var other in World.Wild.All)
+            {
+                if (!(other is ChestMimic mimic) || !mimic || !mimic.Alive) continue;
+                Vector3 to = mimic.Position - here;
+                to.y = 0;
+                float distance = to.magnitude;
+                if (ReferenceEquals(mimic.Target, this))
+                {
+                    if (!mimic.Hunting || distance > numbers.DrawRadius * releaseFactor) mimic.SetTarget(null);
+                    continue;
+                }
+                if (mimic.Hunting && !mimic.Lured && ReferenceEquals(mimic.Target, player) && distance <= numbers.DrawRadius)
+                    mimic.SetTarget(this);
+            }
         }
 
         void ReleaseCreatures()
         {
             var creatures = World ? World.ActiveCreatures : null;
-            if (creatures == null) return;
-            foreach (var creature in creatures)
-                if (creature && ReferenceEquals(creature.Target, this)) creature.SetTarget(null);
+            if (creatures != null)
+                foreach (var creature in creatures)
+                    if (creature && ReferenceEquals(creature.Target, this)) creature.SetTarget(null);
+            if (World)
+                foreach (var other in World.Wild.All)
+                    if (other is ChestMimic mimic && mimic && ReferenceEquals(mimic.Target, this)) mimic.SetTarget(null);
         }
 
         /// <summary>Destroyed (health gone or burnt): torn paper, and on level III a flare that sets creatures nearby alight.</summary>

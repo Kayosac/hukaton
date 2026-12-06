@@ -24,6 +24,16 @@ namespace Hakaton.Expeditions.Cards
         public override void Apply(in ImpactContext c)
         {
             var creature = c.Creature;
+            // A chest mimic is a beast too: the mark floats over its lid and its death payout is rolled more times.
+            var mimic = creature ? null : c.TargetAs<ChestMimic>();
+            if (mimic && mimic.Alive && markPrefab)
+            {
+                var mimicMark = mimic.GetComponentInChildren<MarauderMark>();
+                if (!mimicMark) mimicMark = c.World.SpawnForOuting(markPrefab, mimic.Position, Quaternion.identity, mimic.transform);
+                if (mimicMark) mimicMark.Mark(mimic, mimic.height + .55f, c.At(duration), c.At(lootRolls));
+                Feedback(c, mimicMark);
+                return;
+            }
             if (!creature || !creature.Alive || !markPrefab)
             {
                 Feedback(c, false);

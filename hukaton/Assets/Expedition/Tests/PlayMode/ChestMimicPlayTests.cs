@@ -179,6 +179,43 @@ namespace Hakaton.Expeditions.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CardsActOnItLikeOnABeast()
+        {
+            var mimic = Lab(5);
+            world.motor.Teleport(mimic.transform.position - mimic.transform.forward * 7, Quaternion.LookRotation(mimic.transform.forward));
+            yield return null;
+            Assert.That(mimic.Expose(), Is.True);
+            yield return Seconds(mimic.revealSeconds + .2f);
+            Assert.That(mimic.Hunting, Is.True);
+
+            // Knocked off its feet (a heavy strike, rocks): no hunting while the stars circle, then back at it.
+            mimic.Stagger(1f);
+            yield return Seconds(.5f);
+            Assert.That(mimic.Hunting, Is.False, "stunned");
+            yield return Seconds(1f);
+            Assert.That(mimic.Hunting, Is.True, "back after the stun");
+
+            // A hard hit throws it.
+            Vector3 before = mimic.transform.position;
+            mimic.Knock(-mimic.transform.forward * -12);
+            yield return Seconds(.6f);
+            Assert.That(Flat(mimic.transform.position - before).magnitude, Is.GreaterThan(.8f), "thrown by the hit");
+
+            // Tar, the sticky hour, the mirror, a lure.
+            mimic.ApplyMoveSpeedScale(.5f, 3);
+            Assert.That(mimic.SpeedScale, Is.EqualTo(.5f).Within(.001f));
+            Assert.That(mimic.Shrink(.5f, 5), Is.True);
+            yield return Seconds(.8f);
+            Assert.That(mimic.SizeScale, Is.LessThan(.7f), "shrinks");
+            Assert.That(mimic.Investigate(mimic.transform.position + mimic.transform.right * 4, 3), Is.True);
+            Assert.That(mimic.Lured, Is.True);
+
+            // A fire hit sets it alight.
+            mimic.TakeDamage(new DamageInfo(1, Vector3.zero, mimic.Centre, null, DamageKind.Fire));
+            Assert.That(mimic.Burning, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator UnderTheCrowsItNeverBites()
         {
             var mimic = Lab(3);

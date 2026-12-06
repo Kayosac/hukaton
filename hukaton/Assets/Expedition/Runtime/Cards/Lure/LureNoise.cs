@@ -78,8 +78,13 @@ namespace Hakaton.Expeditions.Cards
         {
             called = 0;
             float remaining = until - Time.time;
-            if (remaining <= 0 || World.ActiveCreatures == null) return;
+            if (remaining <= 0) return;
             Vector3 here = transform.position;
+            // An awake chest mimic comes to the noise too (a shut one stays a chest).
+            foreach (var other in World.Wild.All)
+                if (other is ChestMimic mimic && mimic && mimic.Alive && Vector3.Distance(mimic.Position, here) <= hearing
+                    && mimic.Investigate(here, remaining)) called++;
+            if (World.ActiveCreatures == null) return;
             foreach (var creature in World.ActiveCreatures)
             {
                 if (!creature || !creature.isActiveAndEnabled || !creature.Alive) continue;

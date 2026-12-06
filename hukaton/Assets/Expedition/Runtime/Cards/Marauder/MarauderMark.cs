@@ -44,6 +44,9 @@ namespace Hakaton.Expeditions.Cards
         [Min(1)] public float lingerSeconds = 4;
 
         WorldCreature creature;
+        // Who carries it: the creature, or another beast (a chest mimic) that has no drawing.
+        ICombatant holder;
+        float holderHeight = 1;
         ExpeditionWorld world;
         float expiresAt, poppedAt = -10, fadeFrom = -1;
         int rolls = 1;
@@ -84,6 +87,25 @@ namespace Hakaton.Expeditions.Cards
                 // The creature is reused (respawned) for another encounter: the mark does not come back with it.
                 creature.OutingReset += Remove;
             }
+            holder = target;
+            Renew(seconds, lootRolls);
+        }
+
+        /// <summary>
+        /// Marks a beast that is not a <see cref="WorldCreature"/> (a chest mimic): the mark floats
+        /// <paramref name="headHeight"/> above its feet, and its own death payout reads <see cref="LootRolls"/>.
+        /// </summary>
+        public void Mark(ICombatant target, float headHeight, float seconds, int lootRolls)
+        {
+            if (!Combat.IsLive(target)) return;
+            if (target is WorldCreature beast) { Mark(beast, seconds, lootRolls); return; }
+            holder = target;
+            holderHeight = headHeight;
+            Renew(seconds, lootRolls);
+        }
+
+        void Renew(float seconds, int lootRolls)
+        {
             expiresAt = MarauderRules.Expiry(fadeFrom >= 0 ? 0 : expiresAt, Time.time, seconds);
             rolls = MarauderRules.Rolls(rolls, lootRolls);
             poppedAt = Time.time;
@@ -104,10 +126,10 @@ namespace Hakaton.Expeditions.Cards
 
         void LateUpdate()
         {
-            if (!creature) { Destroy(gameObject); return; }
+            if (!Combat.IsLive(holder)) { Destroy(gameObject); return; }
             if (dead) return;
             float now = Time.time;
-            if (!creature.Alive)
+            if (!holder.Alive)
             {
                 // Died this frame or the last: was it still marked? The loot drops a moment later, so the mark stays
                 // (hidden) until then.
@@ -145,12 +167,12 @@ namespace Hakaton.Expeditions.Cards
 
         void Place(float size)
         {
-            if (!creature) return;
+            if (!Combat.IsLive(holder)) return;
             float t = Time.time + phase;
             // Just above the top of the drawing (the "!!" marks of small beasts sit much higher): the drawing's
             // canvas, or its nominal height when that is taller.
-            Vector3 at = creature.Position + Vector3.up * fallbackHeight;
-            if (creature.view)
+            Vector3 at = holder.Position + Vector3.up * (creature ? fallbackHeight : holderHeight);
+            if (creature && creature.view)
             {
                 float top = creature.Position.y + creature.view.height * creature.Size;
                 var drawing = creature.view.spriteRenderer;

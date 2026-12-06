@@ -40,6 +40,16 @@ namespace Hakaton.Expeditions
                 }
                 if (!body || !seen.Add(body) || !PropPhysics.Ready(body)) continue;
                 var push = ExpeditionEffectRules.RadialImpulse(c.Point, body.worldCenterOfMass, impulse);
+                // A chest mimic is hurled and stunned like a creature (shut, it tumbles and wakes up).
+                var mimic = body.GetComponentInParent<ChestMimic>();
+                if (mimic && mimic.Alive)
+                {
+                    var off = Vector3.ProjectOnPlane(body.worldCenterOfMass - c.Point, Vector3.up);
+                    var throwDirection = ((off.sqrMagnitude > .0001f ? off.normalized : Random.insideUnitSphere) + Vector3.up * creatureLift).normalized;
+                    mimic.Hurl(throwDirection * Mathf.Min(impulse * creatureFling, 20), creatureStagger);
+                    meaningful = true;
+                    continue;
+                }
                 // Creatures are hurled whatever they weigh, high and off their feet; loose things fly spinning.
                 if (body.TryGetComponent(out WorldCreature creature))
                 {

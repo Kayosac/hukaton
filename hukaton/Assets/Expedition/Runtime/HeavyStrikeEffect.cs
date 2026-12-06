@@ -27,8 +27,12 @@ namespace Hakaton.Expeditions
                 c.Creature.Stagger(stagger, c.Point);
             }
             else if (c.TargetAs<ICardCreature>() is ICardCreature other && other.Alive)
+            {
                 meaningful = other.TakeDamage(new DamageInfo(c.Power, (StrikeEffect.Flat(c.Direction) + Vector3.up * lift).normalized * c.Impulse,
                     c.Point, c.ThrowOrigin));
+                // Knocked off its feet like a beast (a shut mimic the hit has already killed).
+                if (other is ChestMimic mimic && mimic.Alive) mimic.Stagger(stagger);
+            }
             // A heavy blow sends a shock wave: everything round the hit jumps and scatters; upgraded, it breaks what is near.
             float boost = PropPhysics.LevelBoost(c.Level);
             PropPhysics.Burst(c.Point, 2.2f * Mathf.Sqrt(boost), 3.5f * boost, .9f, c.Body, 2.4f, 12, c.Blow);

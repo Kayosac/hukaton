@@ -116,6 +116,9 @@ namespace Hakaton.Expeditions.Cards
                 if (fighter is WorldCreature creature && creature.Alive && creature.body
                     && RockfallRules.IsSmall(creature.body.mass, numbers.smallMaxMass) && numbers.smallStunSeconds > 0)
                     creature.Stagger(numbers.smallStunSeconds, centre);
+                // A chest mimic is a small beast: the stones knock it down too.
+                else if (fighter is ChestMimic mimic && mimic.Alive && numbers.smallStunSeconds > 0)
+                    mimic.Stagger(numbers.smallStunSeconds);
             }
             return any;
         }

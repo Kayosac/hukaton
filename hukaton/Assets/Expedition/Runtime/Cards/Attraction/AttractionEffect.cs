@@ -52,6 +52,14 @@ namespace Hakaton.Expeditions.Cards
                     world.RestoreAtOutingEnd(() => { if (body) body.isKinematic = true; });
                 }
                 if (!PropPhysics.Ready(body) || !Toward(body.worldCenterOfMass, centre, out var pull)) continue;
+                // A chest mimic is pulled in and stunned like a creature (shut, it tumbles over and wakes up).
+                var mimic = body.GetComponentInParent<ChestMimic>();
+                if (mimic && mimic.Alive)
+                {
+                    mimic.Hurl(pull * impulse, creatureStagger);
+                    meaningful = true;
+                    continue;
+                }
                 var creature = body.GetComponent<WorldCreature>();
                 if (creature && creatureStagger > 0) creature.Stagger(creatureStagger, centre);
                 // Loose things are drawn in in a whirl, round and up, and pile at the centre.

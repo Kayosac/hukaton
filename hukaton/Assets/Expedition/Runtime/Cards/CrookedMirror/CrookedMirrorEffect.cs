@@ -42,6 +42,13 @@ namespace Hakaton.Expeditions.Cards
                 Feedback(c, true);
                 return;
             }
+            // A chest mimic shrinks like any beast (its bite softens the same way).
+            var mimic = c.TargetAs<ChestMimic>();
+            if (mimic && mimic.Alive && mimic.Shrink(c.At(shrink), c.At(duration)))
+            {
+                Feedback(c, true);
+                return;
+            }
             var cube = c.TargetAs<StoneCubeBody>();
             var mushroom = cube ? null : c.TargetAs<MushroomTrampoline>();
             Transform grown = cube ? cube.transform : mushroom ? mushroom.transform : null;

@@ -121,6 +121,9 @@ namespace Hakaton.Expeditions
                 if (!body || !seen.Add(body) || !PropPhysics.Ready(body)) continue;
                 float d = Vector3.Distance(body.worldCenterOfMass, at);
                 var thrown = Throw(at, body.worldCenterOfMass, d);
+                // A chest mimic is thrown and stunned like a creature.
+                var mimic = body.GetComponentInParent<ChestMimic>();
+                if (mimic && mimic.Alive) { mimic.Hurl(thrown, creatureStagger); continue; }
                 if (!PropPhysics.Shove(body, thrown, 2.2f, 14, .4f)) CardPhysics.Push(body, thrown);
                 var creature = body.GetComponent<WorldCreature>();
                 if (creature) creature.Stagger(creatureStagger, at);
