@@ -478,6 +478,21 @@ namespace Hakaton.Dungeons.Unity
             exitLight.SetActive(false);
         }
 
+        /// <summary>
+        /// A way up laid later, where the dungeon has none of its own (the small anthill: by its prize, once the player has
+        /// it): an "Exit" marker at <paramref name="at"/> under the same daylight shaft as the Queen's. Shut until
+        /// <see cref="OpenExit"/>. Nothing when the dungeon already has its way up.
+        /// </summary>
+        public void LayExitAt(Vector3 at, Quaternion facing, int room)
+        {
+            if (Exit) return;
+            var marker = new GameObject("Exit").transform;
+            marker.SetParent(Built ? Built : transform, true);
+            marker.SetPositionAndRotation(at, facing);
+            int rows = room >= 0 && room < Plan.Rooms.Count ? Plan.Rooms[room].Shape.Rows : 1;
+            LayExit(marker, Mathf.Max(1, rows));
+        }
+
         /// <summary>The way up opens (the boss is dead): daylight comes down the shaft.</summary>
         public void OpenExit()
         {

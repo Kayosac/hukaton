@@ -47,6 +47,10 @@ namespace Hakaton.Expeditions
         public LootItem keepsake;
 
         public bool Opened { get; private set; }
+        /// <summary>Everything this opening pours out has been poured (coins and finds are in the world).</summary>
+        public bool PaidOut { get; private set; }
+        /// <summary>The previous owner's keepsake this chest poured out this outing (lit by a <see cref="KeepsakeBeacon"/>), or null.</summary>
+        public WorldLoot KeepsakeDrop { get; private set; }
         public bool Available => !Opened && isActiveAndEnabled && (Occupant == null || Occupant.CanBeOpened);
         /// <summary>A mimic or other occupant on the same object; null for a plain chest.</summary>
         public IChestOccupant Occupant { get; private set; }
@@ -179,6 +183,8 @@ namespace Hakaton.Expeditions
             Record();
             StopAllCoroutines();
             Opened = false;
+            PaidOut = false;
+            KeepsakeDrop = null;
             LastPayout = 0;
             CoinMultiplier = 1;
             rattling = false;
@@ -319,7 +325,8 @@ namespace Hakaton.Expeditions
             tier.Split(LastPayout, next, pieces, coinMultiplier > 1 ? Mathf.CeilToInt(tier.maxPieces * coinMultiplier) : tier.maxPieces);
             extras.Clear();
             if (tier.bonus != null) for (int roll = 0; roll < bonusRolls; roll++) tier.bonus.Roll(next, extras);
-            if (keepsake && DungeonProgress.KeepsakeDue)
+            bool keepsakeNow = keepsake && DungeonProgress.KeepsakeDue;
+            if (keepsakeNow)
             {
                 extras.Insert(0, keepsake);
                 DungeonProgress.NoteKeepsakeOut();
@@ -335,6 +342,12 @@ namespace Hakaton.Expeditions
             {
                 var drop = world.SpawnLoot(item, Mouth);
                 if (drop) drop.Pop(LaunchVelocity() * .8f);
+                // The story's apron must not be lost in the dark of the anthill (Kayosac, 2026-12-06: «заметнее подсвети фартук»).
+                if (drop && keepsakeNow && item == keepsake && !KeepsakeDrop)
+                {
+                    KeepsakeDrop = drop;
+                    KeepsakeBeacon.Light(drop, world);
+                }
                 launched++;
                 if (gap > 0) yield return new WaitForSeconds(gap);
             }
@@ -345,6 +358,7 @@ namespace Hakaton.Expeditions
                     world.Play(tier.spewCue, Mouth, 1, 1 + Random.Range(-.06f, .1f));
                 if (gap > 0 && i < pieces.Count - 1) yield return new WaitForSeconds(gap);
             }
+            PaidOut = true;
         }
 
         IEnumerator PlayBurst(ChestTier.Burst burst)

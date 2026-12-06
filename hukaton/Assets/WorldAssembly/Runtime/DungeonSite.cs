@@ -134,6 +134,7 @@ namespace Hakaton.WorldAssembly.Unity
             float dark = 0;
             if (current)
             {
+                if (!current.Exit) WayUpByPrize();
                 if (current.Passage && Along(current.Passage, p, out float s)) dark = Walk(s, null);
                 else if (current.Exit) dark = Climb(p);
             }
@@ -189,7 +190,7 @@ namespace Hakaton.WorldAssembly.Unity
                 if (!QueenAlive())
                 {
                     current.OpenExit();
-                    if (World) World.Announce(ExitOpenLine, 6);
+                    Cleared(ExitOpenLine);
                 }
                 return 0;
             }
@@ -209,7 +210,84 @@ namespace Hakaton.WorldAssembly.Unity
         }
 
         /// <summary>Said once the Queen is dead and daylight comes down through the arch behind her bed (translated by game.csv).</summary>
-        public const string ExitOpenLine = "Матка мертва. За её ложем пробился дневной свет: там выход.";
+        public const string ExitOpenLine = "Муравейник пройден! Матка мертва, за её ложем пробился дневной свет: там выход.";
+
+        /// <summary>Said in the small anthill once its prize is taken (the apron, if the chest gave it) and daylight comes down by it.</summary>
+        public const string PrizeExitLine = "Муравейник пройден! Рядом пробился дневной свет: там выход наверх.";
+
+        /// <summary>
+        /// The anthill is done (Kayosac, 2026-12-06: «после прохождения муравейника нужно давать игроку понять что он его
+        /// прошел»): a line no passing notice replaces, the title sting, a jolt.
+        /// </summary>
+        void Cleared(string line)
+        {
+            var world = World;
+            if (!world) return;
+            world.AnnounceHeld(line, 7);
+            world.Play(world.cues ? world.cues.locationTitle : null);
+            if (world.feel) world.feel.AddTrauma(.18f);
+        }
+
+        // ---------- the way up from the small anthill ----------
+
+        [Tooltip("The small anthill's way up opens this far from its prize chest, beside or behind it (out of the spill), m.")]
+        [Min(2)] public float prizeExitDistance = 3.2f;
+
+        /// <summary>
+        /// The small anthill (no Queen, no way up of its own) gets the same way up as hers once its prize is taken: the
+        /// chest has poured everything and the apron it gave, if any, is in the bag (Kayosac, 2026-12-06: «добавь такой
+        /// же выход быстрый наверх как после победы над маткой»). Daylight comes down a few steps from the chest.
+        /// </summary>
+        void WayUpByPrize()
+        {
+            TreasureChest prize = null;
+            foreach (var chest in prizes)
+                if (chest && chest.transform.IsChildOf(current.transform)) { prize = chest; break; }
+            if (!prize || !prize.PaidOut) return;
+            var apron = prize.KeepsakeDrop;
+            if (apron && !apron.Taken) return;
+            var at = WayUpSpot(prize.transform);
+            var facing = prize.transform.position - at;
+            facing.y = 0;
+            current.LayExitAt(at, facing.sqrMagnitude > .01f ? Quaternion.LookRotation(facing) : prize.transform.rotation,
+                current.Plan.Goal != null ? current.Plan.Goal.Index : -1);
+            current.OpenExit();
+            Cleared(PrizeExitLine);
+        }
+
+        /// <summary>
+        /// Walkable floor <see cref="prizeExitDistance"/> from the chest with room for the player, best behind it and
+        /// then beside it (finds spill out of its front), reachable from where the player opened it.
+        /// </summary>
+        Vector3 WayUpSpot(Transform chest)
+        {
+            var front = chest.position - chest.forward * 1.2f;
+            if (NavMesh.SamplePosition(front, out var frontHit, 1.5f, NavMesh.AllAreas)) front = frontHit.position;
+            var path = new NavMeshPath();
+            Vector3 best = default;
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < 16; i++)
+            {
+                var dir = Quaternion.Euler(0, i * 22.5f, 0) * chest.forward;
+                dir.y = 0;
+                dir.Normalize();
+                foreach (float reach in new[] { prizeExitDistance, prizeExitDistance * .8f, prizeExitDistance * 1.25f })
+                {
+                    if (!NavMesh.SamplePosition(chest.position + dir * reach, out var hit, .7f, NavMesh.AllAreas)) continue;
+                    if (Mathf.Abs(hit.position.y - chest.position.y) > 1.2f) continue;
+                    var p = hit.position;
+                    if (Physics.CheckCapsule(p + Vector3.up * .5f, p + Vector3.up * 1.6f, .38f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                    if (!NavMesh.CalculatePath(front, p, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                    float away = Vector3.Distance(p, chest.position);
+                    float score = Vector3.Dot(dir, chest.forward) * 2 - Mathf.Abs(away - prizeExitDistance);
+                    if (score > bestScore) { bestScore = score; best = p; }
+                    break;
+                }
+            }
+            if (bestScore > float.NegativeInfinity) return best;
+            var fallback = chest.position - chest.forward * prizeExitDistance;
+            return NavMesh.SamplePosition(fallback, out var near, 2, NavMesh.AllAreas) ? near.position : chest.position;
+        }
 
         bool QueenAlive()
         {
