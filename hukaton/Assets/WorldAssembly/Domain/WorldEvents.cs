@@ -29,11 +29,19 @@ namespace Hakaton.WorldAssembly
         /// </summary>
         public static bool FitsDungeon(ChunkPlan plan) => plan.Biome == Biome.Forest && FitsBrawl(plan) && !TileShapes.IsPocketScene(plan.Variant.Id);
 
-        public static string Choose(ChunkPlan plan, int seed, WorldRules rules)
+        /// <summary>The anthill's roll on chunk <paramref name="c"/>: under the chance it stands; the lower, the stronger
+        /// its claim when two stand too near each other.</summary>
+        public static double DungeonRoll(ChunkCoord c, int seed) => Hash.Unit(seed, Salt.Dungeon, c.X, c.Y);
+
+        /// <summary>
+        /// The chunk's event. With <paramref name="dungeon"/> false the anthill is skipped: the map asks again so for an
+        /// anthill that stands too near a stronger one (<see cref="WorldRules.MinDungeonSpacing"/>, WorldMap.DungeonStands).
+        /// </summary>
+        public static string Choose(ChunkPlan plan, int seed, WorldRules rules, bool dungeon = true)
         {
             var c = plan.Coord;
             if (WorldRules.IsStartArea(c)) return null;
-            if (FitsDungeon(plan) && Hash.Unit(seed, Salt.Dungeon, c.X, c.Y) < rules.DungeonChanceAt(c, plan.Ring)) return Dungeon;
+            if (dungeon && FitsDungeon(plan) && DungeonRoll(c, seed) < rules.DungeonChanceAt(c, plan.Ring)) return Dungeon;
             if (FitsBrawl(plan) && Hash.Unit(seed, Salt.Event, c.X, c.Y) < rules.BrawlChance[plan.Ring]) return Brawl;
             if (FitsOddity(plan) && Hash.Unit(seed, Salt.EventKind, c.X, c.Y) < rules.OddityChance[plan.Ring])
                 return Hash.Unit(seed, Salt.EventKind + 1, c.X, c.Y) < .5 ? Payphone : Television;

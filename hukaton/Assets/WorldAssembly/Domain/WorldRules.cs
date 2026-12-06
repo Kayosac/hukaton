@@ -125,6 +125,13 @@ namespace Hakaton.WorldAssembly
         public double NearDungeonChance = .09;
         public float NearDungeonBand = 112f;
         /// <summary>
+        /// No two anthills nearer than this (metres between their chunk centres): from one mouth the other is not even
+        /// streamed in (WorldStreamer loads chunks within 72 m). Of two too near, the lower roll stands
+        /// (WorldEvents.DungeonRoll); the other chunk takes another event or none. Kayosac, 2026-12-06: a tester often met
+        /// two anthills facing each other.
+        /// </summary>
+        public float MinDungeonSpacing = 80f;
+        /// <summary>
         /// While the story sends the player to find an anthill and none has been found yet (DungeonProgress.HuntOuting), the
         /// chance just past the calm start by outing of that search (the last value holds from then on): the first outings
         /// keep the world's own <see cref="NearDungeonChance"/>, so a quick player searches as usual; a slow one finds them a

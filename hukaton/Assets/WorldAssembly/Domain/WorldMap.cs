@@ -78,10 +78,58 @@ namespace Hakaton.WorldAssembly
 
         public ChunkPlan Chunk(ChunkCoord c)
         {
+            var plan = Built(c);
+            if (plan.Event == WorldEvents.Dungeon && !spaced.Contains(c))
+            {
+                spaced.Add(c);
+                if (!DungeonStands(c))
+                {
+                    plan.Event = WorldEvents.Choose(plan, Seed, Rules, dungeon: false);
+                    if (plan.Event == WorldEvents.Brawl) plan.Spawns.Clear();
+                }
+            }
+            return plan;
+        }
+
+        /// <summary>The chunk as planned on its own: an anthill on it may still give way to a nearer stronger one.</summary>
+        ChunkPlan Built(ChunkCoord c)
+        {
             if (plans.TryGetValue(c, out var plan)) return plan;
             plan = Build(c);
             plans[c] = plan;
+            if (plan.Event == WorldEvents.Dungeon) candidates.Add(c); else candidates.Remove(c);
             return plan;
+        }
+
+        /// <summary>Chunks whose own plan holds an anthill, before spacing (<see cref="DungeonStands"/>).</summary>
+        readonly HashSet<ChunkCoord> candidates = new HashSet<ChunkCoord>();
+        readonly HashSet<ChunkCoord> spaced = new HashSet<ChunkCoord>();
+        readonly Dictionary<ChunkCoord, bool> standing = new Dictionary<ChunkCoord, bool>();
+
+        /// <summary>
+        /// Whether the anthill planned on <paramref name="c"/> stands: no standing anthill with a lower roll
+        /// (<see cref="WorldEvents.DungeonRoll"/>) lies within <see cref="WorldRules.MinDungeonSpacing"/>. Decided from the
+        /// strongest down, so it is the same whichever chunk is asked first.
+        /// </summary>
+        bool DungeonStands(ChunkCoord c)
+        {
+            if (standing.TryGetValue(c, out bool stands)) return stands;
+            stands = true;
+            double spacing = Rules.MinDungeonSpacing / Rules.ChunkSize, limit = spacing * spacing;
+            int reach = (int)Math.Ceiling(spacing);
+            double roll = WorldEvents.DungeonRoll(c, Seed);
+            for (int dx = -reach; dx <= reach && stands; dx++)
+                for (int dy = -reach; dy <= reach && stands; dy++)
+                {
+                    if ((dx == 0 && dy == 0) || dx * dx + dy * dy >= limit) continue;
+                    var n = new ChunkCoord(c.X + dx, c.Y + dy);
+                    double other = WorldEvents.DungeonRoll(n, Seed);
+                    if (other > roll || (other == roll && (n.X > c.X || (n.X == c.X && n.Y > c.Y)))) continue;
+                    Built(n);
+                    if (candidates.Contains(n) && DungeonStands(n)) stands = false;
+                }
+            standing[c] = stands;
+            return stands;
         }
 
         public ChunkPlan Chunk(int x, int y) => Chunk(new ChunkCoord(x, y));
@@ -474,6 +522,9 @@ namespace Hakaton.WorldAssembly
                 string variant = best.Shape.Id == "river-straight" ? "bridge" : "ford";
                 overrides[best.Coord] = variant;
                 plans.Remove(best.Coord);
+                spaced.Remove(best.Coord);
+                standing.Remove(best.Coord);
+                candidates.Remove(best.Coord);
                 Diagnostics.Add($"bridged {best.Coord} ({variant})");
             }
         }
