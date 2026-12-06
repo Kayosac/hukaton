@@ -593,6 +593,9 @@ namespace Hakaton.WorldAssembly.Unity
             var root = new GameObject(CreaturesName).transform;
             root.SetParent(dungeon.transform, false);
             var random = new System.Random(seed ^ 0x51ed27);
+            // Its own dice, so the chambers' rolls (and the chests and stashes after them) stay as they were.
+            var spread = new System.Random(seed ^ 0x2545f491);
+            var posted = new HashSet<Hakaton.Dungeons.Cell>();
             // How many stand at a marker already: a second group there (larvae by the store's workers) takes the next places round it.
             var taken = new Dictionary<Transform, int>();
             foreach (var room in dungeon.Plan.Rooms)
@@ -610,6 +613,11 @@ namespace Hakaton.WorldAssembly.Unity
                         int n = low + random.Next(high - low + 1);
                         var group = new List<WorldCreature>();
                         var centre = marks[i].position;
+                        // Kayosac: everyone clumped in the chambers and the corridors stood empty. A third of a walking
+                        // group goes out into a corridor by the chamber: sentries at its mouth, a patrol to the next
+                        // chamber, or now and then 2-3 lying in wait in the middle of a long one. As many enemies in all.
+                        int sent = Posted(dungeon, room, prefab, n, spread, posted, root, world);
+                        n -= sent;
                         taken.TryGetValue(marks[i], out int before);
                         taken[marks[i]] = before + n;
                         for (int m = 0; m < n; m++)
@@ -631,6 +639,111 @@ namespace Hakaton.WorldAssembly.Unity
                 }
             Reward(dungeon, root, random);
             Stashes(dungeon, root, random);
+        }
+
+        const float AmbushChance = .35f, PatrolChance = .5f;
+        const int AmbushLength = 4;
+
+        /// <summary>
+        /// Sends a third of a walking group (2 or more; larvae, the machine-gun crew, plugs and the Queen stay put) out
+        /// of <paramref name="room"/> into a corridor of its: in one of 4+ cells, by <see cref="AmbushChance"/> 2-3 of the
+        /// group wait in its middle; otherwise the third stands at the mouth, half the time walking the corridor to the
+        /// next chamber and back. Never in the corridor by the entrance chamber, nor in a stash. How many went.
+        /// </summary>
+        int Posted(DungeonBuilder dungeon, Hakaton.Dungeons.PlacedRoom room, WorldCreature prefab, int n, System.Random random,
+            HashSet<Hakaton.Dungeons.Cell> posted, Transform root, ExpeditionWorld world)
+        {
+            if (n < 2 || !prefab.patrol.enabled || prefab.name.Contains("Larva") || room.Shape.Role == Hakaton.Dungeons.RoomRole.Entrance) return 0;
+            var plan = dungeon.Plan;
+            var runs = new List<List<Hakaton.Dungeons.Cell>>();
+            foreach (var c in room.Cells)
+                for (int d = 0; d < 4; d++)
+                {
+                    var side = (Hakaton.Dungeons.Dir)d;
+                    var run = Run(plan, c, side);
+                    if (run.Count > 0 && !posted.Contains(run[0])) runs.Add(run);
+                }
+            if (runs.Count == 0) return 0;
+            var way = runs[random.Next(runs.Count)];
+            const float S = Hakaton.Dungeons.DungeonPlan.CellSize;
+            Vector3 At(Hakaton.Dungeons.Cell c) => dungeon.Built.TransformPoint(DungeonGeometry.Center(c, plan.Cells[c].Floor));
+            var door = At(way[0]) + (At(way[0]) - (way.Count > 1 ? At(way[1]) : At(way[0]))) * .5f;
+            int count;
+            Hakaton.Dungeons.Cell spot;
+            bool walk = false;
+            if (way.Count >= AmbushLength && n >= 3 && random.NextDouble() < AmbushChance)
+            {
+                count = Mathf.Min(n - 1, 2 + random.Next(2));
+                spot = way[way.Count / 2];
+            }
+            else
+            {
+                count = Mathf.Max(1, (n + 1) / 3);
+                spot = way[0];
+                walk = way.Count >= 2 && random.NextDouble() < PatrolChance;
+            }
+            if (posted.Contains(spot)) return 0;
+            foreach (var c in way) posted.Add(c);
+            var centre = At(spot);
+            var group = new List<WorldCreature>();
+            for (int m = 0; m < count; m++)
+            {
+                // Abreast across the corridor, a step apart, facing the way the player comes from.
+                var along = (door - centre); along.y = 0;
+                var facing = along.sqrMagnitude > .01f ? Quaternion.LookRotation(along) : Quaternion.identity;
+                var at = centre + facing * Vector3.right * ((m - (count - 1) * .5f) * 1.1f) + facing * Vector3.back * (m % 2 * .6f);
+                if (NavMesh.SamplePosition(at, out var hit, S * .5f, NavMesh.AllAreas)) at = hit.position;
+                else if (NavMesh.SamplePosition(centre, out hit, S * .5f, NavMesh.AllAreas)) at = hit.position;
+                var creature = Instantiate(prefab, at, facing, root);
+                creature.name = prefab.name;
+                creature.world = world;
+                creature.spawnPoints = null;
+                creature.ResetForOuting(null);
+                world.creatures.Add(creature);
+                group.Add(creature);
+            }
+            if (walk)
+            {
+                var route = new List<Vector3>();
+                foreach (var c in new[] { way[0], way[way.Count - 1] })
+                    if (NavMesh.SamplePosition(At(c), out var hit, S * .5f, NavMesh.AllAreas)) route.Add(hit.position);
+                if (route.Count == 2) PatrolSquad.Along(group, route, random.Next());
+            }
+            return group.Count;
+        }
+
+        /// <summary>
+        /// The corridor that leaves room cell <paramref name="from"/> by <paramref name="side"/>, cell by cell up to the
+        /// next room (ramps end it too); empty when there is none there, it is a stash or it touches the entrance chamber.
+        /// </summary>
+        static List<Hakaton.Dungeons.Cell> Run(Hakaton.Dungeons.DungeonPlan plan, Hakaton.Dungeons.Cell from, Hakaton.Dungeons.Dir side)
+        {
+            var run = new List<Hakaton.Dungeons.Cell>();
+            if (!plan.IsOpen(from, side)) return run;
+            var stash = new HashSet<Hakaton.Dungeons.Cell>();
+            foreach (var s in plan.Stashes) foreach (var c in s.Cells) stash.Add(c);
+            int entrance = plan.Entrance != null ? plan.Entrance.Index : -1;
+            var cell = from.Step(side);
+            var came = side;
+            while (run.Count < 16 && plan.Cells.TryGetValue(cell, out var info) && info.Kind == Hakaton.Dungeons.CellKind.Corridor)
+            {
+                if (stash.Contains(cell)) return new List<Hakaton.Dungeons.Cell>();
+                run.Add(cell);
+                bool onward = false;
+                for (int d = 0; d < 4; d++)
+                {
+                    var dir = (Hakaton.Dungeons.Dir)d;
+                    if (dir == Hakaton.Dungeons.Dirs.Opposite(came) || !plan.IsOpen(cell, dir)) continue;
+                    var next = cell.Step(dir);
+                    if (!plan.Cells.TryGetValue(next, out var ni)) continue;
+                    if (ni.Kind == Hakaton.Dungeons.CellKind.Room && ni.Room == entrance) return new List<Hakaton.Dungeons.Cell>();
+                    if (ni.Kind != Hakaton.Dungeons.CellKind.Corridor || run.Contains(next)) continue;
+                    cell = next; came = dir; onward = true;
+                    break;
+                }
+                if (!onward) break;
+            }
+            return run;
         }
 
         /// <summary>

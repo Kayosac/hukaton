@@ -65,6 +65,19 @@ namespace Hakaton.WorldAssembly.Tests
             Debug.Log($"[Anthill] barrels: {barrels.Length} at {string.Join(", ", barrels.Select(b => b.transform.position))}");
             foreach (var b in barrels)
                 Assert.That(Within(dungeon, dungeon.Plan.Entrance, b.transform.position), Is.False, "none in the entrance chamber");
+            // Not all in the chambers: some stand or walk in the corridors (sentries, patrols, ambushes).
+            const float S = Hakaton.Dungeons.DungeonPlan.CellSize;
+            int inCorridors = 0, below = 0;
+            foreach (var c in world.creatures)
+            {
+                if (!c || !c.transform.IsChildOf(dungeon.transform)) continue;
+                below++;
+                var local = dungeon.Built.InverseTransformPoint(c.transform.position);
+                var cell = new Hakaton.Dungeons.Cell(Mathf.RoundToInt(local.x / S), Mathf.RoundToInt(local.z / S));
+                if (dungeon.Plan.Cells.TryGetValue(cell, out var info) && info.Kind == Hakaton.Dungeons.CellKind.Corridor) inCorridors++;
+            }
+            Debug.Log($"[Anthill] creatures {below}, in corridors {inCorridors}");
+            Assert.That(inCorridors, Is.GreaterThan(0), "some enemies are out in the corridors");
             var prefab = dungeon.kit.stashLocks.First(p => p && p.GetComponent<RubblePlug>());
             var marks = dungeon.Markers.Where(m => m.at && m.name.StartsWith("Spawn")).Select(m => m.at).ToArray();
             RubblePlug Plug(Transform at)

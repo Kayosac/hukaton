@@ -101,6 +101,28 @@ namespace Hakaton.Expeditions
             return squad;
         }
 
+        /// <summary>
+        /// A squad of <paramref name="group"/> walking the given <paramref name="route"/> point after point and round
+        /// again (a corridor between two chambers in an anthill).
+        /// </summary>
+        public static PatrolSquad Along(IReadOnlyList<WorldCreature> group, IReadOnlyList<Vector3> route, int seed)
+        {
+            if (group == null || group.Count == 0 || !group[0] || route == null || route.Count == 0) return null;
+            var points = new Vector3[route.Count];
+            for (int i = 0; i < points.Length; i++) points[i] = route[i];
+            var first = points.Length > 1 ? points[1] - points[0] : Vector3.forward;
+            first.y = 0;
+            var squad = new PatrolSquad(points, group[0].patrol, new System.Random(seed), first.sqrMagnitude > .01f ? first.normalized : Vector3.forward);
+            foreach (var member in group)
+            {
+                if (!member) continue;
+                squad.members.Add(member);
+                member.JoinSquad(squad);
+            }
+            squad.Leader = squad.FirstAlive();
+            return squad;
+        }
+
         /// <summary>The member leaves the squad for good (it went over to the player's side, Вербовка).</summary>
         public void Remove(WorldCreature member)
         {

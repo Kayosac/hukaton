@@ -47,6 +47,14 @@ namespace Hakaton.Expeditions
         [Range(0, 1)] public float mimics = 1;
         [Tooltip("This many kills in a row without a card make the next one sure (0: never).")]
         [Min(0)] public int dryKills = 2;
+        /// <summary>
+        /// Underground (Kayosac 2026-12-06: in the anthill cards fell «слишком часто и просто так»; he picked the middle
+        /// way): creatures up to <see cref="levelThreeHealth"/> give this share of their chance (the Queen keeps hers),
+        /// the pity comes after this many dry kills, and broken crates and pots give this share.
+        /// </summary>
+        [Range(0, 1)] public float undergroundCreatureShare = .75f;
+        [Min(0)] public int undergroundDryKills = 4;
+        [Range(0, 1)] public float undergroundBreakShare = .5f;
         [Tooltip("While the collection holds at most this many cards, the first kill of an outing gives a card for sure.")]
         [Min(0)] public int startingCollection = 8;
         [Tooltip("A card the player does not own weighs this many times as much (a taste of the goblin's cards).")]
@@ -83,6 +91,8 @@ namespace Hakaton.Expeditions
         /// <summary>A trophy card reached the hand.</summary>
         public event Action<CardCopy> Arrived;
         public TrophyLuck Luck { get; private set; }
+        /// <summary>The pity count for kills underground, apart from the one above.</summary>
+        public TrophyLuck DeepLuck { get; private set; }
         /// <summary>The player is in a dungeon (DungeonSite keeps it up to date): its own cards come too.</summary>
         public bool Underground { get; set; }
         /// <summary>Tests: underground every trophy is a dungeon card.</summary>
@@ -96,6 +106,7 @@ namespace Hakaton.Expeditions
         void OnEnable()
         {
             Luck ??= new TrophyLuck(dryKills);
+            DeepLuck ??= new TrophyLuck(undergroundDryKills);
             if (world) world.OutingBegan += Begin;
         }
 
@@ -109,6 +120,8 @@ namespace Hakaton.Expeditions
             Luck = new TrophyLuck(dryKills);
             int owned = world && world.workshop && world.workshop.Model != null ? world.workshop.Model.Owned.Count : 99;
             Luck.Begin(owned <= startingCollection);
+            DeepLuck = new TrophyLuck(undergroundDryKills);
+            DeepLuck.Begin(false);
         }
 
         /// <summary>A creature died (its loot already dropped): it may leave a card; <paramref name="rolls"/> — Marauder's extra rolls.</summary>
@@ -120,8 +133,10 @@ namespace Hakaton.Expeditions
             foreach (var band in creatures) bands.Add((band.upToHealth, band.chance));
             double chance = TrophyCardRules.CreatureChance(creature.maximumHealth, harmless, bands);
             if (chance <= 0 && !Always) return;
+            if (Underground && creature.maximumHealth <= levelThreeHealth) chance *= undergroundCreatureShare;
+            var luck = Underground ? DeepLuck ??= new TrophyLuck(undergroundDryKills) : Luck;
             bool card = Always;
-            for (int roll = 0; roll < Mathf.Max(1, rolls) && !card; roll++) card = Luck.Kill(chance, random.NextDouble()) || card;
+            for (int roll = 0; roll < Mathf.Max(1, rolls) && !card; roll++) card = luck.Kill(chance, random.NextDouble()) || card;
             if (card) Give(at, 1, TrophyCardRules.LevelByHealth(creature.maximumHealth, levelTwoHealth, levelThreeHealth));
         }
 
@@ -146,6 +161,7 @@ namespace Hakaton.Expeditions
         /// <summary>A crate or a pot broke (its kind's chance).</summary>
         public void Broken(float chance, Vector3 at)
         {
+            if (Underground) chance *= undergroundBreakShare;
             if (Allowed && (Always || chance > 0 && random.NextDouble() < chance)) Give(at, 1);
         }
 
