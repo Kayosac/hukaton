@@ -17,13 +17,13 @@ using UnityEngine.TestTools;
 namespace Hakaton.WorldAssembly.Tests
 {
     /// <summary>
-    /// How the anthill looks (Kayosac, 2026-12-06): wall dressing (wall fungi, roots, resin, lantern brackets) sits on the
+    /// How the anthill looks (Kayosac, 2026-12-06): wall dressing (wall fungi, roots, resin) and chains sits on the
     /// earth wall, not in the air before it. Photographs the hill round about and the dressing into Logs/anthill-looks.
     /// </summary>
     public sealed class AnthillLooksPlayTests
     {
         const string ScenePath = "Assets/Game/Scenes/Hakaton.unity";
-        static readonly string[] WallDressing = { "AN39_WallFungi", "AN12_WallRoot", "AN35_ResinPatch", "FA_PR03_LanternBracket" };
+        static readonly string[] WallDressing = { "AN39_WallFungi", "AN12_WallRoot", "AN35_ResinPatch" };
         string shots;
         GameLoop game;
         ExpeditionWorld world;

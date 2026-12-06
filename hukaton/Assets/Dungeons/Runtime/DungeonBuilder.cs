@@ -248,7 +248,6 @@ namespace Hakaton.Dungeons.Unity
                     var d = dice.Pick(walls);
                     float y = info.Kind == CellKind.Ramp ? Plan.EdgeFloor(c, d) : info.Floor;
                     var lamp = Put(kit.corridorLight, c, DungeonGeometry.Offset(d) * (S / 2 - .55f), DungeonGeometry.Yaw(d.Opposite()), y);
-                    OnWall(lamp);
                     if (lamp && kit.corridorLightIntensity > 0)
                     {
                         var l = new GameObject("Corridor Light").AddComponent<Light>();
@@ -290,7 +289,7 @@ namespace Hakaton.Dungeons.Unity
         /// <summary>How deep a hung prop is let into the earth, m (the shell is uneven: a hair less shows air).</summary>
         const float Embed = .06f;
         /// <summary>Chamber props that hang on a wall (their back to it) or from the ceiling: settled on the real shell.</summary>
-        static readonly string[] WallHung = { "AN39_WallFungi", "AN12_WallRoot", "AN35_ResinPatch", "FA_PR03_LanternBracket" };
+        static readonly string[] WallHung = { "AN39_WallFungi", "AN12_WallRoot", "AN35_ResinPatch" };
         static readonly string[] CeilingHung = { "AN30_Chain" };
 
         void SettleChamberProps()
