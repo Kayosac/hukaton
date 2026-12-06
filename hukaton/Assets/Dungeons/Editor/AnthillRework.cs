@@ -149,6 +149,9 @@ namespace Hakaton.Dungeons.EditorTools
                 G(RoomRole.Nursery, "Spawn Larva", -1, "BubbleLarva", 2, 3, 1f),
                 G(RoomRole.Nursery, "Spawn", -1, "AntWorker", 2, 2, 1f),
                 G(RoomRole.Queen, "Spawn Boss", -1, "AntQueen", 1, 1, 1f),
+                // Larvae on their own, in every anthill (Kayosac, 2026-12-06: the nursery is only in the large one).
+                G(RoomRole.Store, "Spawn", -1, "BubbleLarva", 1, 2, .6f),
+                G(RoomRole.Farm, "Spawn", 1, "BubbleLarva", 1, 2, .5f),
             };
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssets();

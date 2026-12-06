@@ -428,6 +428,8 @@ namespace Hakaton.WorldAssembly.Unity
             var root = new GameObject(CreaturesName).transform;
             root.SetParent(dungeon.transform, false);
             var random = new System.Random(seed ^ 0x51ed27);
+            // How many stand at a marker already: a second group there (larvae by the store's workers) takes the next places round it.
+            var taken = new Dictionary<Transform, int>();
             foreach (var room in dungeon.Plan.Rooms)
                 foreach (var g in kit.garrison)
                 {
@@ -443,10 +445,13 @@ namespace Hakaton.WorldAssembly.Unity
                         int n = low + random.Next(high - low + 1);
                         var group = new List<WorldCreature>();
                         var centre = marks[i].position;
+                        taken.TryGetValue(marks[i], out int before);
+                        taken[marks[i]] = before + n;
                         for (int m = 0; m < n; m++)
                         {
-                            float a = (float)random.NextDouble() * 6.28f + m * 2.4f;
-                            var at = m == 0 ? centre : centre + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (1.3f + .45f * m);
+                            int place = before + m;
+                            float a = (float)random.NextDouble() * 6.28f + place * 2.4f;
+                            var at = place == 0 ? centre : centre + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (1.3f + .45f * place);
                             if (NavMesh.SamplePosition(at, out var hit, 2.5f, NavMesh.AllAreas)) at = hit.position;
                             var creature = Instantiate(prefab, at, marks[i].rotation, root);
                             creature.name = prefab.name;
