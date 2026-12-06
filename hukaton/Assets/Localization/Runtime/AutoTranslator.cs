@@ -19,6 +19,18 @@ namespace Hakaton.Localization
         static AutoTranslator instance;
         static readonly HashSet<TMP_Text> Tracked = new HashSet<TMP_Text>();
         static readonly List<TMP_Text> Work = new List<TMP_Text>();
+        static readonly HashSet<TMP_Text> Kept = new HashSet<TMP_Text>();
+
+        /// <summary>
+        /// Leaves this label's text as written in every language (keys printed on a card: «W», «S», «R»). Without it a
+        /// lone «W» or «S» would be swapped for the compass's «З», «Ю».
+        /// </summary>
+        public static void KeepAsWritten(TMP_Text label, bool keep)
+        {
+            if (!label) return;
+            if (keep) { Kept.Add(label); Tracked.Remove(label); }
+            else Kept.Remove(label);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -46,7 +58,7 @@ namespace Hakaton.Localization
 
         static void OnTextChanged(Object changed)
         {
-            if (!(changed is TMP_Text label)) return;
+            if (!(changed is TMP_Text label) || Kept.Contains(label)) return;
             if (rebuilding) return;
             string translated = Loc.Auto(label.text);
             NoteUntranslated(label, translated);
@@ -105,13 +117,14 @@ namespace Hakaton.Localization
         static void TranslateAll()
         {
             foreach (var label in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (Loc.Auto(label.text) != label.text) { Tracked.Add(label); Translate(label); }
+                if (Kept.Contains(label)) continue;
+                else if (Loc.Auto(label.text) != label.text) { Tracked.Add(label); Translate(label); }
                 else if (label.gameObject.activeInHierarchy) NoteUntranslated(label, label.text);
         }
 
         static void Translate(TMP_Text label)
         {
-            if (!label) return;
+            if (!label || Kept.Contains(label)) return;
             string text = label.text, translated = Loc.Auto(text);
             if (translated != text) label.text = translated;
             else NoteUntranslated(label, text);

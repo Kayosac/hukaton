@@ -43,8 +43,12 @@ namespace Hakaton.Decks.Unity
                 label.textWrappingMode = line.kind == CardFaceLine.Kind.Rules || line.kind == CardFaceLine.Kind.Title
                     ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
                 label.color = ink;
-                // In the current language before fitting: a translation is longer or shorter than the printed Russian.
-                label.text = line.kind == CardFaceLine.Kind.Title
+                // A key is printed as is in every language («W», «R», «SHIFT»); the rest in the current language before
+                // fitting: a translation is longer or shorter than the printed Russian.
+                bool key = line.kind == CardFaceLine.Kind.Key;
+                Hakaton.Localization.AutoTranslator.KeepAsWritten(label, key);
+                label.text = key ? line.text
+                    : line.kind == CardFaceLine.Kind.Title
                     ? Hakaton.Localization.Loc.Auto(title ?? string.Empty).ToUpperInvariant()
                     : Hakaton.Localization.Loc.Auto(line.text);
                 FitToPrintArea(label, line.fontSize);
