@@ -98,7 +98,7 @@ namespace Hakaton.Localization
 
         /// <summary>
         /// The text between tags and line breaks, each piece on its own (spaces around it kept): «Конец демо\n&lt;size=52%&gt;
-        /// Он ещё постучит.\nСпасибо за игру&lt;/size&gt;» → three terms, tags and breaks kept.
+        /// Спасибо за игру&lt;/size&gt;» → two terms, tags and breaks kept.
         /// </summary>
         static string ByLines(string text)
         {

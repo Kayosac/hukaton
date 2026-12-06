@@ -170,8 +170,6 @@ namespace Hakaton.Game
         public string finaleTitle = "Конец демо";
         // Not serialized: the scene once kept an older caption (Kayosac picked the new lines, 2026-12-05).
         [NonSerialized] public string finaleCaption = "Спасибо за игру";
-        /// <summary>The hook under the title, above the caption.</summary>
-        [NonSerialized] public string finaleHook = "Он ещё постучит.";
         [Tooltip("The end card stays at least this long, then until any key or click.")]
         [Min(.5f)] public float finaleSeconds = 4;
         public string finalePrompt = "Нажми любую клавишу";
@@ -855,9 +853,9 @@ namespace Hakaton.Game
             finaleHoldUntil = Time.unscaledTime + finaleSeconds + 2.5f;
             if (fade)
             {
-                string caption = string.IsNullOrEmpty(finaleHook) ? finaleCaption : finaleHook + "\n" + finaleCaption;
+                // Just the thanks under the title: no hook line (Kayosac, 2026-12-06: убрать «Он ещё постучит»).
                 endCardDismissed = false;
-                yield return fade.ShowEnding(finaleTitle, caption, finalePrompt, finaleSeconds, () => endCardDismissed || AnyKeyOrClick());
+                yield return fade.ShowEnding(finaleTitle, finaleCaption, finalePrompt, finaleSeconds, () => endCardDismissed || AnyKeyOrClick());
                 finaleHoldUntil = Time.unscaledTime + 1.5f;
                 yield return fade.FadeTo(0, .8f);
             }

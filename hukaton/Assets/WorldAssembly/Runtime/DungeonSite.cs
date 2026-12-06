@@ -246,7 +246,7 @@ namespace Hakaton.WorldAssembly.Unity
             if (!prize || !prize.PaidOut) return;
             var apron = prize.KeepsakeDrop;
             if (apron && !apron.Taken) return;
-            var at = WayUpSpot(prize.transform);
+            var at = WayUpSpot(prize.transform, PlayerPosition);
             var facing = prize.transform.position - at;
             facing.y = 0;
             current.LayExitAt(at, facing.sqrMagnitude > .01f ? Quaternion.LookRotation(facing) : prize.transform.rotation,
@@ -256,10 +256,11 @@ namespace Hakaton.WorldAssembly.Unity
         }
 
         /// <summary>
-        /// Walkable floor <see cref="prizeExitDistance"/> from the chest with room for the player, best behind it and
-        /// then beside it (finds spill out of its front), reachable from where the player opened it.
+        /// Walkable floor <see cref="prizeExitDistance"/> from the chest with room for the player, best beside it (finds
+        /// spill out of its front, the player stands at the front or back) and not where the player stands now, so the
+        /// light does not carry them up before they mean to go; reachable from the chest.
         /// </summary>
-        Vector3 WayUpSpot(Transform chest)
+        Vector3 WayUpSpot(Transform chest, Vector3 player)
         {
             var front = chest.position - chest.forward * 1.2f;
             if (NavMesh.SamplePosition(front, out var frontHit, 1.5f, NavMesh.AllAreas)) front = frontHit.position;
@@ -279,15 +280,18 @@ namespace Hakaton.WorldAssembly.Unity
                     if (Physics.CheckCapsule(p + Vector3.up * .5f, p + Vector3.up * 1.6f, .38f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
                     if (!NavMesh.CalculatePath(front, p, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
                     float away = Vector3.Distance(p, chest.position);
-                    float score = Vector3.Dot(dir, chest.forward) * 2 - Mathf.Abs(away - prizeExitDistance);
+                    float score = -Mathf.Abs(Vector3.Dot(dir, chest.forward)) * 2 - Mathf.Abs(away - prizeExitDistance)
+                                  + Mathf.Min(Vector3.Distance(Flat(p), Flat(player)), exitFrom + 1);
                     if (score > bestScore) { bestScore = score; best = p; }
                     break;
                 }
             }
             if (bestScore > float.NegativeInfinity) return best;
-            var fallback = chest.position - chest.forward * prizeExitDistance;
+            var fallback = chest.position + chest.right * prizeExitDistance;
             return NavMesh.SamplePosition(fallback, out var near, 2, NavMesh.AllAreas) ? near.position : chest.position;
         }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
         bool QueenAlive()
         {
