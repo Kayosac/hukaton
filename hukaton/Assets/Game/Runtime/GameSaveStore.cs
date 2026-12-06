@@ -21,6 +21,9 @@ namespace Hakaton.Game
         public bool shiftClockLineGiven;
         /// <summary>The one-time lesson cards already given (their ids). Null in older saves: none yet.</summary>
         public string[] tipsShown;
+        /// <summary>Items the player has had in hand (the PC's «Справочник» shows them open). Null in older saves: worked
+        /// out from what the save still holds.</summary>
+        public string[] codexSeen;
         public WorkshopSave cards;
         public TradingSave shop;
         /// <summary>The goblin card dealer: his current ten, its reveal, purchases and when he may come again. Null in old saves.</summary>

@@ -78,6 +78,53 @@ namespace Hakaton.Loot
             }
         }
 
+        /// <summary>
+        /// The exact chance that one roll of the table (<see cref="Roll(Func{float}, List{LootItem})"/>) leaves at least one
+        /// <paramref name="item"/>, the <see cref="atLeastOne"/> top-up included: every row is followed through failing and
+        /// through each copy count, then the top-up picks. For what players are told (the PC's «Справочник»), so it follows
+        /// any change of the tables by itself.
+        /// </summary>
+        public float ChanceOf(LootItem item)
+        {
+            if (!item || entries == null) return 0;
+            var rows = new List<LootDrop>();
+            foreach (var entry in entries) if (entry != null && entry.item) rows.Add(entry);
+            if (rows.Count == 0) return 0;
+            int required = Mathf.Max(1, minimumDrops);
+            float weights = 0;
+            foreach (var row in rows) weights += Mathf.Max(0, row.chance);
+            double TopUp(int count)
+            {
+                if (!atLeastOne || count >= required) return 0;
+                double sum = 0;
+                foreach (var row in rows)
+                {
+                    double pick = weights > 0 ? Mathf.Max(0, row.chance) / weights : 1.0 / rows.Count;
+                    if (pick <= 0) continue;
+                    if (row.item == item) { sum += pick; continue; }
+                    int spread = row.MaxCount - row.MinCount + 1;
+                    double rest = 0;
+                    for (int c = row.MinCount; c <= row.MaxCount; c++) rest += TopUp(count + c) / spread;
+                    sum += pick * rest;
+                }
+                return sum;
+            }
+            double Rows(int index, int count, bool found)
+            {
+                if (found) return 1;
+                if (index == rows.Count) return TopUp(count);
+                var row = rows[index];
+                double hit = row.chance <= 0 ? 0 : Math.Min(1, row.chance);
+                double result = hit < 1 ? (1 - hit) * Rows(index + 1, count, false) : 0;
+                if (hit <= 0) return result;
+                if (row.item == item) return result + hit;
+                int spread = row.MaxCount - row.MinCount + 1;
+                for (int c = row.MinCount; c <= row.MaxCount; c++) result += hit / spread * Rows(index + 1, count + c, false);
+                return result;
+            }
+            return (float)Rows(0, 0, false);
+        }
+
         static void Add(LootDrop entry, Func<float> next, List<LootItem> into)
         {
             int spread = entry.MaxCount - entry.MinCount;

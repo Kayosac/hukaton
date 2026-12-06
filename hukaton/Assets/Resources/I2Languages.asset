@@ -2922,9 +2922,9 @@ MonoBehaviour:
       Description: "Game/Data/swap.asset \xB7 text"
       Languages:
       - "\u041C\u0435\u043D\u044F\u0435\u0442 \u043C\u0435\u0441\u0442\u0430\u043C\u0438
-        \u0438\u0433\u0440\u043E\u043A\u0430 \u0438 \u043F\u043E\u0434\u0432\u0438\u0436\u043D\u044B\u0439
-        \u043D\u0435\u0436\u0438\u0432\u043E\u0439 \u043F\u0440\u0435\u0434\u043C\u0435\u0442."
-      - Swaps the player with a movable non-living object.
+        \u0438\u0433\u0440\u043E\u043A\u0430 \u0438 \u043F\u0440\u0435\u0434\u043C\u0435\u0442
+        \u0438\u043B\u0438 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u043E."
+      - Swaps you with an object or a creature.
       Flags: 0000
       Languages_Touch: []
     - Term: Cards/Heal_displayName_1
@@ -13402,6 +13402,649 @@ MonoBehaviour:
       - "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0434\u0430\u043C\u043F\u0430
         \u043F\u0430\u043C\u044F\u0442\u0438... 100%"
       - Saving memory dump... 100%
+      Flags: 0000
+      Languages_Touch: []
+    - Term: Cards/Swapeffect_line_8
+      TermType: 0
+      Description: "Expedition/Runtime/Cards/Swap/SwapEffect.cs \xB7 Explain"
+      Languages:
+      - "\u041F\u043E\u0434\u043C\u0435\u043D\u0430: \u043D\u0443\u0436\u0435\u043D
+        \u043F\u0440\u0435\u0434\u043C\u0435\u0442 \u0438\u043B\u0438 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u043E"
+      - 'Swap: needs an object or a creature'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: Cards/Swapeffect_line_9
+      TermType: 0
+      Description: "Expedition/Runtime/Cards/Swap/SwapEffect.cs \xB7 Explain"
+      Languages:
+      - "\u041F\u043E\u0434\u043C\u0435\u043D\u0430: \u0435\u043C\u0443 \u0437\u0434\u0435\u0441\u044C
+        \u043D\u0435 \u043F\u043E\u043C\u0435\u0441\u0442\u0438\u0442\u044C\u0441\u044F"
+      - 'Swap: it won''t fit here'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Pcupgradetrack_kick_title
+      TermType: 0
+      Description: "Computer/Runtime/PcUpgradeTrack.cs \xB7 KickTrack"
+      Languages:
+      - "\u041F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0434\u043A\u0430 \u043F\u0438\u043D\u043A\u0430"
+      - Kick cooldown
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Pcupgradetrack_kick_maxed
+      TermType: 0
+      Description: "Computer/Runtime/PcUpgradeTrack.cs \xB7 KickTrack"
+      Languages:
+      - "\u041F\u0438\u043D\u043E\u043A \u0443\u0436\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435
+        \u043D\u0435\u043A\u0443\u0434\u0430."
+      - The kick can't get any faster.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Pcupgradetrack_kickdamage_title
+      TermType: 0
+      Description: "Computer/Runtime/PcUpgradeTrack.cs \xB7 KickDamageTrack"
+      Languages:
+      - "\u0423\u0440\u043E\u043D \u043F\u0438\u043D\u043A\u0430"
+      - Kick damage
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Pcupgradetrack_kickdamage_maxed
+      TermType: 0
+      Description: "Computer/Runtime/PcUpgradeTrack.cs \xB7 KickDamageTrack"
+      Languages:
+      - "\u041F\u0438\u043D\u043E\u043A \u0443\u0436\u0435 \u0431\u044C\u0451\u0442
+        \u0432 \u043F\u043E\u043B\u043D\u0443\u044E \u0441\u0438\u043B\u0443."
+      - The kick already hits at full strength.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: Outing/AnthillExitOpen_line_1
+      TermType: 0
+      Description: "WorldAssembly/Runtime/DungeonSite.cs \xB7 ExitOpenLine"
+      Languages:
+      - "\u041C\u0430\u0442\u043A\u0430 \u043C\u0435\u0440\u0442\u0432\u0430. \u0417\u0430
+        \u0435\u0451 \u043B\u043E\u0436\u0435\u043C \u043F\u0440\u043E\u0431\u0438\u043B\u0441\u044F
+        \u0434\u043D\u0435\u0432\u043D\u043E\u0439 \u0441\u0432\u0435\u0442: \u0442\u0430\u043C
+        \u0432\u044B\u0445\u043E\u0434."
+      - 'The Queen is dead. Daylight breaks in behind her bed: that is the way out.'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/KickNow
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u041F\u0438\u043D\u043E\u043A \u043F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0436\u0430\u0435\u0442\u0441\u044F
+        \u0437\u0430 {0} \u0441."
+      - The kick recharges in {0} s.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/KickHits
+      TermType: 0
+      Description: 'template: {n} = a piece of the finished text'
+      Languages:
+      - "\u041F\u0438\u043D\u043E\u043A \u0442\u0435\u043F\u0435\u0440\u044C \u0431\u044C\u0451\u0442
+        \xD7{0}."
+      - "The kick now hits \xD7{0}."
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_title
+      TermType: 0
+      Description: "Computer/Prefabs/BackroomPC.prefab \xB7 Codex window"
+      Languages:
+      - "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A"
+      - Codex
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_found
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u041E\u0442\u043A\u0440\u044B\u0442\u043E: {0} \u0438\u0437 {1}"
+      - 'Found: {0} of {1}'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_unknown_row
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0435\u0449\u0451 \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u043B\u0441\u044F"
+      - not found yet
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_unknown_card
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u042D\u0442\u043E\u0442 \u043F\u0440\u0435\u0434\u043C\u0435\u0442 \u0432\u0430\u043C
+        \u0435\u0449\u0451 \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u043B\u0441\u044F."
+      - You haven't come across this item yet.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_pick
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0440\u0435\u0434\u043C\u0435\u0442
+        \u0432 \u0441\u043F\u0438\u0441\u043A\u0435."
+      - Pick an item in the list.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_where
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0413\u0434\u0435 \u0434\u043E\u0431\u044B\u0442\u044C"
+      - Where to get it
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_price
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0426\u0435\u043D\u0430 \u0432 \u043B\u0430\u0432\u043A\u0435: {0}"
+      - 'Shop price: {0}'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_count
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\xD7{0}\u2013{1}"
+      - "\xD7{0}\u2013{1}"
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_ring1
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "(\u043F\u043E\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442 \u0445\u043E\u043B\u043C\u0430)"
+      - (away from the hill)
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_ring2
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "(\u0442\u043E\u043B\u044C\u043A\u043E \u0434\u0430\u043B\u0435\u043A\u043E
+        \u043E\u0442 \u0445\u043E\u043B\u043C\u0430)"
+      - (only far from the hill)
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_nowhere
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u041E\u0442\u043A\u0443\u0434\u0430 \u043E\u043D \u0431\u0435\u0440\u0451\u0442\u0441\u044F,
+        \u043D\u0435 \u0437\u043D\u0430\u0435\u0442 \u0434\u0430\u0436\u0435 \u0413\u0432\u043E\u0437\u0434\u0438\u043A."
+      - Even Nailbert doesn't know where this one comes from.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_status_open
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u041E\u0442\u043A\u0440\u044B\u0442\u044B\u0435 \u0432\u0435\u0449\u0438
+        \u0443\u0436\u0435 \u0431\u044B\u0432\u0430\u043B\u0438 \u0443 \u0432\u0430\u0441
+        \u0432 \u0440\u0443\u043A\u0430\u0445. \u0429\u0451\u043B\u043A\u043D\u0438\u0442\u0435
+        \u043F\u043E \u0442\u0430\u043A\u043E\u0439 \u2014 \u0443\u0437\u043D\u0430\u0435\u0442\u0435,
+        \u043E\u0442\u043A\u0443\u0434\u0430 \u043E\u043D\u0430."
+      - Open items have been in your hands before. Click one to learn where it comes
+        from.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_status_odds
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0428\u0430\u043D\u0441 \u2014 \u0437\u0430 \u043E\u0434\u043D\u043E\u0433\u043E
+        \u0432\u0440\u0430\u0433\u0430, \u043E\u0434\u043D\u0443 \u043D\u0430\u0445\u043E\u0434\u043A\u0443,
+        \u043E\u0434\u0438\u043D \u044F\u0449\u0438\u043A \u0438\u043B\u0438 \u0441\u0443\u043D\u0434\u0443\u043A."
+      - Chance per one enemy, one find, one crate or chest.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_kind_creature
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0421 \u043A\u043E\u0433\u043E \u043F\u0430\u0434\u0430\u0435\u0442"
+      - Dropped by
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_kind_find
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u041B\u0435\u0436\u0438\u0442 \u0432 \u043D\u0430\u0445\u043E\u0434\u043A\u0430\u0445"
+      - Found lying around
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_kind_container
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0411\u044B\u0432\u0430\u0435\u0442 \u0432 \u044F\u0449\u0438\u043A\u0430\u0445"
+      - Inside containers
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_kind_chest
+      TermType: 0
+      Description: Computer/Runtime/PcCodexWindow.cs
+      Languages:
+      - "\u0411\u044B\u0432\u0430\u0435\u0442 \u0432 \u0441\u0443\u043D\u0434\u0443\u043A\u0430\u0445"
+      - Inside chests
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_guide_1
+      TermType: 0
+      Description: "Computer/Runtime/PcGuide.cs \xB7 codexTour"
+      Languages:
+      - "\u042D\u0442\u043E \xAB\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A\xBB.
+        \u0417\u0434\u0435\u0441\u044C \u0432\u0441\u0435 \u0432\u0435\u0449\u0438,
+        \u043A\u0430\u043A\u0438\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u043E\u0434\u044F\u0442\u0441\u044F
+        \u0432 \u043E\u043A\u0440\u0443\u0433\u0435. \u042F \u0438\u0445 \u0432\u0441\u0435\u0445
+        \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u0430\u043B. \u041F\u043E\u0447\u0442\u0438
+        \u043D\u0435 \u0431\u043E\u044F\u043B\u0441\u044F."
+      - "This is the \xABCodex\xBB. Every thing to be found around here is in it.
+        I wrote them all down. I was hardly scared."
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_guide_2
+      TermType: 0
+      Description: "Computer/Runtime/PcGuide.cs \xB7 codexTour"
+      Languages:
+      - "\u0412\u0435\u0449\u0438, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0443\u0436\u0435
+        \u0431\u044B\u0432\u0430\u043B\u0438 \u0443 \u0432\u0430\u0441 \u0432 \u0440\u0443\u043A\u0430\u0445,
+        \u043E\u0442\u043A\u0440\u044B\u0442\u044B: \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0430
+        \u0438 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435. \u041E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0435
+        \u2014 \u0437\u043D\u0430\u043A\u0438 \u0432\u043E\u043F\u0440\u043E\u0441\u0430,
+        \u043F\u043E\u043A\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0451\u0442\u0435."
+      - 'Things you''ve already had in your hands are open: picture and name. The
+        rest are question marks until you find them.'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_guide_3
+      TermType: 0
+      Description: "Computer/Runtime/PcGuide.cs \xB7 codexTour"
+      Languages:
+      - "\u0429\u0451\u043B\u043A\u043D\u0438\u0442\u0435 \u043F\u043E \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439
+        \u0432\u0435\u0449\u0438 \u2014 \u0437\u0434\u0435\u0441\u044C \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F,
+        \u043E\u0442\u043A\u0443\u0434\u0430 \u043E\u043D\u0430 \u0431\u0435\u0440\u0451\u0442\u0441\u044F:
+        \u0441 \u043A\u043E\u0433\u043E \u043F\u0430\u0434\u0430\u0435\u0442, \u0441
+        \u043A\u0430\u043A\u0438\u043C \u0448\u0430\u043D\u0441\u043E\u043C \u0438
+        \u0433\u0434\u0435 \u044D\u0442\u043E\u0442 \u043A\u0442\u043E-\u0442\u043E
+        \u0432\u043E\u0434\u0438\u0442\u0441\u044F."
+      - 'Click an open thing and this shows where it comes from: who drops it, with
+        what chance, and where that someone lives.'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_guide_4
+      TermType: 0
+      Description: "Computer/Runtime/PcGuide.cs \xB7 codexTour"
+      Languages:
+      - "\u0428\u0430\u043D\u0441 \u0447\u0435\u0441\u0442\u043D\u044B\u0439, \u0438\u0437
+        \u0441\u0430\u043C\u0438\u0445 \u0442\u0430\u0431\u043B\u0438\u0446: \u0437\u0430
+        \u043E\u0434\u043D\u043E\u0433\u043E \u043F\u043E\u0431\u0435\u0436\u0434\u0451\u043D\u043D\u043E\u0433\u043E
+        \u0432\u0440\u0430\u0433\u0430, \u0437\u0430 \u043E\u0434\u043D\u0443 \u043D\u0430\u0445\u043E\u0434\u043A\u0443,
+        \u0437\u0430 \u043E\u0434\u0438\u043D \u044F\u0449\u0438\u043A \u0438\u043B\u0438
+        \u0441\u0443\u043D\u0434\u0443\u043A."
+      - 'The chance is honest, straight from the tables: per one beaten enemy, one
+        find, one crate or chest.'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_guide_5
+      TermType: 0
+      Description: "Computer/Runtime/PcGuide.cs \xB7 codexTour"
+      Languages:
+      - "\u0410 \u0441\u0432\u0435\u0440\u0445\u0443 \u0441\u0447\u0451\u0442: \u0441\u043A\u043E\u043B\u044C\u043A\u043E
+        \u0432\u0435\u0449\u0435\u0439 \u0432\u044B \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u043B\u0438
+        \u0438\u0437 \u0432\u0441\u0435\u0445."
+      - 'And on top is the count: how many of all the things you''ve already opened.'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_guide_6
+      TermType: 0
+      Description: "Computer/Runtime/PcGuide.cs \xB7 codexTour"
+      Languages:
+      - "\u0417\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043A\u0440\u0435\u0441\u0442\u0438\u043A\u043E\u043C.
+        \u0421\u043E\u0431\u0438\u0440\u0430\u0439\u0442\u0435 \u0432\u0441\u0451
+        \u2014 \u0441\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A \u043B\u044E\u0431\u0438\u0442
+        \u043F\u043E\u043B\u043D\u043E\u0442\u0443."
+      - 'It closes with the cross. Collect them all: the codex loves being complete.'
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_place_anthill
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u041C\u0443\u0440\u0430\u0432\u0435\u0439\u043D\u0438\u043A"
+      - Anthill
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_note_keepsake
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u041F\u043E\u043A\u0430 \u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u0438\u043D\u0435\u0441\u043B\u0438
+        \u0432 \u043B\u0430\u0432\u043A\u0443."
+      - Until it is brought to the shop.
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_find_plain
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u041D\u0430\u0445\u043E\u0434\u043A\u0430"
+      - Find
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_find_ordinary
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u041E\u0431\u044B\u0447\u043D\u0430\u044F \u043D\u0430\u0445\u043E\u0434\u043A\u0430"
+      - Ordinary find
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_find_valuable
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0426\u0435\u043D\u043D\u0430\u044F \u043D\u0430\u0445\u043E\u0434\u043A\u0430"
+      - Valuable find
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_find_crystal
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u041A\u0440\u0438\u0441\u0442\u0430\u043B\u043B"
+      - Crystal
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_box_crate
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u042F\u0449\u0438\u043A"
+      - Crate
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_box_pot
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0413\u043B\u0438\u043D\u044F\u043D\u044B\u0439 \u0433\u043E\u0440\u0448\u043E\u043A"
+      - Clay pot
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_box_bottle
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0411\u0443\u0442\u044B\u043B\u043A\u0430"
+      - Bottle
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_box_pumpkin
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0422\u044B\u043A\u0432\u0430"
+      - Pumpkin
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_box_beehive
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0423\u043B\u0435\u0439"
+      - Beehive
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_box_lantern
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0424\u043E\u043D\u0430\u0440\u044C"
+      - Lantern
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_ambush
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0437\u0430\u0441\u0430\u0434\u0430 \u0432 \u043A\u0440\u0430\u0442\u0435\u0440\u0435"
+      - crater ambush
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_underwater
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u043E\u0434 \u0432\u043E\u0434\u043E\u0439"
+      - underwater
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_rotten_swamp
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0433\u043D\u0438\u043B\u0430\u044F \u0442\u043E\u043F\u044C"
+      - rotten swamp
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_apiary
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u0430\u0441\u0435\u043A\u0430"
+      - apiary
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_farm
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0444\u0435\u0440\u043C\u0430"
+      - farm
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_camp
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0441\u0442\u043E\u044F\u043D\u043A\u0430"
+      - camp
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_ruins
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0440\u0443\u0438\u043D\u044B"
+      - ruins
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_grove
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0440\u043E\u0449\u0430"
+      - grove
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_hollow
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043B\u043E\u0449\u0438\u043D\u0430"
+      - hollow
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_pond
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u0440\u0443\u0434"
+      - pond
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_knoll
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u0440\u0438\u0433\u043E\u0440\u043E\u043A"
+      - knoll
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_rocks
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0441\u043A\u0430\u043B\u044B"
+      - rocks
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_maze
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043B\u0430\u0431\u0438\u0440\u0438\u043D\u0442"
+      - maze
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_forest
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043B\u0435\u0441"
+      - forest
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_river
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0440\u0435\u043A\u0430"
+      - river
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_canyon
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0443\u0449\u0435\u043B\u044C\u0435"
+      - canyon
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_plateau
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u043B\u0430\u0442\u043E"
+      - plateau
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_summit
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0432\u0435\u0440\u0448\u0438\u043D\u0430"
+      - summit
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_fort
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0444\u043E\u0440\u0442"
+      - fort
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_crater
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043A\u0440\u0430\u0442\u0435\u0440"
+      - crater
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_watchhill
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0441\u0442\u043E\u0440\u043E\u0436\u0435\u0432\u043E\u0439 \u0445\u043E\u043B\u043C"
+      - watch hill
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_beeyard
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u0430\u0441\u0435\u0447\u043D\u044B\u0439 \u0434\u0432\u043E\u0440"
+      - beeyard
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_village
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0434\u0435\u0440\u0435\u0432\u043D\u044F"
+      - village
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_stone_forest
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043A\u0430\u043C\u0435\u043D\u043D\u044B\u0439 \u043B\u0435\u0441"
+      - stone forest
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_mesa
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0441\u0442\u043E\u043B\u043E\u0432\u0430\u044F \u0433\u043E\u0440\u0430"
+      - mesa
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_sinkhole
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043F\u0440\u043E\u0432\u0430\u043B"
+      - sinkhole
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_lake
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043E\u0437\u0435\u0440\u043E"
+      - lake
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_flooded_village
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0437\u0430\u0442\u043E\u043F\u043B\u0435\u043D\u043D\u0430\u044F \u0434\u0435\u0440\u0435\u0432\u043D\u044F"
+      - flooded village
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_swamp
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u0431\u043E\u043B\u043E\u0442\u043E"
+      - swamp
+      Flags: 0000
+      Languages_Touch: []
+    - Term: PC/Codex_spot_giant_log
+      TermType: 0
+      Description: Game/Runtime/CodexAtlas.cs
+      Languages:
+      - "\u043E\u0433\u0440\u043E\u043C\u043D\u043E\u0435 \u0431\u0440\u0435\u0432\u043D\u043E"
+      - giant log
       Flags: 0000
       Languages_Touch: []
     CaseInsensitiveTerms: 0

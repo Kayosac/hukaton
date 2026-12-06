@@ -40,6 +40,8 @@ namespace Hakaton.Computer
         public PcHapayWindow hapay;
         [Tooltip("«Склад»: what the shop holds (optional).")]
         public PcStorageWindow storage;
+        [Tooltip("«Справочник»: every item, open once the player has had it, and where it comes from (optional).")]
+        public PcCodexWindow codex;
 
         [Header("Mini-game")]
         [Tooltip("«Закрой окно»: the popup attack. A lost one shows its blue screen (now, or at the next start-up if the " +
@@ -101,6 +103,10 @@ namespace Hakaton.Computer
         /// serialized); the battery track shows once the phone is bought.
         /// </summary>
         public Hakaton.SpecialItems.SpecialItemsHost SpecialItems { get; set; }
+        /// <summary>«Справочник»: the items the player has had (opened in the book), handed over and saved by the game.</summary>
+        public PcCodexSeen Seen { get; set; }
+        /// <summary>«Справочник»: where every item comes from, read from the game's tables (the game hands it over).</summary>
+        public IPcCodexAtlas Atlas { get; set; }
         /// <summary>хаPAY's state (the game loop hands it over); its program is on the desktop once the account is bought.</summary>
         public Hakaton.Hapay.HapayHost Hapay { get; set; }
         /// <summary>Another music (the хаPAY site's) plays instead: the PC's own fades out meanwhile.</summary>
@@ -316,6 +322,7 @@ namespace Hakaton.Computer
             // Windows left open stay open across a short wake; refresh what they show.
             if (cards.window.IsOpen) cards.Refresh();
             if (upgrades.window.IsOpen) upgrades.Refresh();
+            if (codex && codex.window.IsOpen) codex.Refresh();
             ShowHapay();
             if (hapay && hapay.window.IsOpen) hapay.Refresh();
             Ready?.Invoke();

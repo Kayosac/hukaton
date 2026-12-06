@@ -123,5 +123,38 @@ namespace Hakaton.Loot.Tests
             table.Roll(Values(.2f), dropped);
             Assert.That(dropped.Count, Is.EqualTo(1), "minimumDrops is inert while atLeastOne is disabled.");
         }
+
+        [Test]
+        public void ChanceOfMatchesWhatRollsGive()
+        {
+            LootItem fang = Item("fang"), pelt = Item("pelt"), claw = Item("claw");
+            var tables = new[]
+            {
+                new LootTable { atLeastOne = false, entries = new[] { Drop(fang, .3f), Drop(pelt, .6f) } },
+                new LootTable { atLeastOne = true, entries = new[] { Drop(fang, .3f), Drop(pelt, .1f) } },
+                new LootTable { atLeastOne = true, minimumDrops = 3, entries = new[] { Drop(fang, .2f, 1, 2), Drop(pelt, .5f), Drop(claw, .05f) } },
+                new LootTable { atLeastOne = true, entries = new[] { Drop(fang, 0), Drop(pelt, 0) } },
+            };
+            var random = new System.Random(7);
+            var dropped = new List<LootItem>();
+            foreach (var table in tables)
+            {
+                const int rolls = 40000;
+                var seen = new Dictionary<LootItem, int>();
+                for (int i = 0; i < rolls; i++)
+                {
+                    dropped.Clear();
+                    table.Roll(() => (float)random.NextDouble(), dropped);
+                    foreach (var item in new HashSet<LootItem>(dropped)) seen[item] = seen.TryGetValue(item, out var n) ? n + 1 : 1;
+                }
+                foreach (var item in new[] { fang, pelt, claw })
+                {
+                    float rolled = seen.TryGetValue(item, out var n) ? n / (float)rolls : 0;
+                    Assert.That(table.ChanceOf(item), Is.EqualTo(rolled).Within(.01f), $"{item.id} in a table of {table.entries.Length}.");
+                }
+            }
+            Assert.That(tables[0].ChanceOf(fang), Is.EqualTo(.3f).Within(1e-5f), "Without the top-up a row's chance is its own.");
+            Assert.That(tables[1].ChanceOf(fang), Is.EqualTo(.3f + .7f * .9f * .75f).Within(1e-5f), "The top-up picks by the chances.");
+        }
     }
 }

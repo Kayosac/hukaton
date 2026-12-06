@@ -181,6 +181,34 @@ namespace Hakaton.WorldAssembly
                         }
         }
 
+        /// <summary>
+        /// Where a creature lives: every theme that names it, with the nearest ring it turns up in there (0 by the hill,
+        /// 1 further out, 2 far away; the rotten swamp never reaches ring 0). For the PC's «Справочник», so it follows the
+        /// themes by itself.
+        /// </summary>
+        public static IEnumerable<(string theme, int ring)> Homes(string creature)
+        {
+            if (string.IsNullOrEmpty(creature)) yield break;
+            foreach (var pair in themes)
+                for (int ring = 0; ring < pair.Value.Tiers.Length; ring++)
+                {
+                    if (!Names(pair.Value.Tiers[ring], creature)) continue;
+                    yield return (pair.Key, IsSwampTheme(pair.Key) ? Math.Max(1, ring) : ring);
+                    break;
+                }
+        }
+
+        static bool Names(string[] options, string creature)
+        {
+            foreach (var option in options)
+                foreach (var group in option.Split('+'))
+                {
+                    int star = group.IndexOf('*');
+                    if ((star < 0 ? group : group.Substring(0, star)) == creature) return true;
+                }
+            return false;
+        }
+
         /// <summary>Calm creatures — the peaceful and the timid ones: the only ones ring 0 may hold.</summary>
         public static bool IsCalm(string creature) =>
             creature == "purple-mushroom" || creature == "kind-little-worm" || creature == "rooster-baseball" ||

@@ -93,6 +93,33 @@ namespace Hakaton.Computer
         /// <summary>A key the guide lights for the «Склад» window (the whole window or one of its parts).</summary>
         public static bool KnowsStorageKey(string key) => key == StorageWindowKey || (key != null && StorageSpots.ContainsKey(key));
 
+        [Tooltip("At the first opening of «Справочник».")]
+        public GuideTour codexTour = new GuideTour
+        {
+            id = Prefix + "codex",
+            steps = new[]
+            {
+                Line(CodexWindowKey, "Это «Справочник». Здесь все вещи, какие только водятся в округе. Я их всех переписал. Почти не боялся."),
+                Line("codex-list", "Вещи, которые уже бывали у вас в руках, открыты: картинка и название. Остальные — знаки вопроса, пока не найдёте."),
+                Line("codex-card", "Щёлкните по открытой вещи — здесь появится, откуда она берётся: с кого падает, с каким шансом и где этот кто-то водится."),
+                Line("codex-sources", "Шанс честный, из самих таблиц: за одного побеждённого врага, за одну находку, за один ящик или сундук."),
+                Line("codex-totals", "А сверху счёт: сколько вещей вы уже открыли из всех."),
+                Line("codex-close", "Закрывается крестиком. Собирайте всё — справочник любит полноту.")
+            }
+        };
+
+        /// <summary>The «Справочник» tour's first step: the window's name in its title bar.</summary>
+        public const string CodexWindowKey = "codex-window";
+        /// <summary>The «Справочник» tour's keys and the window's parts they light (<see cref="PcCodexWindow.Spot"/>).</summary>
+        public static readonly IReadOnlyDictionary<string, string> CodexSpots = new Dictionary<string, string>
+        {
+            { "codex-list", "list" },
+            { "codex-card", "card" },
+            { "codex-sources", "sources" },
+            { "codex-totals", "totals" },
+            { "codex-close", "close" }
+        };
+
         /// <summary>
         /// A record from before the parts (balance stage 10), for <see cref="GuideProgress.Restore"/>. Whoever saw a whole
         /// tour has seen all its parts; a tour left half-way counts the parts whose steps had already gone by. The old
@@ -144,6 +171,7 @@ namespace Hakaton.Computer
         int soldAtStep;
         bool sellStepRan;
         PcStorageWindow Storage => computer.storage;
+        PcCodexWindow Codex => computer.codex;
         bool StorageHasRows => Storage && Storage.Lines.Count > 0;
         int DeckCount => computer.workshop ? computer.workshop.Model.Selected().Count : 0;
 
@@ -158,6 +186,7 @@ namespace Hakaton.Computer
             Upgrades.window.Opened += OnUpgradesOpened;
             if (Hapay) Hapay.window.Opened += OnHapayOpened;
             if (Storage) Storage.window.Opened += OnStorageOpened;
+            if (Codex) Codex.window.Opened += OnCodexOpened;
             if (help) help.ReplayRequested += Replay;
             Finished += OnFinished;
         }
@@ -171,6 +200,7 @@ namespace Hakaton.Computer
             if (Upgrades) Upgrades.window.Opened -= OnUpgradesOpened;
             if (Hapay) Hapay.window.Opened -= OnHapayOpened;
             if (Storage) Storage.window.Opened -= OnStorageOpened;
+            if (Codex) Codex.window.Opened -= OnCodexOpened;
             if (help) help.ReplayRequested -= Replay;
         }
 
@@ -182,6 +212,7 @@ namespace Hakaton.Computer
             if (Cards.window.IsOpen && TryCards()) return;
             if (Upgrades.window.IsOpen && Try(upgradesTour)) return;
             if (Storage && Storage.window.IsOpen && Try(storageTour)) return;
+            if (Codex && Codex.window.IsOpen && Try(codexTour)) return;
             if (HapayHere) Try(hapayTour);
         }
 
@@ -197,6 +228,13 @@ namespace Hakaton.Computer
             // Counted first, whatever order the window and the guide heard «opened» in: the steps ask about the rows.
             Storage.Refresh();
             Try(storageTour);
+        }
+
+        void OnCodexOpened()
+        {
+            if (replaying) return;
+            Codex.Refresh();
+            Try(codexTour);
         }
 
         /// <summary>«Карты»: their own part, then the merge if two equal copies can merge now. True when one began.</summary>
@@ -223,6 +261,7 @@ namespace Hakaton.Computer
             if (tour == cardsTour || tour == mergeTour) return Cards.window;
             if (tour == upgradesTour) return Upgrades.window;
             if (tour == storageTour) return Storage ? Storage.window : null;
+            if (tour == codexTour) return Codex ? Codex.window : null;
             if (tour == hapayTour) return Hapay ? Hapay.window : null;
             return null;
         }
@@ -287,6 +326,7 @@ namespace Hakaton.Computer
             replay.Add(mergeTour);
             replay.Add(upgradesTour);
             if (Storage) replay.Add(storageTour);
+            if (Codex) replay.Add(codexTour);
             replaying = true;
             if (!Begin(desktopTour)) NextReplayPart();
         }
@@ -305,6 +345,7 @@ namespace Hakaton.Computer
                     Desktop.Open(window);
                 }
                 if (next == storageTour && Storage) Storage.Refresh();
+                if (next == codexTour && Codex) Codex.Refresh();
                 if (Begin(next)) return;
             }
             replay.Clear();
@@ -356,6 +397,8 @@ namespace Hakaton.Computer
             if (step.key == "storage-header" || step.key == "storage-list") return StorageHasRows;
             if (step.key == "storage-empty") return Storage && computer.Shop != null && !StorageHasRows;
             if (step.key == "storage-pending") return Storage && Storage.Spot("pending");
+            // The card and its sources are about an open item: without one yet, the list step says it all.
+            if (step.key == "codex-card" || step.key == "codex-sources") return Codex && Codex.Selected && Codex.Spot("card");
             return true;
         }
 
@@ -365,6 +408,7 @@ namespace Hakaton.Computer
         {
             if (key == "storage-header" || key == "storage-list" || key == "storage-empty") return null; // areas below
             if (key != null && StorageSpots.TryGetValue(key, out var part)) return Storage ? Storage.Spot(part) : null;
+            if (key != null && CodexSpots.TryGetValue(key, out var codexPart)) return Codex ? Codex.Spot(codexPart) : null;
             var cardsProgram = ProgramOf(Cards.window);
             var firstRow = Upgrades.Rows.Count > 0 ? Upgrades.Rows[0] : null;
             switch (key)
@@ -404,6 +448,7 @@ namespace Hakaton.Computer
                 case "hapay-items":
                     return HapayLot ? Union(HapayLot.cells.Where(c => c && c.gameObject.activeInHierarchy).Select(c => (RectTransform)c.transform).ToArray()) : null;
                 case StorageWindowKey: return StorageTitle();
+                case CodexWindowKey: return Codex ? TitleOf(Codex.window) : null;
                 case "storage-header": return Storage ? Union(FirstRows(1).Prepend(Storage.Spot("header")).ToArray()) : null;
                 case "storage-list": return Union(FirstRows(ListRowsLit));
                 case "storage-empty": return Storage ? TextArea(Storage.empty) : null;
@@ -431,10 +476,12 @@ namespace Hakaton.Computer
         }
 
         /// <summary>The «Склад» window's icon and name in its title bar.</summary>
-        Rect? StorageTitle()
+        Rect? StorageTitle() => Storage ? TitleOf(Storage.window) : null;
+
+        /// <summary>A window's icon and name in its title bar.</summary>
+        Rect? TitleOf(PcWindow window)
         {
-            if (!Storage || !Storage.window.titleText) return null;
-            var window = Storage.window;
+            if (!window || !window.titleText) return null;
             var icon = window.GetComponentsInChildren<Image>(true)
                 .FirstOrDefault(i => i.sprite && i.sprite == window.icon && i.transform.parent == window.transform);
             return Union(window.titleText.rectTransform, icon ? icon.rectTransform : null);

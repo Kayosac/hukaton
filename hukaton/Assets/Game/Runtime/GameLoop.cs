@@ -382,6 +382,11 @@ namespace Hakaton.Game
         // shown once the screen is free. A loaded save never shows it again.
         bool goalBannerPending;
         float goalBannerAt;
+        /// <summary>«Справочник»: the items the player has had in hand (picked up, or in the shop), saved.</summary>
+        public readonly Hakaton.Computer.PcCodexSeen CodexSeen = new Hakaton.Computer.PcCodexSeen();
+        CodexAtlas codex;
+        /// <summary>«Справочник»: where every item comes from, read from the game's own tables when first asked.</summary>
+        public CodexAtlas Codex => codex ??= new CodexAtlas(expedition);
 
         void Start()
         {
@@ -400,6 +405,14 @@ namespace Hakaton.Game
             expedition.LessonCards = (id, text) => Tips.ShowOnce(id, text);
             // The PC sells the shop's shift upgrade («Время смены»); the session is built at runtime, so it is handed over here.
             if (services.computer) services.computer.Shop = trade.Session;
+            // «Справочник» on the PC: the items the player has had (saved here) and where every item comes from.
+            if (services.computer)
+            {
+                services.computer.Seen = CodexSeen;
+                services.computer.Atlas = Codex;
+            }
+            CodexSeen.Changed += MarkDirty;
+            expedition.Collected += item => { if (item) CodexSeen.Mark(item.id); };
             // «Выносливость» on the PC: the player's own upgrade, handed over the same way.
             if (services.computer && player.stamina) services.computer.Stamina = player.stamina.Upgrade;
             // «Сердца» on the PC: the outing hearts of the player's vitals.
@@ -1482,6 +1495,7 @@ namespace Hakaton.Game
             outingFirsts = expedition.SaveFirsts(),
             shiftClockLineGiven = shiftClockLineGiven,
             tipsShown = Tips ? Tips.Save() : null,
+            codexSeen = CodexSeen.Save(),
             cards = workshop.Model.Save(), shop = trade.Session.Save(), goblin = cardShop.Visits.Save(), tutorial = tutorial.Save(),
             player = new PlayerSave { staminaLevel = player.stamina ? player.stamina.Upgrade.Level : 0,
                 heartsLevel = expedition.vitals ? expedition.vitals.Upgrade.Level : 0,
@@ -1569,6 +1583,7 @@ namespace Hakaton.Game
             drownLectureGiven = save.drownLectureGiven;
             shiftClockLineGiven = save.shiftClockLineGiven;
             if (Tips) Tips.Restore(save.tipsShown);
+            RestoreCodex(save);
             // Saves from before the forgiven first drowning: a player who has heard the goblin about water has drowned already.
             expedition.RestoreFirsts(save.outingFirsts ?? new Hakaton.Expeditions.OutingFirstsSave { drownForgiven = save.drownLectureGiven });
             trade.RefreshPresentation(); workshop.RefreshWorkshop();
@@ -1576,6 +1591,17 @@ namespace Hakaton.Game
             RefreshProgress(); // The goals list follows the restored revenue at once.
             return true;
         }
+        /// <summary>
+        /// «Справочник»'s record. Older saves (none kept) open what they still show the player had: the shop's goods
+        /// and the previous owner's apron once it is home.
+        /// </summary>
+        void RestoreCodex(GameSave save)
+        {
+            CodexSeen.Restore(save.codexSeen);
+            if (save.shop?.items != null) CodexSeen.MarkAll(save.shop.items.Select(i => i.definitionId));
+            if (save.keepsakeHome && Codex.Keepsake) CodexSeen.Mark(Codex.Keepsake.id);
+        }
+
         /// <summary>
         /// The goals chain's facts from the save. A save from before the chain (no record) gets them from what it holds
         /// (GoalChain.FromOlderSave): its revenue and the god, the goblin's table, an outing back with goods in the shop, the
