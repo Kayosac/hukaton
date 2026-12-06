@@ -186,6 +186,48 @@ namespace Hakaton.WorldAssembly.Tests
             if (cheats) cheats.SetInvulnerable(false);
         }
 
+        /// <summary>
+        /// The way up after the Queen is the root arch behind her bed (Kayosac took it for the exit, 2026-12-06): the
+        /// Exit marker stands in it, the daylight shaft is over it and lights up once she is dead, a body can stand
+        /// there, and the arch never burns.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheWayUpAfterTheQueenIsTheRootArch()
+        {
+            var kindling = (System.ValueTuple<string, float>[])typeof(DungeonSite).GetField("AnthillKindling", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+            Assert.That(kindling.Any(k => k.Item1 == "AN13_RootButtress"), Is.False, "the arch does not burn");
+            DungeonBuilder dungeon = null;
+            for (int seed = 1; seed < 80; seed++)
+            {
+                var go = new GameObject("Probe dungeon " + seed);
+                go.transform.position = world.motor.transform.position + Vector3.down * 400;
+                var b = go.AddComponent<DungeonBuilder>();
+                b.kit = streamer.content.anthillKit;
+                var plan = b.Build(seed, true);
+                if (plan.Large && b.Exit) { dungeon = b; break; }
+                Object.DestroyImmediate(go);
+            }
+            Assert.That(dungeon, Is.Not.Null, "a large anthill with the Queen");
+            yield return null;
+            Physics.SyncTransforms();
+            var boss = dungeon.Plan.Boss;
+            var chamber = dungeon.Chambers[boss.Index];
+            var arch = chamber.GetComponentsInChildren<Transform>().First(t => t.name.StartsWith("AN13_RootButtress"));
+            var exit = dungeon.Exit.position;
+            Debug.Log($"[Anthill arch] exit {exit}, arch {arch.position}, planar {Flat(exit - arch.position).magnitude:F2} m");
+            Assert.That(Flat(exit - arch.position).magnitude, Is.LessThan(1f), "the way up is at the arch");
+            var feet = exit + Vector3.up * .05f;
+            var blocking = Physics.OverlapCapsule(feet + Vector3.up * .45f, feet + Vector3.up * 1.6f, .3f, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                .Where(c => c.transform.IsChildOf(dungeon.transform)).Select(c => c.name).ToList();
+            Assert.That(blocking, Is.Empty, "a body can stand in the arch: " + string.Join(", ", blocking));
+            var light = dungeon.Exit.GetComponentsInChildren<Light>(true).FirstOrDefault();
+            Assert.That(light, Is.Not.Null);
+            Assert.That(light.gameObject.activeInHierarchy, Is.False, "dark while she lives");
+            dungeon.OpenExit();
+            Assert.That(light.gameObject.activeInHierarchy, Is.True, "daylight down the arch once she is dead");
+            Object.Destroy(dungeon.gameObject);
+        }
+
         static Vector3[] Corners(Bounds b)
         {
             var corners = new Vector3[8];

@@ -316,13 +316,15 @@ namespace Hakaton.Dungeons.Unity
             frame.SetParent(exitLight.transform, false);
             frame.SetPositionAndRotation(marker.position, Quaternion.LookRotation(Vector3.up, marker.forward));
             frame.position -= frame.up * 1.3f;
-            if (kit.passageGlow) Murk(frame, kit.passageGlow, 1.3f, 2.6f, vault + ExitShaftTop, vault + .6f, vault + ExitShaftTop, kit.surfaceLight * .75f, "Exit Glow");
+            // Daylight all the way down to the floor in the arch, not a glow hanging under the ceiling (Kayosac,
+            // 2026-12-06: «висел под потолком... работает странно и непонятно»).
+            if (kit.passageGlow) Murk(frame, kit.passageGlow, 1.3f, 2.6f, vault + ExitShaftTop, 0, vault + 1.5f, kit.surfaceLight * .75f, "Exit Glow");
             if (kit.surfaceLightIntensity > 0)
             {
                 var l = new GameObject("Exit Lamp").AddComponent<Light>();
                 l.transform.SetParent(exitLight.transform, false);
                 // A pool of daylight on the floor under the shaft (kept low: up high it would flood the shaft's backstop).
-                l.transform.position = marker.position + Vector3.up * 3f;
+                l.transform.position = marker.position + Vector3.up * 2f;
                 l.type = LightType.Point; l.color = kit.surfaceLight; l.range = kit.surfaceLightRange * .8f;
                 l.intensity = kit.surfaceLightIntensity * 1.2f; l.shadows = LightShadows.None;
             }

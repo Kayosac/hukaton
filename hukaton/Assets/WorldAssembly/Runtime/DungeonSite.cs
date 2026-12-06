@@ -186,7 +186,11 @@ namespace Hakaton.WorldAssembly.Unity
             var exit = current.Exit;
             if (!current.ExitOpen)
             {
-                if (!QueenAlive()) current.OpenExit();
+                if (!QueenAlive())
+                {
+                    current.OpenExit();
+                    if (World) World.Announce(ExitOpenLine, 6);
+                }
                 return 0;
             }
             var d = p - exit.position;
@@ -203,6 +207,9 @@ namespace Hakaton.WorldAssembly.Unity
             }
             return Mathf.SmoothStep(0, 1, Mathf.InverseLerp(exitFrom, exitAt, r));
         }
+
+        /// <summary>Said once the Queen is dead and daylight comes down through the arch behind her bed (translated by game.csv).</summary>
+        public const string ExitOpenLine = "Матка мертва. За её ложем пробился дневной свет: там выход.";
 
         bool QueenAlive()
         {
@@ -294,10 +301,15 @@ namespace Hakaton.WorldAssembly.Unity
         }
 
         /// <summary>Up the shaft: in the middle of the hill's passage, as deep as a crossing leaves one, facing its mouth.</summary>
+        /// <summary>
+        /// Up the shaft after the Queen: the player stands outside this anthill's mouth, a few steps out, facing away from
+        /// the hill (Kayosac, 2026-12-06: «после выхода нужно чтобы игрок появлялся у входа в муравейник»).
+        /// </summary>
         void Arrive(Pose passage)
         {
             var world = World;
-            var target = passage.position + passage.rotation * new Vector3(0, 0, darkAt - .25f);
+            var target = passage.position + passage.rotation * new Vector3(0, 0, -2.5f);
+            if (Physics.Raycast(target + Vector3.up * 4, Vector3.down, out var ground, 10, ~(1 << 2), QueryTriggerInteraction.Ignore)) target = ground.point;
             float yaw = passage.rotation.eulerAngles.y + 180;
             world.thrower.Cancel();
             world.motor.Teleport(target + Vector3.up * .05f, Quaternion.Euler(0, yaw, 0));
@@ -345,11 +357,13 @@ namespace Hakaton.WorldAssembly.Unity
         /// What of the anthill's props burns, and for how long, s (by prefab, as the surface has it in
         /// ChunkPrefabBuilder.BurnRules): wood, roots, leaves, cloth, sacks and crates. Like everything that burns, they
         /// burn away (<see cref="BurnableField"/>). Earth, stone, fungi (alive, wet), eggs, resin, seeds, nut bowls, pots,
-        /// lanterns, chains, the Queen's bed and the compost do not burn and do not change under fire.
+        /// lanterns, chains, the Queen's bed and the compost do not burn and do not change under fire. Nor does the root
+        /// arch behind the Queen (AN13_RootButtress): it is the way up after her (the Exit marker and its daylight shaft).
+        /// Nothing else wooden is on the way through: ramps are earth, and a burnt timber or barricade only opens room.
         /// </summary>
         static readonly (string id, float seconds)[] AnthillKindling =
         {
-            ("AN11_RootPillar", 6f), ("AN12_WallRoot", 4f), ("AN13_RootButtress", 6f),
+            ("AN11_RootPillar", 6f), ("AN12_WallRoot", 4f),
             ("AN14_TimberProp", 5f), ("AN16_DeckBracket", 4f), ("AN17_RopeRailing", 2.5f), ("AN18_Barricade", 4f), ("AN19_Handcart", 4.5f),
             ("AN23_LeafBundle", 1.5f), ("AN26_Parcel", 2f), ("AN32_LeafNest", 2f), ("AN34_BurgundyCloth", 1.5f),
             ("FA_PR11_SackSmall", 2.2f), ("FA_PR12_SackLarge", 2.8f), ("FA_PR13_CrateClosed", 3.4f), ("FA_PR14_CrateOpen", 3.4f),
@@ -824,7 +838,9 @@ namespace Hakaton.WorldAssembly.Unity
                 var boss = dungeon.Markers.Find(m => m.name == "Spawn Boss").at;
                 var toward = boss ? boss.position - dungeon.Exit.position : dungeon.Exit.forward;
                 toward.y = 0;
-                var at = dungeon.Exit.position + toward.normalized * 2.6f;
+                // Beside the way, not on it: the way up is the arch behind her bed, so straight towards her is the bed.
+                var side = Vector3.Cross(Vector3.up, toward).normalized;
+                var at = dungeon.Exit.position + toward.normalized * 1.6f + side * 3.4f;
                 if (NavMesh.SamplePosition(at, out var hit, 2, NavMesh.AllAreas)) at = hit.position;
                 var chest = Chest(kit.prizeChest, at, Quaternion.LookRotation(-toward.normalized), root);
                 if (chest) prizes.Add(chest);
