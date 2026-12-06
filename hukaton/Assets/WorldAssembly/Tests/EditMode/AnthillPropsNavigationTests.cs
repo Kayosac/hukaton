@@ -115,6 +115,13 @@ namespace Hakaton.WorldAssembly.Tests
                 foreach (var (room, name, at) in builder.Markers)
                 {
                     string where = $"seed {seed} {plan.Rooms[room].Shape.Id} {name}";
+                    // The way up after the Queen (the root arch behind her bed) is the player's, not the garrison's or a
+                    // chest's: what counts is that the player's body walks there from the chamber's door.
+                    if (name == "Exit")
+                    {
+                        if (!PlayerReaches(builder, plan.Rooms[room], at.position)) failures.AppendLine($"{where}: the player cannot walk from the door to the way up");
+                        continue;
+                    }
                     // The garrison and the chests are put on the navigation within 2.5 m of their marker (DungeonSite).
                     if (!NavMesh.SamplePosition(at.position, out var near, 2.5f, NavMesh.AllAreas))
                     {
@@ -154,6 +161,56 @@ namespace Hakaton.WorldAssembly.Tests
             builder.Clear();
             Assert.That(first, Is.LessThan(rooms), "copies with the same props are read once");
             Assert.That(again, Is.EqualTo(0), "what was read is kept");
+        }
+
+        /// <summary>
+        /// Whether the player's body (0.28 m round, 1.8 m tall) walks from the chamber's door to within 0.7 m of
+        /// <paramref name="target"/> (where the way up takes it): a flood over a quarter-metre grid of the chamber's
+        /// floor, where it stands clear of every prop and steps no higher than 0.45 m.
+        /// </summary>
+        static bool PlayerReaches(DungeonBuilder builder, PlacedRoom room, Vector3 target)
+        {
+            const float r = .28f, h = 1.8f, grid = .25f, step = .45f;
+            Physics.SyncTransforms();
+            var frame = builder.Built;
+            var floorAt = new Dictionary<Vector2Int, float>();
+            foreach (var cell in room.Cells)
+            {
+                var c = DungeonGeometry.Center(cell, room.Floor);
+                int cx = Mathf.RoundToInt(c.x / grid), cz = Mathf.RoundToInt(c.z / grid);
+                for (int x = -8; x <= 8; x++)
+                    for (int z = -8; z <= 8; z++)
+                    {
+                        var key = new Vector2Int(cx + x, cz + z);
+                        if (floorAt.ContainsKey(key)) continue;
+                        var p = frame.TransformPoint(new Vector3(key.x * grid, room.Floor, key.y * grid));
+                        if (!Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out var ground, 2f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                        var feet = ground.point + Vector3.up * .05f;
+                        if (Physics.CheckCapsule(feet + Vector3.up * (r + step), feet + Vector3.up * (h - r), r - .02f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                        floorAt[key] = ground.point.y;
+                    }
+            }
+            var door = room.Doors[room.UsedDoors.First()];
+            var mouth = DungeonGeometry.Center(door.cell, room.Floor);
+            var start = floorAt.Keys.OrderBy(k => (new Vector3(k.x * grid, room.Floor, k.y * grid) - mouth).sqrMagnitude).FirstOrDefault();
+            var seen = new HashSet<Vector2Int> { start };
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                var at = frame.TransformPoint(new Vector3(c.x * grid, 0, c.y * grid));
+                at.y = floorAt[c];
+                var off = at - target;
+                off.y = 0;
+                if (off.magnitude <= .7f) return true;
+                foreach (var d in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                {
+                    var n = c + d;
+                    if (floorAt.TryGetValue(n, out float y) && Mathf.Abs(y - floorAt[c]) <= step && seen.Add(n)) queue.Enqueue(n);
+                }
+            }
+            return false;
         }
 
         /// <summary>Spots of the navigation over a chamber, every half metre.</summary>
