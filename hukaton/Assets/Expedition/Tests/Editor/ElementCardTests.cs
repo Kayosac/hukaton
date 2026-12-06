@@ -352,7 +352,8 @@ namespace Hakaton.Expeditions.Tests
             Assert.That(lure.noisePrefab, Is.Not.Null);
 
             var attraction = Effect<AttractionEffect>("Attraction");
-            Assert.That((attraction.impulse.i, attraction.impulse.ii, attraction.impulse.iii, attraction.radius), Is.EqualTo((6f, 9f, 12f, 3f)));
+            Assert.That((attraction.impulse.i, attraction.impulse.ii, attraction.impulse.iii), Is.EqualTo((6f, 9f, 12f)));
+            Assert.That((attraction.reach.i, attraction.reach.ii, attraction.reach.iii), Is.EqualTo((3f, 4f, 5f)));
         }
 
         [Test]
@@ -368,7 +369,7 @@ namespace Hakaton.Expeditions.Tests
             Check(Effect<LightningEffect>("Lightning"), "Урон", 3, 5, 8);
             Check(Effect<FogEffect>("Fog"), "Длительность", 8, 14, 24);
             Check(Effect<LureEffect>("Lure"), "Радиус", 20, 40, 70);
-            Check(Effect<AttractionEffect>("Attraction"), "Импульс", 6, 9, 12);
+            Check(Effect<AttractionEffect>("Attraction"), "Радиус", 3, 4, 5);
         }
 
         GameObject Make(string name, Vector3 position)

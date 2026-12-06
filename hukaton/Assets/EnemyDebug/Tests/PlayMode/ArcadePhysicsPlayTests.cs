@@ -128,6 +128,29 @@ namespace Hakaton.EnemyDebug.Tests.PlayMode
             Assert.That(v.x, Is.GreaterThan(3), "and away from the blast");
         }
 
+        [UnityTest]
+        public IEnumerator AttractionPullsInTheHeavyAsSurelyAsTheLight()
+        {
+            // «Притяжение» ignores weight: a dog (1.5), the dwarf robot (20) and a 300 kg block all land by the point.
+            var centre = Spot + new Vector3(0, 0, 6);
+            var dog = Beast("Goblin dog", centre + new Vector3(-2.6f, 0, 0));
+            var robot = Beast("Drunken dwarf robot", centre + new Vector3(2.4f, 0, .8f));
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            made.Add(block);
+            block.transform.position = centre + new Vector3(0, .5f, -2.5f);
+            var heavy = block.AddComponent<Rigidbody>();
+            heavy.mass = 300;
+            yield return Wait(.4f);
+            float dogFrom = Flat(dog.Position, centre), robotFrom = Flat(robot.Position, centre), blockFrom = Flat(heavy.position, centre);
+            world.ApplyImpact(Copy("attraction", 1), Config.Find("attraction"), null, centre, Vector3.up, Vector3.down * 10);
+            yield return Wait(1.1f);
+            Assert.That(Flat(dog.Position, centre), Is.LessThan(Mathf.Min(1.6f, dogFrom - 1)), "the dog is pulled in");
+            Assert.That(Flat(robot.Position, centre), Is.LessThan(Mathf.Min(1.6f, robotFrom - .7f)), "the robot is pulled in as surely (it is wide and lands among the others)");
+            Assert.That(Flat(heavy.position, centre), Is.LessThan(Mathf.Min(1.6f, blockFrom - 1)), "and the block");
+        }
+
+        static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0; return Vector3.Distance(a, b); }
+
         Breakable Thing(string prefab, string kind, Vector3 at)
         {
             var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(prefab), at, Quaternion.identity);
