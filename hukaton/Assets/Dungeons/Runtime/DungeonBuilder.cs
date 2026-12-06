@@ -116,6 +116,7 @@ namespace Hakaton.Dungeons.Unity
             FindMarkers();
             DressCorridors(dice);
             SettleChamberProps();
+            ClearDoorways();
             // The world's light probes (baked outdoors, green and blue) must not light the dungeon: it takes the ambient
             // light the dungeon sets underground (DungeonKit.ambient) and its own lamps only.
             foreach (var r in Built.GetComponentsInChildren<Renderer>(true))
@@ -259,12 +260,16 @@ namespace Hakaton.Dungeons.Unity
                     walls.Remove(d);
                 }
                 if (info.Kind == CellKind.Ramp) continue;
+                // The cell at a chamber's doorway keeps its mouth bare (Kayosac, 2026-12-06: two roots either side of the
+                // doorway only got in the way): the dice are rolled as elsewhere, so the rest of the anthill stays as it was.
+                bool mouth = Dirs.All.Any(d => Plan.IsDoorway(c, d));
                 foreach (var d in walls)
                     foreach (var w in kit.wallDressing)
                         if (w.prefab && dice.Chance(w.chance))
                         {
                             float sc = w.scaleRange == Vector2.zero ? 1 : Mathf.Lerp(w.scaleRange.x, w.scaleRange.y, (float)dice.Unit());
-                            OnWall(Put(w.prefab, c, DungeonGeometry.Offset(d) * (S / 2 - .55f), DungeonGeometry.Yaw(d.Opposite()) + ((float)dice.Unit() - .5f) * w.yawJitter, info.Floor, sc));
+                            float yaw = DungeonGeometry.Yaw(d.Opposite()) + ((float)dice.Unit() - .5f) * w.yawJitter;
+                            if (!mouth) OnWall(Put(w.prefab, c, DungeonGeometry.Offset(d) * (S / 2 - .55f), yaw, info.Floor, sc));
                             break;
                         }
                 foreach (var f in kit.corridorFloorDressing)
@@ -275,12 +280,16 @@ namespace Hakaton.Dungeons.Unity
                         var side = d.Right();
                         var off = DungeonGeometry.Offset(d) * 1.2f + DungeonGeometry.Offset(side) * ((float)dice.Unit() - .5f) * 2f;
                         float sc = f.scaleRange == Vector2.zero ? 1 : Mathf.Lerp(f.scaleRange.x, f.scaleRange.y, (float)dice.Unit());
-                        Put(f.prefab, c, off, (float)dice.Unit() * 360f, info.Floor, sc);
+                        float turn = (float)dice.Unit() * 360f;
+                        if (!mouth) Put(f.prefab, c, off, turn, info.Floor, sc);
                     }
                 foreach (var f in kit.ceilingDressing)
                     if (f.prefab && dice.Chance(f.chance))
                     {
-                        var hung = Put(f.prefab, c, new Vector3(((float)dice.Unit() - .5f) * 1.5f, 0, ((float)dice.Unit() - .5f) * 1.5f), (float)dice.Unit() * 360f, info.Floor + RowHeight - .2f);
+                        var at = new Vector3(((float)dice.Unit() - .5f) * 1.5f, 0, ((float)dice.Unit() - .5f) * 1.5f);
+                        float turn = (float)dice.Unit() * 360f;
+                        if (mouth) continue;
+                        var hung = Put(f.prefab, c, at, turn, info.Floor + RowHeight - .2f);
                         if (!OnCeiling(hung, info.Floor)) Kill(hung);
                     }
             }
@@ -306,6 +315,58 @@ namespace Hakaton.Dungeons.Unity
                 }
             }
         }
+
+        /// <summary>The way through a doorway: half its width, its height over the floor, how far into the room and out of it, m.</summary>
+        const float DoorHalfWidth = 1.3f, DoorHeight = 2.8f, DoorIntoRoom = 1.7f, DoorOut = 1.3f;
+
+        /// <summary>
+        /// Nothing of a chamber's own stands in a doorway it opens (Kayosac, 2026-12-06: a prop hanging in a doorway, in
+        /// the way and nothing to do about it): a prop that reaches into the way through it (the collar's opening and a
+        /// step either side) is taken out. The chambers were dressed for any of their doors; the ones not used stay
+        /// walls, and what stands by those stays.
+        /// </summary>
+        void ClearDoorways()
+        {
+            var props = new List<Transform>();
+            foreach (var kv in Chambers)
+            {
+                var group = kv.Value ? kv.Value.transform.Find("Props") : null;
+                if (group) foreach (Transform p in group) props.Add(p);
+            }
+            if (props.Count == 0) return;
+            var corners = new Vector3[8];
+            foreach (var kv in Plan.Cells)
+            {
+                if (kv.Value.Kind != CellKind.Room) continue;
+                foreach (var d in Dirs.All)
+                {
+                    if (!Plan.IsDoorway(kv.Key, d)) continue;
+                    var frame = Matrix4x4.TRS(Built.TransformPoint(DungeonGeometry.Center(kv.Key, kv.Value.Floor) + DungeonGeometry.Offset(d) * (S / 2)),
+                        Built.rotation * Quaternion.LookRotation(DungeonGeometry.Offset(d)), Vector3.one).inverse;
+                    foreach (var p in props)
+                    {
+                        if (!p || !p.gameObject.activeSelf || !Bounds(p.gameObject, out var b)) continue;
+                        for (int i = 0; i < 8; i++)
+                            corners[i] = frame.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                        var local = new Bounds(corners[0], Vector3.zero);
+                        for (int i = 1; i < 8; i++) local.Encapsulate(corners[i]);
+                        // Well inside the way, not grazing its edge (what stands by the jambs keeps its place).
+                        const float Inside = .15f;
+                        bool inTheWay = local.max.x > -DoorHalfWidth + Inside && local.min.x < DoorHalfWidth - Inside
+                                        && local.max.y > .1f + Inside && local.min.y < DoorHeight - Inside
+                                        && local.max.z > -DoorIntoRoom + Inside && local.min.z < DoorOut - Inside;
+                        if (!inTheWay) continue;
+                        // Out of the physics and the navigation at once (Destroy waits for the end of the frame).
+                        p.gameObject.SetActive(false);
+                        DoorwayClearings++;
+                        Kill(p.gameObject);
+                    }
+                }
+            }
+        }
+
+        /// <summary>How many chamber props the doorways have cleared since the builder was made (tests).</summary>
+        public int DoorwayClearings { get; private set; }
 
         /// <summary>The prop's renderers' bounds (meshes are not readable in a build), or false when it has none.</summary>
         static bool Bounds(GameObject prop, out Bounds bounds)

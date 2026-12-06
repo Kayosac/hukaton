@@ -50,7 +50,17 @@ namespace Hakaton.Dungeons.Unity
             public List<Bounds> boxes;
         }
 
-        static readonly Dictionary<ChamberTemplate, Known> known = new Dictionary<ChamberTemplate, Known>();
+        /// <summary>What was worked out, per chamber kind and per set of its props (a copy may stand without what its doorways cleared, DungeonBuilder.ClearDoorways).</summary>
+        static readonly Dictionary<ChamberTemplate, List<Known>> known = new Dictionary<ChamberTemplate, List<Known>>();
+        /// <summary>How many sets of props of one kind are kept at most.</summary>
+        const int KeptPerKind = 24;
+
+        static Known Kept(ChamberTemplate kind, (int, long, long, long) signature, Settings settings)
+        {
+            if (!kind || !known.TryGetValue(kind, out var list)) return null;
+            foreach (var k in list) if (k.signature.Equals(signature) && k.settings.Equals(settings)) return k;
+            return null;
+        }
         static readonly List<Collider> found = new List<Collider>();
 
         /// <summary>How many times a chamber's shape has been read (not taken from what was kept): for tests.</summary>
@@ -78,7 +88,8 @@ namespace Hakaton.Dungeons.Unity
                 var (kind, placed) = chambers[c];
                 var props = Props(placed, settings.litter);
                 var signature = Signature(props);
-                if (kind && known.TryGetValue(kind, out var k) && k.signature.Equals(signature) && k.settings.Equals(settings)) { result[c] = k.boxes; continue; }
+                var k = Kept(kind, signature, settings);
+                if (k != null) { result[c] = k.boxes; continue; }
                 if (kind && pending.TryGetValue(kind, out var same) && same.signature.Equals(signature)) { same.copies.Add(c); continue; }
                 var reading = new Reading(kind, placed.transform, props, signature, settings);
                 reading.copies.Add(c);
@@ -97,7 +108,12 @@ namespace Hakaton.Dungeons.Unity
             foreach (var r in readings)
             {
                 Reads++;
-                if (r.kind) known[r.kind] = new Known { signature = r.signature, settings = settings, boxes = r.boxes };
+                if (r.kind)
+                {
+                    if (!known.TryGetValue(r.kind, out var list)) known[r.kind] = list = new List<Known>();
+                    if (list.Count >= KeptPerKind) list.RemoveAt(0);
+                    list.Add(new Known { signature = r.signature, settings = settings, boxes = r.boxes });
+                }
                 foreach (int c in r.copies) result[c] = r.boxes;
             }
             return result;

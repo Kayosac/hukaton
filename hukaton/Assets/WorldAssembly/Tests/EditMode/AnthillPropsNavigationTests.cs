@@ -145,15 +145,15 @@ namespace Hakaton.WorldAssembly.Tests
         {
             var builder = Builder();
             PropFootprint.Forget();
-            int reads = PropFootprint.Reads;
-            var kinds = new HashSet<string>();
-            for (int a = 1; a <= 6; a++)
-            {
-                var plan = builder.Build(Seed(a), true);
-                foreach (var room in plan.Rooms) kinds.Add(room.Shape.Id);
-            }
+            int start = PropFootprint.Reads, rooms = 0;
+            for (int a = 1; a <= 6; a++) rooms += builder.Build(Seed(a), true).Rooms.Count;
+            int first = PropFootprint.Reads - start;
+            // The same anthills again: every copy's props (as its doorways and walls left them) were read already.
+            for (int a = 1; a <= 6; a++) builder.Build(Seed(a), true);
+            int again = PropFootprint.Reads - start - first;
             builder.Clear();
-            Assert.That(PropFootprint.Reads - reads, Is.EqualTo(kinds.Count), "every chamber kind read once, then kept");
+            Assert.That(first, Is.LessThan(rooms), "copies with the same props are read once");
+            Assert.That(again, Is.EqualTo(0), "what was read is kept");
         }
 
         /// <summary>Spots of the navigation over a chamber, every half metre.</summary>
