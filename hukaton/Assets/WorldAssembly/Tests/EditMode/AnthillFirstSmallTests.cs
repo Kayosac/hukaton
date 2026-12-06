@@ -10,7 +10,8 @@ namespace Hakaton.WorldAssembly.Tests
 {
     /// <summary>
     /// While the story sends the player to the anthill (until Delmon's apron is home) every anthill is the small one (one
-    /// level, no Queen); after it every one is deep: three levels, the Queen at the bottom (Kayosac, 2026-12-06).
+    /// level, no Queen); after it every one is deep: two or three levels, about half each, the Queen at the bottom
+    /// (Kayosac, 2026-12-06).
     /// </summary>
     public sealed class AnthillFirstSmallTests
     {
@@ -37,14 +38,18 @@ namespace Hakaton.WorldAssembly.Tests
 
                 DungeonProgress.NoteKeepsakeHome();
                 Assert.That(DungeonSite.Deep, Is.True);
+                int three = 0;
                 for (int seed = 1; seed <= Seeds; seed++)
                 {
                     var plan = DungeonGenerator.Generate(seed, kit.Recipe(DungeonSite.Deep));
                     Assert.That(plan.Large, Is.True, $"seed {seed}: deep after the apron");
-                    Assert.That(plan.Levels, Is.EqualTo(3), $"seed {seed}: three levels");
+                    Assert.That(plan.Levels, Is.InRange(2, 3), $"seed {seed}: two or three levels");
+                    if (plan.Levels == 3) three++;
                     Assert.That(plan.Rooms.Count(r => r.Shape.Role == RoomRole.Queen), Is.EqualTo(1), $"seed {seed}: the Queen");
                     Assert.That(plan.Goal.Shape.Role, Is.EqualTo(RoomRole.Queen), $"seed {seed}: at the bottom");
                 }
+                UnityEngine.Debug.Log($"[Anthill] deep: {three} of {Seeds} go three levels down");
+                Assert.That(three, Is.InRange(Seeds * .35, Seeds * .65), "two or three levels, about half each");
             }
             finally { DungeonProgress.Restore(was, home); }
         }

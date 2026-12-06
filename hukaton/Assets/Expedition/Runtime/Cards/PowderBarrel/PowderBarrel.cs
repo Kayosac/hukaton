@@ -122,6 +122,35 @@ namespace Hakaton.Expeditions.Cards
         /// </summary>
         public bool Ignite(IgnitionSource source, Vector3 point) => Light(fuseSeconds, point);
 
+        /// <summary>
+        /// Боевые карты, прямое попадание которых поджигает бочку, как огонь (Kayosac, 2026-12-06: «взрыв на бросок боевых
+        /// карт»). Огонь и Молния поджигают её и так; Струя мочит.
+        /// </summary>
+        static readonly string[] CombatCards = { "strike", "heavy_strike", "boomerang", "fan", "crows", "evil_eye", "rockfall" };
+        ExpeditionWorld hooked;
+
+        public override void OnSpawned(ExpeditionWorld world)
+        {
+            base.OnSpawned(world);
+            if (hooked) hooked.ImpactedBy -= CardHit;
+            hooked = world;
+            if (hooked) hooked.ImpactedBy += CardHit;
+        }
+
+        void OnDestroy()
+        {
+            if (hooked) hooked.ImpactedBy -= CardHit;
+        }
+
+        void CardHit(Hakaton.Decks.CardCopy copy, CardDefinition definition, Collider target, Vector3 point)
+        {
+            if (!definition || !target || target.GetComponentInParent<PowderBarrel>() != this) return;
+            if (System.Array.IndexOf(CombatCards, definition.id) >= 0) Light(fuseSeconds, point);
+        }
+
+        /// <summary>В неё попала пуля (пулемётный расчёт муравьёв): вспыхивает, как от огня. Мокрая шипит.</summary>
+        public bool Shot(Vector3 point) => Light(fuseSeconds, point);
+
         /// <summary>Подрыв соседней бочкой: фитиль короче обычного. Мокрую не берёт.</summary>
         public bool Detonate(float delay) => Light(delay, Centre);
 

@@ -178,6 +178,7 @@ namespace Hakaton.Expeditions
             var creature = collider.GetComponentInParent<WorldCreature>();
             if (creature) return creature.Alive;
             if (collider.GetComponentInParent<ChestMimic>() is ChestMimic mimic) return mimic.Alive || PropPhysics.IsLoose(collider.attachedRigidbody);
+            if (collider.GetComponentInParent<IDiggable>() is IDiggable earth) return !earth.Open;
             if (collider.attachedRigidbody) return PropPhysics.IsLoose(collider.attachedRigidbody);
             return PropPhysics.Fixed(collider);
         }
@@ -189,6 +190,7 @@ namespace Hakaton.Expeditions
             if (creature) return creature.Kicked(point, direction, creatureShove, lift);
             var mimic = collider.GetComponentInParent<ChestMimic>();
             if (mimic && mimic.Alive && mimic.Kicked(point, direction)) return true;
+            if (collider.GetComponentInParent<IDiggable>() is IDiggable earth) return !earth.Open && earth.Kicked(point, direction);
             var body = collider.attachedRigidbody;
             if (body) return PropPhysics.Nudge(body, point, (direction + Vector3.up * lift).normalized, propSpeed, propFling, lift, 4);
             return PropPhysics.HitFixed(collider, point, direction, propSpeed);

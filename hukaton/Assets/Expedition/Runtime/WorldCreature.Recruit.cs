@@ -38,6 +38,12 @@ namespace Hakaton.Expeditions
     /// </summary>
     public sealed partial class WorldCreature
     {
+        [Tooltip("A recruit of this kind, with no foe about, digs through loose earth near the player (a rubble plug, " +
+                 "IDiggable): goes to it and takes it apart blow by blow (the worker ant).")]
+        public bool digs;
+        float nextDig, nextDigLook;
+        IDiggable digging;
+
         /// <summary>Went over to the player's side (Вербовка) for this outing.</summary>
         public bool Recruited { get; private set; }
         /// <summary>A recruit that stays at its post instead of following the player.</summary>
@@ -122,7 +128,52 @@ namespace Hakaton.Expeditions
                 EndAttack();
                 Enter(CreatureState.Idle);
             }
+            if (!HoldsGround && digs && Dig(orders)) return;
             FollowPlayer(orders);
+        }
+
+        /// <summary>
+        /// A free digger takes on the nearest closed earth within reach of the player (8 m of them, on its floor): walks up
+        /// to it and digs a blow every 1.3 s. False when there is nothing to dig.
+        /// </summary>
+        bool Dig(RecruitOrders orders)
+        {
+            if (Time.time >= nextDigLook)
+            {
+                nextDigLook = Time.time + .5f;
+                digging = null;
+                float best = float.MaxValue;
+                foreach (var d in Diggables.All)
+                {
+                    if (d == null || d.Open) continue;
+                    var m = d.Middle;
+                    if (Flat(m - PlayerPosition).magnitude > 8 || Mathf.Abs(m.y - 1.2f - body.position.y) > orders.floorHeight) continue;
+                    float dist = (m - body.position).sqrMagnitude;
+                    if (dist < best) { best = dist; digging = d; }
+                }
+            }
+            if (digging == null || digging.Open) return false;
+            home = body.position;
+            var spot = digging.DigSpot(body.position);
+            if (Flat(body.position - spot).magnitude > .9f)
+            {
+                if (State != CreatureState.Wander) Enter(CreatureState.Wander);
+                Go(spot, Mathf.Max(wanderSpeed * 1.8f, speed * .7f));
+                return true;
+            }
+            if (State != CreatureState.Idle) Enter(CreatureState.Idle);
+            Halt();
+            var toward = Flat(digging.Middle - body.position);
+            Face(toward);
+            if (Time.time >= nextDig)
+            {
+                nextDig = Time.time + 1.3f;
+                // A peck of the pick: a small lunge at the heap.
+                if (body && !body.isKinematic && toward.sqrMagnitude > .01f) body.AddForce(toward.normalized * 2.2f, ForceMode.VelocityChange);
+                Voice(VoiceKind.Attack, strikeCue, body.position);
+                digging.Dug(this);
+            }
+            return true;
         }
 
         void FollowPlayer(RecruitOrders orders)

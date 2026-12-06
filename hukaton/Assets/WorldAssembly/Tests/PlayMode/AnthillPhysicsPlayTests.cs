@@ -15,9 +15,9 @@ using UnityEngine.TestTools;
 namespace Hakaton.WorldAssembly.Tests
 {
     /// <summary>
-    /// The anthill's physics (Kayosac, 2026-12-06): powder barrels stand where they have a use (by the machine-gun nest,
-    /// by every rubble plug) and their blast takes a plug; mushrooms break like pumpkins, from a kick's blow, and a broken
-    /// one frees the enemies' way.
+    /// The anthill's physics (Kayosac, 2026-12-06): powder barrels (never in the entrance chamber) go off from the
+    /// machine-gun crew's bullets and take a rubble plug; a plug sinks under ten kicks or three to five blows of a recruited
+    /// worker; mushrooms break like pumpkins, from a kick's blow, and a broken one frees the enemies' way.
     /// </summary>
     public sealed class AnthillPhysicsPlayTests
     {
@@ -55,7 +55,7 @@ namespace Hakaton.WorldAssembly.Tests
         }
 
         [UnityTest]
-        public IEnumerator BarrelsStandWhereTheyServeAndABlastTakesARubblePlug()
+        public IEnumerator BarrelsKeepTheirRulesAndTheHeapGoesByBlastKickOrDigging()
         {
             var site = streamer.Dungeons;
             Invulnerable(true);
@@ -63,37 +63,48 @@ namespace Hakaton.WorldAssembly.Tests
             var dungeon = site.Current;
             var barrels = site.Barrels();
             Debug.Log($"[Anthill] barrels: {barrels.Length} at {string.Join(", ", barrels.Select(b => b.transform.position))}");
-            var nest = dungeon.Markers.FirstOrDefault(m => m.name == "Spawn MachineGun").at;
-            Assert.That(nest, Is.Not.Null, "the small anthill has its machine-gun nest");
-            Assert.That(barrels.Any(b => Vector3.Distance(b.transform.position, nest.position) < 3.5f), Is.True, "a barrel by the nest");
-            var entrance = dungeon.Plan.Entrance;
             foreach (var b in barrels)
-                Assert.That(Within(dungeon, entrance, b.transform.position), Is.False, "none in the entrance chamber");
-
-            // A plug: the anthill's own, or one laid here beside a barrel.
-            var plug = site.StashLocks.OfType<RubblePlug>().FirstOrDefault();
-            PowderBarrel barrel;
-            if (plug)
+                Assert.That(Within(dungeon, dungeon.Plan.Entrance, b.transform.position), Is.False, "none in the entrance chamber");
+            var prefab = dungeon.kit.stashLocks.First(p => p && p.GetComponent<RubblePlug>());
+            var marks = dungeon.Markers.Where(m => m.at && m.name.StartsWith("Spawn")).Select(m => m.at).ToArray();
+            RubblePlug Plug(Transform at)
             {
-                var middle = plug.transform.position + Vector3.up * 1.2f;
-                barrel = barrels.OrderBy(b => (b.Centre - middle).sqrMagnitude).First();
-                Assert.That(Vector3.Distance(barrel.Centre, middle), Is.LessThan(barrel.Numbers.radius + plug.blastSlack), "a barrel stands by every plug");
-            }
-            else
-            {
-                barrel = barrels.First();
-                var prefab = dungeon.kit.stashLocks.First(p => p && p.GetComponent<RubblePlug>());
-                plug = Object.Instantiate(prefab, barrel.transform.position + Vector3.forward * 2.5f, Quaternion.identity, dungeon.transform).GetComponent<RubblePlug>();
+                var plug = Object.Instantiate(prefab, at.position, at.rotation, dungeon.transform).GetComponent<RubblePlug>();
                 plug.Init(world, dungeon.kit.debris, dungeon.kit.collapseDust, dungeon.kit.collapseCrash);
-                Debug.Log("[Anthill] no plug in this anthill: one laid beside a barrel");
+                return plug;
             }
-            Assert.That(plug.Cleared, Is.False);
             world.motor.Teleport(dungeon.Passage.position + Vector3.up * .1f, Quaternion.identity);
-            yield return null;
-            Assert.That(barrel.Ignite(IgnitionSource.Fire, barrel.Centre), Is.True, "fire lights it");
+
+            // A barrel set off by the machine-gun crew's bullet takes the heap beside it.
+            var blasted = Plug(marks[0]);
+            var barrel = world.SpawnForOuting(dungeon.kit.powderBarrel, blasted.transform.position - blasted.transform.forward * 2.6f + Vector3.up * .3f, Quaternion.identity, dungeon.transform).GetComponent<PowderBarrel>();
+            yield return new WaitForSeconds(.3f);
+            Assert.That(barrel.Shot(barrel.Centre), Is.True, "a bullet lights it");
             yield return new WaitForSeconds(1f);
             Assert.That(barrel == null, Is.True, "it went off");
-            Assert.That(plug.Cleared, Is.True, "the blast took the plug");
+            Assert.That(blasted.Cleared, Is.True, "the blast took the heap");
+
+            // Ten kicks: it sinks with every one, the tenth opens it.
+            var kicked = Plug(marks[1 % marks.Length]);
+            var heap = kicked.intact.transform;
+            float height = heap.localScale.y;
+            for (int k = 1; k < kicked.kicks; k++)
+            {
+                Assert.That(kicked.Kicked(kicked.Middle, kicked.transform.forward), Is.True);
+                Assert.That(heap.localScale.y, Is.LessThan(height), $"kick {k}: lower");
+                height = heap.localScale.y;
+            }
+            Assert.That(kicked.Cleared, Is.False, "nine kicks are not enough");
+            Assert.That(kicked.Kicked(kicked.Middle, kicked.transform.forward), Is.True);
+            Assert.That(kicked.Cleared, Is.True, "the tenth opens it");
+
+            // A recruited worker's pick: three to five blows.
+            var dug = Plug(marks[2 % marks.Length]);
+            var worker = site.Creatures.First(c => c && c.name == "AntWorker");
+            Assert.That(worker.digs, Is.True, "the worker ant digs");
+            int blows = 0;
+            while (!dug.Cleared && blows < 10) { dug.Dug(worker); blows++; }
+            Assert.That(blows, Is.InRange(3, 5), "three to five blows");
         }
 
         [UnityTest]

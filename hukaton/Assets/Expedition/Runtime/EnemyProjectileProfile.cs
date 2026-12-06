@@ -74,6 +74,8 @@ namespace Hakaton.Expeditions
         [Header("Cards")]
         [Tooltip("A thrown card that touches it knocks it out of the air; the card flies on.")]
         public bool cardsShootDown = true;
+        [Tooltip("Hitting a powder barrel sets it off (the machine-gun crew's bullets).")]
+        public bool detonatesPowder;
 
         [Header("Presentation")]
         public VfxBurst muzzleFlash;

@@ -483,17 +483,21 @@ namespace Hakaton.WorldAssembly.Unity
 
         /// <summary>
         /// Powder barrels (<see cref="DungeonKit.powderBarrel"/>, Kayosac, 2026-12-06: «раскиданные тнт бочки… помогут
-        /// подрывать завалы и будут добавлять риска… осмысленно»), each where it has a use and a risk:
+        /// подрывать завалы и будут добавлять риска… осмысленно», then «не у каждого завала, время от времени»), now and
+        /// then, each where it has a use and a risk:
         /// <list type="bullet">
-        /// <item>in the chamber beside every rubble plug, a step aside from the stash's mouth: its blast takes the plug
-        /// (<see cref="RubblePlug"/>), and whoever lit it from too near;</item>
-        /// <item>by the machine-gun nest: the crew behind its cover can be blown out, and a burning ant may set it off;</item>
-        /// <item>two in the Queen's chamber, either side of her: a blast for her, or for the player fighting there.</item>
+        /// <item>by a rubble plug (one in three), a step aside from the stash's mouth: its blast takes the plug
+        /// (<see cref="RubblePlug"/>), and whoever set it off from too near;</item>
+        /// <item>by the machine-gun nest (one in two): the crew behind its cover can be blown out, but its own bullets set it
+        /// off too (<see cref="PowderBarrel.Shot"/>), so hiding behind it is no cover;</item>
+        /// <item>beside the Queen (each side one in three): a blast for her, or for the player fighting there.</item>
         /// </list>
-        /// Never in the entrance chamber, within 3.5 m of a chest or of the ways in and out, nor on top of anything. They go
-        /// off from fire only, as the card's do (Fire, lightning, a burning creature close by, another barrel), and roll when
-        /// kicked or pushed.
+        /// Never in the entrance chamber, within 3.5 m of a chest or of the ways in and out, nor on top of anything. Fire sets
+        /// them off as the card's do (Fire, lightning, a burning creature close by, another barrel), and so do a combat card
+        /// thrown into one and the machine-gun crew's bullets; kicked or pushed, they roll.
         /// </summary>
+        const float BarrelByPlug = .33f, BarrelByNest = .5f, BarrelByQueen = .33f;
+
         void Barrels(DungeonBuilder dungeon, System.Random random)
         {
             var kit = dungeon.kit;
@@ -547,6 +551,7 @@ namespace Hakaton.WorldAssembly.Unity
                 var t = plug.transform;
                 var mouth = t.position - t.forward * 1.4f;
                 float side = random.NextDouble() < .5 ? 1 : -1;
+                if (random.NextDouble() >= BarrelByPlug) continue;
                 if (!Put(mouth - t.forward * 1.6f + t.right * 1.3f * side, -t.forward))
                     Put(mouth - t.forward * 1.6f - t.right * 1.3f * side, -t.forward);
             }
@@ -556,12 +561,12 @@ namespace Hakaton.WorldAssembly.Unity
                 if (name == "Spawn MachineGun")
                 {
                     float side = random.NextDouble() < .5 ? 1 : -1;
-                    Put(at.position + at.right * 1.8f * side, at.forward);
+                    if (random.NextDouble() < BarrelByNest) Put(at.position + at.right * 1.8f * side, at.forward);
                 }
                 else if (name == "Spawn Boss")
                 {
-                    Put(at.position + at.right * 4.5f, at.forward);
-                    Put(at.position - at.right * 4.5f, at.forward);
+                    if (random.NextDouble() < BarrelByQueen) Put(at.position + at.right * 4.5f, at.forward);
+                    if (random.NextDouble() < BarrelByQueen) Put(at.position - at.right * 4.5f, at.forward);
                 }
             }
         }

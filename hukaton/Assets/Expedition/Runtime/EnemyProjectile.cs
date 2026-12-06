@@ -243,6 +243,7 @@ namespace Hakaton.Expeditions
         void Impact(Vector3 point, Vector3 normal, Collider collider, ICombatant victim)
         {
             Vector3 flight = velocity.sqrMagnitude > 1e-4f ? velocity.normalized : -normal;
+            if (profile.detonatesPowder && collider && collider.GetComponentInParent<Cards.PowderBarrel>() is Cards.PowderBarrel barrel) barrel.Shot(point);
             if (victim != null) Hit(victim, point, flight);
             else if (collider && Combat.Of(collider) == null && PropPhysics.Ready(collider.attachedRigidbody))
                 CardPhysics.Push(collider.attachedRigidbody, flight * profile.knockback);

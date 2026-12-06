@@ -121,8 +121,8 @@ namespace Hakaton.Dungeons.Unity
         [Tooltip("Props that break like the surface's pumpkins, pots and crates (a kick, a striking card, a blast, a charging " +
                  "ant): every prop whose name starts with «prop» (only its child «part», if given) takes the kind (a BreakableKind).")]
         public List<PropBreak> breakables = new List<PropBreak>();
-        [Tooltip("A powder barrel (the «Пороховая бочка» card's own prefab, level I numbers): one stands by every rubble plug, " +
-                 "one by the machine-gun nest, two in the Queen's chamber.")]
+        [Tooltip("A powder barrel (the «Пороховая бочка» card's own prefab, level I numbers): now and then by a rubble plug, " +
+                 "by the machine-gun nest, beside the Queen (DungeonSite.Barrels).")]
         public GameObject powderBarrel;
 
         [System.Serializable]
@@ -171,7 +171,7 @@ namespace Hakaton.Dungeons.Unity
 
         [Header("Planner")]
         [Tooltip("Of the deep anthills (every one once the story's anthill is done), the share that goes three levels down; the rest go two. Both have the Queen at the bottom.")]
-        [Range(0, 1)] public float threeLevelChance = 1f;
+        [Range(0, 1)] public float threeLevelChance = .5f;
         [Range(0, 1)] public float smallBranchChance = .5f;
         [Min(1)] public int corridorMin = 2;
         [Min(1)] public int corridorMax = 6;
