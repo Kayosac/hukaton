@@ -115,6 +115,7 @@ namespace Hakaton.Dungeons.Unity
             foreach (var room in Plan.Rooms) PlaceChamber(room);
             FindMarkers();
             DressCorridors(dice);
+            SettleChamberProps();
             // The world's light probes (baked outdoors, green and blue) must not light the dungeon: it takes the ambient
             // light the dungeon sets underground (DungeonKit.ambient) and its own lamps only.
             foreach (var r in Built.GetComponentsInChildren<Renderer>(true))
@@ -247,6 +248,7 @@ namespace Hakaton.Dungeons.Unity
                     var d = dice.Pick(walls);
                     float y = info.Kind == CellKind.Ramp ? Plan.EdgeFloor(c, d) : info.Floor;
                     var lamp = Put(kit.corridorLight, c, DungeonGeometry.Offset(d) * (S / 2 - .55f), DungeonGeometry.Yaw(d.Opposite()), y);
+                    OnWall(lamp);
                     if (lamp && kit.corridorLightIntensity > 0)
                     {
                         var l = new GameObject("Corridor Light").AddComponent<Light>();
@@ -263,7 +265,7 @@ namespace Hakaton.Dungeons.Unity
                         if (w.prefab && dice.Chance(w.chance))
                         {
                             float sc = w.scaleRange == Vector2.zero ? 1 : Mathf.Lerp(w.scaleRange.x, w.scaleRange.y, (float)dice.Unit());
-                            Put(w.prefab, c, DungeonGeometry.Offset(d) * (S / 2 - .55f), DungeonGeometry.Yaw(d.Opposite()) + ((float)dice.Unit() - .5f) * w.yawJitter, info.Floor, sc);
+                            OnWall(Put(w.prefab, c, DungeonGeometry.Offset(d) * (S / 2 - .55f), DungeonGeometry.Yaw(d.Opposite()) + ((float)dice.Unit() - .5f) * w.yawJitter, info.Floor, sc));
                             break;
                         }
                 foreach (var f in kit.corridorFloorDressing)
@@ -278,8 +280,93 @@ namespace Hakaton.Dungeons.Unity
                     }
                 foreach (var f in kit.ceilingDressing)
                     if (f.prefab && dice.Chance(f.chance))
-                        Put(f.prefab, c, new Vector3(((float)dice.Unit() - .5f) * 1.5f, 0, ((float)dice.Unit() - .5f) * 1.5f), (float)dice.Unit() * 360f, info.Floor + RowHeight - .2f);
+                    {
+                        var hung = Put(f.prefab, c, new Vector3(((float)dice.Unit() - .5f) * 1.5f, 0, ((float)dice.Unit() - .5f) * 1.5f), (float)dice.Unit() * 360f, info.Floor + RowHeight - .2f);
+                        if (!OnCeiling(hung, info.Floor)) Kill(hung);
+                    }
             }
+        }
+
+        /// <summary>How deep a hung prop is let into the earth, m (the shell is uneven: a hair less shows air).</summary>
+        const float Embed = .06f;
+        /// <summary>Chamber props that hang on a wall (their back to it) or from the ceiling: settled on the real shell.</summary>
+        static readonly string[] WallHung = { "AN39_WallFungi", "AN12_WallRoot", "AN35_ResinPatch", "FA_PR03_LanternBracket" };
+        static readonly string[] CeilingHung = { "AN30_Chain" };
+
+        void SettleChamberProps()
+        {
+            foreach (var kv in Chambers)
+            {
+                var props = kv.Value ? kv.Value.transform.Find("Props") : null;
+                if (!props) continue;
+                float floor = Plan.Rooms[kv.Key].Floor;
+                foreach (Transform p in props)
+                {
+                    if (System.Array.Exists(WallHung, n => p.name.StartsWith(n))) OnWall(p.gameObject);
+                    else if (System.Array.Exists(CeilingHung, n => p.name.StartsWith(n))) OnCeiling(p.gameObject, floor);
+                }
+            }
+        }
+
+        /// <summary>The prop's renderers' bounds (meshes are not readable in a build), or false when it has none.</summary>
+        static bool Bounds(GameObject prop, out Bounds bounds)
+        {
+            bounds = default;
+            bool any = false;
+            foreach (var r in prop.GetComponentsInChildren<Renderer>())
+            {
+                if (r is ParticleSystemRenderer) continue;
+                if (!any) bounds = r.bounds; else bounds.Encapsulate(r.bounds);
+                any = true;
+            }
+            return any;
+        }
+
+        /// <summary>
+        /// Moves a wall prop (its back, -Z, to the wall) back or forth till its back sits on the earth shell itself
+        /// (Kayosac: wall fungi hung in the air; the shell bulges and recedes, it is no flat wall at the cell's edge): a
+        /// ray from 2 m before it, at its middle height, straight back.
+        /// </summary>
+        void OnWall(GameObject prop)
+        {
+            if (!prop || !Bounds(prop, out var b)) return;
+            Physics.SyncTransforms();
+            var t = prop.transform;
+            var outward = -t.forward;
+            outward.y = 0;
+            if (outward.sqrMagnitude < .01f) return;
+            outward.Normalize();
+            var from = new Vector3(t.position.x, b.center.y, t.position.z) - outward * 2f;
+            float wall = Nearest(from, outward, 6, t);
+            if (wall == float.MaxValue) return;
+            float back = Vector3.Dot(b.center - from, outward) + Vector3.Dot(b.extents, new Vector3(Mathf.Abs(outward.x), Mathf.Abs(outward.y), Mathf.Abs(outward.z)));
+            t.position += outward * (wall + Embed - back);
+        }
+
+        /// <summary>
+        /// Lifts or lowers a hanging prop till its top sits in the ceiling right above it (Kayosac: a chain hung in the
+        /// air); a ray up from 1.5 m over <paramref name="floor"/> (the dungeon's own height). False when there is no
+        /// ceiling within reach.
+        /// </summary>
+        bool OnCeiling(GameObject prop, float floor)
+        {
+            if (!prop || !Bounds(prop, out var b)) return false;
+            Physics.SyncTransforms();
+            var t = prop.transform;
+            var from = new Vector3(b.center.x, Built.TransformPoint(new Vector3(0, floor + 1.5f, 0)).y, b.center.z);
+            float up = Nearest(from, Vector3.up, RowHeight * 3, t);
+            if (up == float.MaxValue) return false;
+            t.position += Vector3.up * (from.y + up + Embed - b.max.y);
+            return true;
+        }
+
+        /// <summary>The nearest of the shell along the ray (not the prop itself, nor anything alive), or float.MaxValue.</summary>
+        static float Nearest(Vector3 from, Vector3 dir, float reach, Transform self)
+        {
+            float best = float.MaxValue;
+            foreach (var hit in Physics.RaycastAll(from, dir, reach, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(self) && !hit.collider.attachedRigidbody) best = Mathf.Min(best, hit.distance);
+            return best;
         }
 
         void FindMarkers()

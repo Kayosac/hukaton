@@ -86,6 +86,13 @@ Shader "Hakaton/Passage Murk"
                 // The surface's own depth, plus the air in between: how much of the deep part the eye looks through.
                 float surface = Depth(p.z);
                 float air = saturate((Depth(p.z) - Depth(max(c.z, 0))) ) * _Haze;
+                // Only what is seen through the passage's mouth (the z = 0 plane) or from inside it. The box is bigger
+                // than the hill round the passage: seen from outside, the hill's back slope and the ground behind it
+                // lie in the box too, and were blackened in a box's shape (Kayosac: «торчащие черные грани куба»).
+                float camIn = step(abs(c.x), _Box.x + 0.6) * step(c.y, _Box.y + 0.6) * step(-1.0, c.y) * step(-0.6, c.z) * step(c.z, _Box.z + 0.8);
+                float3 q = c + (p - c) * saturate(-c.z / max(p.z - c.z, 1e-4));
+                float through = step(c.z, 0.0) * step(0.0, p.z) * step(abs(q.x), _Box.x + 0.6) * step(q.y, _Box.y + 0.6) * step(-1.0, q.y);
+                inside *= max(camIn, through);
                 float k = saturate((surface + air) * _Strength) * inside;
                 if (_Additive > 0.5) return half4(_Colour.rgb * k, 1);
                 return half4(_Colour.rgb, k);
