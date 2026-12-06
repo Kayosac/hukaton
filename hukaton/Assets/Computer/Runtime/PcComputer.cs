@@ -92,6 +92,10 @@ namespace Hakaton.Computer
         public StaminaUpgrade Stamina { get; set; }
         /// <summary>«Сердца»: the player's outing hearts, handed over by the game loop like <see cref="Stamina"/>.</summary>
         public HeartsUpgrade Hearts { get; set; }
+        /// <summary>«Перезарядка пинка»: the kick's cooldown on outings, handed over by the game.</summary>
+        public KickUpgrade Kick { get; set; }
+        /// <summary>«Урон пинка»: ×2…×4 the kick's damage, handed over by the game.</summary>
+        public KickDamageUpgrade KickDamage { get; set; }
         /// <summary>
         /// The special items (the phone's «Батарея телефона»), handed over by the game like <see cref="Shop"/> (not
         /// serialized); the battery track shows once the phone is bought.

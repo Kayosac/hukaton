@@ -54,13 +54,16 @@ namespace Hakaton.Computer
         /// then the bulk buyer's chance — only once the player has met him (a surprise until then).
         /// </summary>
         public static IReadOnlyList<PcUpgradeTrack> For(DeckWorkshop model, TradingSession shop = null, StaminaUpgrade stamina = null,
-            SpecialItemsHost items = null, HeartsUpgrade hearts = null)
+            SpecialItemsHost items = null, HeartsUpgrade hearts = null, KickUpgrade kick = null,
+            KickDamageUpgrade kickDamage = null)
         {
             var tracks = new List<PcUpgradeTrack> { new HandTrack(model) };
             if (model.DeckTrackVisible) tracks.Add(new DeckTrack(model));
             if (shop != null && shop.ShiftSteps > 0) tracks.Add(new ShiftTrack(shop));
             if (stamina != null && stamina.Steps > 0) tracks.Add(new StaminaTrack(model, stamina));
             if (hearts != null && hearts.Steps > 0) tracks.Add(new HeartsTrack(model, hearts));
+            if (kick != null && kick.Steps > 0) tracks.Add(new KickTrack(model, kick));
+            if (kickDamage != null && kickDamage.Steps > 0) tracks.Add(new KickDamageTrack(model, kickDamage));
             if (items && items.phone && items.phone.BatterySteps > 0 && items.Inventory.Owns(PhoneBatteryTrack.PhoneId))
                 tracks.Add(new PhoneBatteryTrack(model, items));
             if (shop != null && shop.BulkBuyerMet && shop.BulkBuyerSteps > 0) tracks.Add(new BulkBuyerTrack(shop));
@@ -156,6 +159,57 @@ namespace Hakaton.Computer
                 return null;
             }
             public override string Bought => $"На вылазке теперь {Hearts(hearts.Hearts)}.";
+        }
+
+        /// <summary>«Пинок»: the kick's cooldown on outings (<see cref="KickUpgrade"/>).</summary>
+        sealed class KickTrack : PcUpgradeTrack
+        {
+            readonly DeckWorkshop model;
+            readonly KickUpgrade kick;
+            public KickTrack(DeckWorkshop model, KickUpgrade kick) { this.model = model; this.kick = kick; }
+            public override string Title => "Перезарядка пинка";
+            public override int Step => kick.Level;
+            public override int Steps => kick.Steps;
+            public override string Values => Maxed ? Tenths(kick.Cooldown) + " с" : Tenths(kick.Cooldown) + Arrow + Tenths(kick.NextCooldown) + " с";
+            public override int Price => kick.Price;
+            public override string Buy()
+            {
+                if (model.IsAway) return "Сначала вернитесь в лавку.";
+                if (kick.Maxed) return "Пинок уже быстрее некуда.";
+                if (!model.Wallet.TrySpend(kick.Price)) return "Не хватает монет.";
+                kick.Raise();
+                return null;
+            }
+            public override string Bought => $"Пинок перезаряжается за {Tenths(kick.Cooldown)} с.";
+        }
+
+        /// <summary>«Урон пинка»: ×2, ×3, ×4 the kick's damage (<see cref="KickDamageUpgrade"/>).</summary>
+        sealed class KickDamageTrack : PcUpgradeTrack
+        {
+            readonly DeckWorkshop model;
+            readonly KickDamageUpgrade damage;
+            public KickDamageTrack(DeckWorkshop model, KickDamageUpgrade damage) { this.model = model; this.damage = damage; }
+            public override string Title => "Урон пинка";
+            public override int Step => damage.Level;
+            public override int Steps => damage.Steps;
+            public override string Values => Maxed ? "×" + damage.Multiplier : "×" + damage.Multiplier + Arrow + "×" + damage.NextMultiplier;
+            public override int Price => damage.Price;
+            public override string Buy()
+            {
+                if (model.IsAway) return "Сначала вернитесь в лавку.";
+                if (damage.Maxed) return "Пинок уже бьёт в полную силу.";
+                if (!model.Wallet.TrySpend(damage.Price)) return "Не хватает монет.";
+                damage.Raise();
+                return null;
+            }
+            public override string Bought => $"Пинок теперь бьёт ×{damage.Multiplier}.";
+        }
+
+        /// <summary>"1,6" (a comma in Russian, a point otherwise), "2": seconds to a tenth.</summary>
+        public static string Tenths(float seconds)
+        {
+            string text = (Math.Round(seconds * 10) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            return Hakaton.Localization.Loc.IsRussian ? text.Replace('.', ',') : text;
         }
 
         /// <summary>"5 сердец", "1 сердце", "3 сердца".</summary>

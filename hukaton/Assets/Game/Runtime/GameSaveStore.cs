@@ -76,6 +76,10 @@ namespace Hakaton.Game
         public int StaminaLevel => player != null ? player.staminaLevel : 0;
         /// <summary>«Сердца» steps bought on the PC (0 when the save predates them).</summary>
         public int HeartsLevel => player != null ? player.heartsLevel : 0;
+        /// <summary>«Перезарядка пинка» steps bought on the PC (0 when the save predates them).</summary>
+        public int KickLevel => player != null ? player.kickLevel : 0;
+        /// <summary>«Урон пинка» steps bought on the PC (0 when the save predates them).</summary>
+        public int KickDamageLevel => player != null ? player.kickDamageLevel : 0;
     }
 
     [Serializable]
@@ -85,6 +89,10 @@ namespace Hakaton.Game
         public int staminaLevel;
         /// <summary>«Сердца» steps bought on the PC: each adds one whole heart to every outing.</summary>
         public int heartsLevel;
+        /// <summary>«Перезарядка пинка» steps bought on the PC: each shortens the kick's cooldown.</summary>
+        public int kickLevel;
+        /// <summary>«Урон пинка» steps bought on the PC: ×2, ×3, ×4 the kick's damage.</summary>
+        public int kickDamageLevel;
     }
 
     /// <summary>One safe-shop snapshot for the entire economy; physical outings are not resumed halfway.</summary>

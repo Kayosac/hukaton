@@ -899,7 +899,7 @@ namespace Hakaton.Expeditions
             float stun = KickRules.StaggerSeconds(maximumHealth, kick);
             // Off its feet first, so its legs do not cancel the shove.
             if (stun > 0) Stagger(stun, point);
-            Damage(KickRules.Damage, shove, point, 0, DamageKind.Hit);
+            Damage(KickRules.Hit, shove, point, 0, DamageKind.Hit);
             return true;
         }
 

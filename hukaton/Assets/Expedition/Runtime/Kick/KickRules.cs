@@ -20,6 +20,19 @@ namespace Hakaton.Expeditions
         /// <summary>Health a kick takes off a creature (the ice shell doubles it as for any physical hit).</summary>
         public const int Damage = 1;
 
+        /// <summary>
+        /// «Урон пинка» bought on the PC (×2, ×3, ×4; set by the game). It scales only the damage a kick deals to a creature
+        /// or an awake mimic: digging rubble counts kicks, barrels and props are pushed, the shut mimic only wakes.
+        /// </summary>
+        public static int DamageMultiplier { get => multiplier; set => multiplier = System.Math.Max(1, value); }
+        static int multiplier = 1;
+
+        /// <summary>The damage a kick deals now: <see cref="Damage"/> times <see cref="DamageMultiplier"/>.</summary>
+        public static int Hit => Damage * multiplier;
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => multiplier = 1;
+
         /// <summary>Stun by the creature's toughness: up to 5 HP — 0.6 s, 6–13 HP — 0.3 s, from 14 HP — none.</summary>
         public static float StaggerSeconds(int maximumHealth, KickResponse response)
         {

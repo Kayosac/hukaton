@@ -194,6 +194,45 @@ namespace Hakaton.Computer.Tests
             Assert.That((wallet.Balance, changes), Is.EqualTo((500, 5)));
         }
 
+        /// <summary>«Перезарядка пинка»: four steps, 150…1200 coins, take the kick's 2 s down to 0.8 s; after «Сердца».</summary>
+        [Test]
+        public void KickCooldownIsTheLastPlayerRowAndSpendsTheSharedWallet()
+        {
+            var wallet = new Hakaton.Economy.CoinWallet(5000);
+            var w = new DeckWorkshop(new DeckRules(), new[] { new CardSpec("fire", "Огонь", 100) }, 1, wallet);
+            var hearts = new Hakaton.Character.HeartsUpgrade(6, new[] { 250 });
+            var kick = new Hakaton.Character.KickUpgrade(2);
+            var tracks = PcUpgradeTrack.For(w, null, null, null, hearts, kick);
+            Assert.That(tracks.Select(t => t.Title), Is.EqualTo(new[] { "Размер руки", "Сердца", "Перезарядка пинка" }));
+            var row = tracks[2];
+            string T(float s) => PcUpgradeTrack.Tenths(s);
+            Assert.That((row.Step, row.Steps, row.Price, row.Values), Is.EqualTo((0, 4, 150, "2 » " + T(1.6f) + " с")));
+            Assert.That(row.Buy(), Is.Null);
+            Assert.That((row.Step, row.Price, kick.Cooldown, wallet.Balance), Is.EqualTo((1, 400, 1.6f, 4850)));
+            Assert.That(row.Bought, Is.EqualTo("Пинок перезаряжается за " + T(1.6f) + " с."));
+            for (int i = 0; i < 3; i++) Assert.That(row.Buy(), Is.Null);
+            Assert.That((row.Maxed, row.Values, wallet.Balance), Is.EqualTo((true, T(.8f) + " с", 5000 - 2500)));
+            Assert.That(row.Buy(), Is.Not.Null, "Nothing left to buy.");
+        }
+
+        /// <summary>«Урон пинка» after «Перезарядка пинка»: ×1 » ×2 … ×4 for 500, 1100, 2000.</summary>
+        [Test]
+        public void KickDamageGoesAfterTheCooldownAndSpendsTheSharedWallet()
+        {
+            var wallet = new Hakaton.Economy.CoinWallet(5000);
+            var w = new DeckWorkshop(new DeckRules(), new[] { new CardSpec("fire", "Огонь", 100) }, 1, wallet);
+            var damage = new Hakaton.Character.KickDamageUpgrade();
+            var tracks = PcUpgradeTrack.For(w, null, null, null, null, new Hakaton.Character.KickUpgrade(2), damage);
+            Assert.That(tracks.Select(t => t.Title), Is.EqualTo(new[] { "Размер руки", "Перезарядка пинка", "Урон пинка" }));
+            var row = tracks[2];
+            Assert.That((row.Step, row.Steps, row.Price, row.Values), Is.EqualTo((0, 3, 500, "×1 » ×2")));
+            Assert.That(row.Buy(), Is.Null);
+            Assert.That((row.Price, row.Bought, damage.Multiplier, wallet.Balance), Is.EqualTo((1100, "Пинок теперь бьёт ×2.", 2, 4500)));
+            Assert.That(row.Buy(), Is.Null);
+            Assert.That(row.Buy(), Is.Null);
+            Assert.That((row.Maxed, row.Values, wallet.Balance), Is.EqualTo((true, "×4", 5000 - 3600)));
+        }
+
         [Test]
         public void StaminaIsNotBoughtWithoutCoinsOrAwayFromTheShop()
         {

@@ -8,6 +8,19 @@ namespace Hakaton.Expeditions.Tests
         [Test]
         public void KickTakesOnePointLikeAnyPhysicalHit() => Assert.AreEqual(1, KickRules.Damage);
 
+        [Test]
+        public void TheBoughtMultiplierScalesTheHitAndNeverGoesBelowOne()
+        {
+            try
+            {
+                KickRules.DamageMultiplier = 3;
+                Assert.AreEqual(3, KickRules.Hit);
+                KickRules.DamageMultiplier = 0;
+                Assert.AreEqual(1, KickRules.Hit);
+            }
+            finally { KickRules.DamageMultiplier = 1; }
+        }
+
         [TestCase(1, .6f), TestCase(5, .6f), TestCase(6, .3f), TestCase(13, .3f), TestCase(14, 0f), TestCase(20, 0f)]
         public void OnlySmallCreaturesAreStunned(int health, float seconds) =>
             Assert.AreEqual(seconds, KickRules.StaggerSeconds(health, KickResponse.Normal), 1e-5);

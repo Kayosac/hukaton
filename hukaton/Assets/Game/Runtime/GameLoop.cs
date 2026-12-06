@@ -404,6 +404,10 @@ namespace Hakaton.Game
             if (services.computer && player.stamina) services.computer.Stamina = player.stamina.Upgrade;
             // «Сердца» on the PC: the outing hearts of the player's vitals.
             if (services.computer && expedition.vitals) services.computer.Hearts = expedition.vitals.Upgrade;
+            // «Перезарядка пинка» on the PC: steps shorten the kick's cooldown on outings.
+            if (services.computer && KickUpgrade != null) services.computer.Kick = KickUpgrade;
+            // «Урон пинка» on the PC: ×2, ×3, ×4 the kick's damage to creatures.
+            if (services.computer) services.computer.KickDamage = KickDamage;
             // «Закрой окно» on the PC: never during the shop tutorial or in the cave, and not before the god has been met
             // (balance stage 10); its counters are saved.
             if (Popups)
@@ -470,6 +474,8 @@ namespace Hakaton.Game
             tutorial.Changed += MarkDirty;
             if (player.stamina) player.stamina.Upgrade.Changed += MarkDirty;
             if (expedition.vitals) expedition.vitals.Upgrade.Changed += MarkDirty;
+            if (KickUpgrade != null) KickUpgrade.Changed += MarkDirty;
+            KickDamage.Changed += MarkDirty;
             if (lecture) lecture.Finished += OnLectureFinished;
             if (guides)
             {
@@ -551,6 +557,8 @@ namespace Hakaton.Game
             if (tutorial) tutorial.Changed -= MarkDirty;
             if (player && player.stamina) player.stamina.Upgrade.Changed -= MarkDirty;
             if (expedition && expedition.vitals) expedition.vitals.Upgrade.Changed -= MarkDirty;
+            if (kickUpgrade != null) kickUpgrade.Changed -= MarkDirty;
+            if (kickDamage != null) kickDamage.Changed -= MarkDirty;
             if (specialItems) specialItems.Inventory.Changed -= MarkDirty;
             if (hapay) { hapay.Market.Changed -= MarkDirty; hapay.Sold -= NoteHapaySale; }
             if (lecture) lecture.Finished -= OnLectureFinished;
@@ -571,6 +579,37 @@ namespace Hakaton.Game
         void OnApplicationPause(bool paused) { if (paused) SaveNow(); }
         void OnDisable() { if (Ready && !quitting) SaveNow(); }
         void MarkDirty() { if (!restoring) dirty = true; }
+
+        /// <summary>
+        /// «Перезарядка пинка» bought on the PC (<see cref="Hakaton.Character.KickUpgrade"/>), from the kick prefab's own
+        /// cooldown; every change sets the kick's cooldown. Null when the scene has no kick.
+        /// </summary>
+        public Hakaton.Character.KickUpgrade KickUpgrade
+        {
+            get
+            {
+                if (kickUpgrade != null || !expedition || !expedition.kick) return kickUpgrade;
+                var kick = expedition.kick;
+                kickUpgrade = new Hakaton.Character.KickUpgrade(Mathf.Max(.1f, kick.cooldown));
+                kickUpgrade.Changed += () => { if (kick) kick.cooldown = kickUpgrade.Cooldown; };
+                return kickUpgrade;
+            }
+        }
+        Hakaton.Character.KickUpgrade kickUpgrade;
+
+        /// <summary>«Урон пинка» bought on the PC; every change sets the kick's damage multiplier (KickRules).</summary>
+        public Hakaton.Character.KickDamageUpgrade KickDamage
+        {
+            get
+            {
+                if (kickDamage != null) return kickDamage;
+                kickDamage = new Hakaton.Character.KickDamageUpgrade();
+                kickDamage.Changed += () => Hakaton.Expeditions.KickRules.DamageMultiplier = kickDamage.Multiplier;
+                Hakaton.Expeditions.KickRules.DamageMultiplier = kickDamage.Multiplier;
+                return kickDamage;
+            }
+        }
+        Hakaton.Character.KickDamageUpgrade kickDamage;
 
         /// <summary>
         /// The goblin, trophy cards and the phone offer only the cards of the player's pool stage (CardPool): 1 until the
@@ -1445,7 +1484,8 @@ namespace Hakaton.Game
             tipsShown = Tips ? Tips.Save() : null,
             cards = workshop.Model.Save(), shop = trade.Session.Save(), goblin = cardShop.Visits.Save(), tutorial = tutorial.Save(),
             player = new PlayerSave { staminaLevel = player.stamina ? player.stamina.Upgrade.Level : 0,
-                heartsLevel = expedition.vitals ? expedition.vitals.Upgrade.Level : 0 },
+                heartsLevel = expedition.vitals ? expedition.vitals.Upgrade.Level : 0,
+                kickLevel = KickUpgrade != null ? KickUpgrade.Level : 0, kickDamageLevel = KickDamage.Level },
             map = outingMap ? outingMap.Save() : null, godMet = godMet, queenSlain = queenSlain,
             anthillPrizeOpened = Hakaton.Expeditions.DungeonProgress.AnthillPrizeOpened,
             keepsakeHome = Hakaton.Expeditions.DungeonProgress.KeepsakeHome,
@@ -1495,6 +1535,8 @@ namespace Hakaton.Game
             // Resizes the stamina to the bought steps and fills it (older saves: none bought).
             if (player.stamina) player.stamina.Upgrade.Restore(save.StaminaLevel);
             if (expedition.vitals) expedition.vitals.Upgrade.Restore(save.HeartsLevel);
+            KickUpgrade?.Restore(save.KickLevel);
+            KickDamage.Restore(save.KickDamageLevel);
             godMet = save.godMet;
             queenSlain = save.queenSlain;
             Hakaton.Expeditions.DungeonProgress.Restore(save.anthillPrizeOpened, save.keepsakeHome);

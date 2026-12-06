@@ -518,7 +518,7 @@ namespace Hakaton.Expeditions
                 return true;
             }
             // Awake: a kick is a hit like any other (with no instigator a shut mimic would die: it is not shut here).
-            return TakeDamage(new DamageInfo(KickRules.Damage, direction.normalized * 2, point, world.viewCamera ? world.viewCamera.transform.position : (Vector3?)null));
+            return TakeDamage(new DamageInfo(KickRules.Hit, direction.normalized * 2, point, world.viewCamera ? world.viewCamera.transform.position : (Vector3?)null));
         }
 
         /// <summary>
