@@ -39,6 +39,10 @@ namespace Hakaton.Expeditions.Cards
         public Transform blob;
         public Renderer blobRenderer;
         [Min(.01f)] public float blobThickness = .16f;
+        [Tooltip("Lay the tar over the ground under it as a thin skin that follows its bumps (only where the ground stays within the puddle's layer, so it pools on a hump's top), instead of the one flat blob that floated over a hump and read as a black mound.")]
+        public bool hugGround = true;
+        [Tooltip("How high the tar's skin lies over the ground in its middle, m (its edge sinks into the ground).")]
+        [Min(.005f)] public float skin = .045f;
         [Tooltip("Slow bubbles in unlit tar (Retro Arsenal), stopped by the fire.")]
         public ParticleSystem bubbles;
         [Tooltip("Retro Arsenal fire field, started when the tar catches fire.")]
@@ -69,6 +73,9 @@ namespace Hakaton.Expeditions.Cards
         float born, endedAt = -1, phase, layerHeight, layerDepth, nextSpread;
         bool registeredGone;
         MaterialPropertyBlock block;
+        Mesh groundSkin;
+        const int SkinSpokes = 32, SkinRings = 6;
+        static readonly RaycastHit[] GroundHits = new RaycastHit[16];
 
         public override CardZoneKind Kind => CardZoneKind.TarPuddle;
         public TarPhase Phase => state.Phase;
@@ -107,6 +114,7 @@ namespace Hakaton.Expeditions.Cards
                 shape.radius = radius * .75f;
             }
             if (World) World.Spawn(landSplash, transform.position + Vector3.up * .05f, Quaternion.identity, tarColour, Mathf.Max(.6f, radius * .6f));
+            if (hugGround) LayOnGround();
             Animate();
         }
 
@@ -124,6 +132,112 @@ namespace Hakaton.Expeditions.Cards
         {
             base.OnSpawned(world);
             born = Time.time;
+        }
+
+        void OnDestroy()
+        {
+            if (groundSkin) Destroy(groundSkin);
+        }
+
+        /// <summary>
+        /// Builds the tar as a skin over the ground (<see cref="hugGround"/>): spokes from the middle run out over the
+        /// ground until the puddle's edge, or until the ground falls or rises out of its layer (a hump's flank, a
+        /// stone); the edge wobbles a little so the pool is not a perfect circle.
+        /// </summary>
+        void LayOnGround()
+        {
+            if (!blob) return;
+            var filter = blob.GetComponent<MeshFilter>();
+            if (!filter) return;
+            blob.localPosition = Vector3.zero;
+            blob.localRotation = Quaternion.identity;
+            blob.localScale = Vector3.one;
+            var up = transform.up;
+            float above = height + .6f, reach = height + depth + 1.2f;
+            bool Ground(Vector3 at, out Vector3 point)
+            {
+                point = at;
+                int count = Physics.RaycastNonAlloc(at + up * above, -up, GroundHits, reach, ~((1 << 2) | (1 << 4)), QueryTriggerInteraction.Ignore);
+                // the surface nearest the puddle's own level (not a branch or a stone above it)
+                float best = float.PositiveInfinity;
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = GroundHits[i];
+                    float off = Mathf.Abs(Vector3.Dot(hit.point - transform.position, up));
+                    if (off >= best || !CardGround.IsGround(hit.collider, hit.normal, 75)) continue;
+                    best = off;
+                    point = hit.point;
+                }
+                if (float.IsPositiveInfinity(best)) return false;
+                float y = Vector3.Dot(point - transform.position, up);
+                return y >= -depth && y <= height;
+            }
+            // How far each spoke may run.
+            var stops = new float[SkinSpokes];
+            bool found = false;
+            float step = Mathf.Max(.08f, radius / 24);
+            for (int s = 0; s < SkinSpokes; s++)
+            {
+                float a = s * Mathf.PI * 2 / SkinSpokes;
+                float edge = radius * (.86f + .14f * Mathf.PerlinNoise(phase * 7 + Mathf.Cos(a) * 1.3f, phase * 3 + Mathf.Sin(a) * 1.3f));
+                var dir = transform.TransformDirection(new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)));
+                float r = 0;
+                while (r + step <= edge && Ground(transform.position + dir * (r + step), out _)) r += step;
+                if (r > 0) found = true;
+                stops[s] = Mathf.Max(r, radius * .2f);
+            }
+            // No ground found round it (nothing to lie on): the old blob stays.
+            if (!found) return;
+            // Smooth the stops so one stone does not cut a notch.
+            var smooth = new float[SkinSpokes];
+            for (int s = 0; s < SkinSpokes; s++)
+                smooth[s] = Mathf.Min(stops[s], (stops[(s + SkinSpokes - 1) % SkinSpokes] + 2 * stops[s] + stops[(s + 1) % SkinSpokes]) * .25f + step);
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            Vector3 Lay(Vector3 dirLocal, float r, float t)
+            {
+                var at = transform.TransformPoint(dirLocal * r);
+                if (!Ground(at, out var g)) g = at - up * Vector3.Dot(at - transform.position, up);
+                // a low dome of tar: its skin in the middle, sunk a little into the ground at the edge
+                float lift = Mathf.Lerp(skin, -.015f, t * t);
+                return blob.InverseTransformPoint(g + up * lift);
+            }
+            verts.Add(Lay(Vector3.zero, 0, 0));
+            uvs.Add(new Vector2(.5f, .5f));
+            for (int s = 0; s < SkinSpokes; s++)
+            {
+                float a = s * Mathf.PI * 2 / SkinSpokes;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                for (int k = 1; k <= SkinRings; k++)
+                {
+                    float t = (float)k / SkinRings, r = smooth[s] * t;
+                    verts.Add(Lay(d, r, t));
+                    uvs.Add(new Vector2(.5f + d.x * r / (2 * radius), .5f + d.z * r / (2 * radius)));
+                }
+            }
+            int At(int s, int k) => k == 0 ? 0 : 1 + (s % SkinSpokes) * SkinRings + (k - 1);
+            for (int s = 0; s < SkinSpokes; s++)
+            {
+                int n = s + 1;
+                // clockwise seen from above (Unity's front face)
+                tris.Add(0); tris.Add(At(n, 1)); tris.Add(At(s, 1));
+                for (int k = 1; k < SkinRings; k++)
+                {
+                    tris.Add(At(s, k)); tris.Add(At(n, k)); tris.Add(At(n, k + 1));
+                    tris.Add(At(s, k)); tris.Add(At(n, k + 1)); tris.Add(At(s, k + 1));
+                }
+            }
+            if (!groundSkin) groundSkin = new Mesh { name = "Tar on the ground" };
+            groundSkin.Clear();
+            groundSkin.SetVertices(verts);
+            groundSkin.SetUVs(0, uvs);
+            groundSkin.SetTriangles(tris, 0);
+            groundSkin.RecalculateNormals();
+            groundSkin.RecalculateBounds();
+            filter.sharedMesh = groundSkin;
+            // It slows only as far as it is seen to reach.
+            radius = Mathf.Min(radius, Mathf.Max(smooth));
         }
 
         protected override void OnDisable()
@@ -299,8 +413,8 @@ namespace Hakaton.Expeditions.Cards
             if (blob)
             {
                 float burnt = state.Phase == TarPhase.BurntOut ? 1 : 0;
-                float xz = radius * Mathf.Lerp(1, .82f, burnt) * (1 - Ease.InCubic(k) * .9f);
-                blob.localScale = new Vector3(xz, blobThickness * Mathf.Lerp(1, .5f, burnt) * (1 - k), xz);
+                float xz = (groundSkin ? 1 : radius) * Mathf.Lerp(1, .82f, burnt) * (1 - Ease.InCubic(k) * .9f);
+                blob.localScale = new Vector3(xz, (groundSkin ? 1 : blobThickness) * Mathf.Lerp(1, .5f, burnt) * (1 - k), xz);
             }
             if (fireLight) fireLight.intensity = fireLightIntensity * (1 - k);
             Tint(state.Phase == TarPhase.BurntOut ? charColour : tarColour, Color.black);
@@ -315,9 +429,18 @@ namespace Hakaton.Expeditions.Cards
             float w = Mathf.Sin((Time.time + phase) * wobbleFrequency * Mathf.PI * 2) * wobble;
             float w2 = Mathf.Sin((Time.time * 1.7f + phase * 3) * wobbleFrequency * Mathf.PI * 2) * wobble * .5f;
             float burnt = state.BurnProgress;
-            float xz = radius * Mathf.Lerp(.25f, 1, spread) * Mathf.Lerp(1, .82f, burnt);
-            float y = blobThickness * Mathf.Lerp(1, .5f, burnt) * (1 - w * 1.5f);
-            blob.localScale = new Vector3(xz * (1 + w), y, xz * (1 + w2));
+            if (groundSkin)
+            {
+                // The skin already follows the ground: it spreads out and breathes only a little, so it stays on it.
+                float f = Mathf.Lerp(.25f, 1, spread) * Mathf.Lerp(1, .94f, burnt);
+                blob.localScale = new Vector3(f * (1 + w * .2f), Mathf.Lerp(1, .6f, burnt) * (1 - w * .5f), f * (1 + w2 * .2f));
+            }
+            else
+            {
+                float xz = radius * Mathf.Lerp(.25f, 1, spread) * Mathf.Lerp(1, .82f, burnt);
+                float y = blobThickness * Mathf.Lerp(1, .5f, burnt) * (1 - w * 1.5f);
+                blob.localScale = new Vector3(xz * (1 + w), y, xz * (1 + w2));
+            }
             if (state.Burns)
             {
                 float flicker = .75f + .25f * Mathf.PerlinNoise(Time.time * 6, phase);
