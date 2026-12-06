@@ -117,7 +117,7 @@ namespace Hakaton.WorldAssembly.Tests
             var mushrooms = dungeon.GetComponentsInChildren<Breakable>(true).Where(b => b.name.StartsWith("AN37") || b.name.StartsWith("AN38")).ToArray();
             Debug.Log($"[Anthill] breakable: {dungeon.GetComponentsInChildren<Breakable>(true).Length}, mushrooms {mushrooms.Length}");
             Assert.That(mushrooms.Length, Is.GreaterThan(0), "the anthill's mushrooms break");
-            Assert.That(mushrooms.All(m => m.kind && m.kind.name == "Mushroom"), Is.True);
+            Assert.That(mushrooms.All(m => m.kind && m.kind.name.StartsWith("Fungus") && m.kind.piecesInPlace && m.kind.shards.Length >= 4), Is.True, "they break into their own pieces");
             var mushroom = mushrooms.First();
             var col = mushroom.GetComponentInChildren<Collider>();
             yield return new WaitForSeconds(.6f);
