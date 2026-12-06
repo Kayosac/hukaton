@@ -77,6 +77,9 @@ namespace Hakaton.Backroom
             Hide();
         }
 
+        /// <summary>Its current place among its siblings becomes the one it goes back to after being held up.</summary>
+        public void RememberHome() => homeSibling = transform.GetSiblingIndex();
+
         public void Deal(SpecialItemDefinition item, bool isNew, float delay)
         {
             Item = item;

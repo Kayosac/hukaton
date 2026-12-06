@@ -233,6 +233,16 @@ namespace Hakaton.Backroom
                 // Held up while he talked (the next item already up), it missed the table's last say: ask again.
                 slot.Settled += _ => { if (IsOpen) Refresh(); };
             }
+            // Under the cards (Kayosac, 2026-12-06): the item places sit just below the card table, so the fan covers
+            // them and not the other way round. Held up in the middle they still come over everything.
+            var table = cards.Length > 0 && cards[0] ? cards[0].transform.parent : null;
+            if (table)
+                foreach (var slot in ItemSlots)
+                    if (slot.transform.parent == table.parent)
+                    {
+                        slot.transform.SetSiblingIndex(table.GetSiblingIndex());
+                        slot.RememberHome();
+                    }
             foreach (var slot in leftColumn) if (slot) slot.PriceTowards(1);
             foreach (var slot in rightColumn) if (slot) slot.PriceTowards(-1);
             revealButton.onClick.AddListener(() => { if (!JustSkipped) RevealAll(); });
@@ -443,27 +453,43 @@ namespace Hakaton.Backroom
             }
         }
 
-        /// <summary>Lays the open, unbought special items in their places, in catalogue order, each into the next free one.</summary>
+        /// <summary>
+        /// Lays the open, unbought special items in their places, in catalogue order, left and right in turn (Kayosac,
+        /// 2026-12-06: not all down the left under the cards while the right stands empty).
+        /// </summary>
         void DealItems()
         {
-            var slots = ItemSlots;
+            var slots = DealOrder(leftColumn, rightColumn);
             foreach (var slot in slots) slot.Hide();
             if (!SpecialItems || !SpecialItems.catalog) return;
             int next = 0;
             foreach (var item in SpecialItems.catalog.items)
             {
                 if (!SpecialItems.OnSale(item)) continue;
-                if (next >= slots.Length) { Debug.LogWarning($"No free place on the dealer's table for the special item '{item.id}'.", this); break; }
+                if (next >= slots.Count) { Debug.LogWarning($"No free place on the dealer's table for the special item '{item.id}'.", this); break; }
                 slots[next].Deal(item, !SpecialItems.Inventory.WasSeen(item.id), .3f + next * .05f);
                 next++;
             }
+        }
+
+        /// <summary>The places in the order items take them: left 1, right 1, left 2, right 2 … (missing places skipped).</summary>
+        public static List<SpecialItemOfferView> DealOrder(IReadOnlyList<SpecialItemOfferView> left, IReadOnlyList<SpecialItemOfferView> right)
+        {
+            var order = new List<SpecialItemOfferView>();
+            int rows = Mathf.Max(left?.Count ?? 0, right?.Count ?? 0);
+            for (int i = 0; i < rows; i++)
+            {
+                if (left != null && i < left.Count && left[i]) order.Add(left[i]);
+                if (right != null && i < right.Count && right[i]) order.Add(right[i]);
+            }
+            return order;
         }
 
         /// <summary>Starts introducing the first item on the table he has not introduced yet. False when there is none.</summary>
         bool StartItemIntroduction()
         {
             if (!SpecialItems) return false;
-            foreach (var slot in ItemSlots)
+            foreach (var slot in DealOrder(leftColumn, rightColumn))
             {
                 var item = slot.Item;
                 if (!item || SpecialItems.Inventory.WasIntroduced(item.id)) continue;
