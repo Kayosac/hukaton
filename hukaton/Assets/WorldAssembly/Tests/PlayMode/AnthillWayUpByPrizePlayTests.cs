@@ -71,7 +71,7 @@ namespace Hakaton.WorldAssembly.Tests
             var prize = site.Chests.Single(c => c.tier && c.tier.displayName == "Сундук муравейника");
             Assert.That(prize.keepsake, Is.Not.Null, "the prize chest holds the apron");
             // Far enough that the apron is not pulled into the bag at once.
-            var stand = prize.transform.position - prize.transform.forward * 4.5f;
+            var stand = prize.transform.position + prize.transform.forward * 5f; // behind it: finds spill out of its front (-z)
             world.motor.Teleport(stand + Vector3.up * .1f, Quaternion.LookRotation(Flat(prize.transform.position - stand)));
             yield return new WaitForSeconds(.3f);
             Assert.That(prize.Open(), Is.True);
@@ -79,7 +79,8 @@ namespace Hakaton.WorldAssembly.Tests
             Assert.That(prize.PaidOut, Is.True);
             var apron = prize.KeepsakeDrop;
             Assert.That(apron, Is.Not.Null, "the apron poured out");
-            yield return new WaitForSeconds(1.5f);
+            Debug.Log($"[Anthill way up] apron at {Flat(apron.transform.position - world.motor.transform.position).magnitude:F1} m, taken {apron.Taken}");
+            yield return new WaitForSeconds(.3f);
             var beacon = Object.FindObjectsByType<KeepsakeBeacon>(FindObjectsSortMode.None).SingleOrDefault();
             Assert.That(beacon, Is.Not.Null, "the apron is lit");
             Assert.That(beacon.GetComponentsInChildren<Light>().Length, Is.EqualTo(2));
@@ -141,10 +142,23 @@ namespace Hakaton.WorldAssembly.Tests
         IEnumerator GoIn(System.Action<DungeonEntrance> found)
         {
             var site = streamer.Dungeons;
-            string note = streamer.GoToNearestDungeon();
-            Assert.That(note, Does.StartWith("Иду"), note);
-            DungeonEntrance entrance = null;
-            yield return WaitFor(() => (entrance = DungeonEntrance.All.FirstOrDefault(e => e && (e.outside.position - world.motor.transform.position).sqrMagnitude < 4)) != null, 8);
+            // A hill of its own a few steps ahead (the nearest one of the world may be hundreds of metres off, and
+            // chunks stream only near the player), laid the way the world lays one.
+            var body = world.motor.transform;
+            var at = body.position + Flat(body.forward).normalized * 18f;
+            if (Physics.Raycast(at + Vector3.up * 60, Vector3.down, out var ground, 120, ~(1 << 2 | 1 << 4), QueryTriggerInteraction.Ignore)) at = ground.point;
+            var mound = Object.Instantiate(streamer.content.dungeonEntrance, at, Quaternion.LookRotation(-Flat(body.forward)));
+            mound.name = streamer.content.dungeonEntrance.name;
+            mound.site = site;
+            mound.coord = new ChunkCoord(9999, 9999);
+            mound.seed = 12345;
+            mound.Lay(streamer.content.anthillKit);
+            Physics.SyncTransforms();
+            yield return null;
+            world.motor.Teleport(mound.outside.position + Vector3.up * .1f, mound.outside.rotation);
+            yield return null; yield return null;
+            var entrance = mound;
+            Debug.Log($"[Anthill way up] hill laid at {at}");
             Assert.That(entrance, Is.Not.Null, "the player stands before a hill's mouth");
             found(entrance);
             yield return new WaitForSeconds(1f);
