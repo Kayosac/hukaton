@@ -65,6 +65,47 @@ namespace Hakaton.Expeditions
         /// <summary>Hopping home, it turns back for a player seen this close, m.</summary>
         public const float ReaggroRange = 7f;
 
+        /// <summary>
+        /// How dangerous a mimic of a chest tier is. The richest (rank 5) hunts with the constants above; every tier below
+        /// is slower, bites less often, gives up sooner and smells less far; the beggar's (rank 1) does not hunt at all:
+        /// it snaps once at whoever opens it and runs off to hide (<see cref="coward"/>). Health and bite damage per tier
+        /// live in the mimic prefabs (rank 1 has one health point: any hit kills it).
+        /// </summary>
+        public readonly struct Strength
+        {
+            public readonly float speed, biteEvery, warn, pounce, giveUp, scent, ambush, reaggro;
+            /// <summary>Never hunts: after its one bite, or when woken, it runs away from the player and hides.</summary>
+            public readonly bool coward;
+            public Strength(float speed, float biteEvery, float warn, float pounce, float giveUp, float scent, float ambush, float reaggro, bool coward = false)
+            {
+                this.speed = speed; this.biteEvery = biteEvery; this.warn = warn; this.pounce = pounce; this.giveUp = giveUp;
+                this.scent = scent; this.ambush = ambush; this.reaggro = reaggro; this.coward = coward;
+            }
+        }
+
+        /// <summary>The strength of a mimic of the given chest rank (1 beggar … 5 legendary).</summary>
+        public static Strength StrengthOf(int rank)
+        {
+            switch (rank)
+            {
+                case 1: return new Strength(CowardSpeed, 99, .6f, 0, 0, 0, 0, 0, coward: true);
+                case 2: return new Strength(3.8f, 2.6f, .66f, .7f, 9, 3.5f, 0, 4);
+                case 3: return new Strength(4.3f, 2.1f, .58f, .9f, 11, 5, 1.7f, 5);
+                case 4: return new Strength(4.7f, 1.7f, .5f, 1.1f, 13, 6.5f, 2f, 6);
+                default: return new Strength(HuntSpeed, HuntBiteEvery, HuntWarnSeconds, Pounce, GiveUpDistance, ScentRange, AmbushRange, ReaggroRange);
+            }
+        }
+
+        /// <summary>A coward runs off to hide at this speed, m/s.</summary>
+        public const float CowardSpeed = 4.6f;
+        /// <summary>A coward that has hidden runs again when the player comes this close, m.</summary>
+        public const float CowardSpookRange = 3.5f;
+        /// <summary>A coward hides at most this far from where it appeared, m.</summary>
+        public const float CowardHideRadius = 9f;
+
+        /// <summary>This mimic's strength, by its chest's tier.</summary>
+        public Strength Power => StrengthOf(chest && chest.tier ? chest.tier.rank : 5);
+
         [Header("Parts")]
         public TreasureChest chest;
         [Tooltip("Hangs out of the mouth when it gapes and when it dies; pivot at the back of the tongue.")]
@@ -138,7 +179,9 @@ namespace Hakaton.Expeditions
         /// <summary>Awake and after the player (tests, debug).</summary>
         public bool Hunting => mode == Mode.Hunting || mode == Mode.Warning || mode == Mode.Biting;
         /// <summary>Giving up and hopping home to play chest again (tests, debug).</summary>
-        public bool Returning => mode == Mode.Returning;
+        public bool Returning => mode == Mode.Returning && !hiding;
+        /// <summary>A coward running off to hide (tests, debug).</summary>
+        public bool Hiding => mode == Mode.Returning && hiding;
 
         // Отвлечение (Вороньё): пока отвлечён, не кусает — от удара и открытия только убегает, начатый укус щёлкает впустую.
         float distractedUntil;
@@ -171,8 +214,8 @@ namespace Hakaton.Expeditions
         float nextTwitch, frozenUntil = -1, recoverAt, tilt;
         bool registered, startled;
         // The hunt: the hop under way, the trail, the path round obstacles.
-        bool hopping;
-        Vector3 hopFrom, hopTo, lastSeen;
+        bool hopping, hiding;
+        Vector3 hopFrom, hopTo, lastSeen, retreat;
         float hopTime, hopSeconds, unseenFor, nextBiteAt, nextPathAt, stuckSince, modeSince;
         float yaw;
         Vector3 progressFrom;
@@ -381,6 +424,7 @@ namespace Hakaton.Expeditions
             mode = Mode.Disguised;
             alert = false;
             hopping = false;
+            hiding = false;
             Health = maxHealth;
             frozenUntil = -1;
             IceEncasement.Remove(this);
@@ -455,7 +499,7 @@ namespace Hakaton.Expeditions
         }
 
         /// <summary>
-        /// The player's kick (<see cref="PlayerKick"/>). Shut and playing chest, it never dies of it: it wakes and goes
+        /// The player's kick (<see cref="PlayerKick"/>). Shut and playing chest (all but the beggar's coward, which a kick kills), it never dies of it: it wakes and goes
         /// for the player (bites when he is close, which a kick means, otherwise hunts). Awake, a kick is a plain physical
         /// hit of <see cref="KickRules.Damage"/>. Frozen and shut, it only rattles. False when it is gone.
         /// </summary>
@@ -463,7 +507,8 @@ namespace Hakaton.Expeditions
         {
             var world = World;
             if (!Alive || !world || !world.Running) return false;
-            if (mode == Mode.Disguised)
+            // The beggar's coward is flimsy: a kick, shut or not, is a hit that kills it.
+            if (mode == Mode.Disguised && !Power.coward)
             {
                 if (Frozen) { world.Play(rattleCue, Centre); return true; }
                 world.Play(hurtCue, Centre);
@@ -571,10 +616,10 @@ namespace Hakaton.Expeditions
             alert = true;
             if (mode == Mode.Disguised)
             {
-                if (!Distracted && PlayerDistance() <= biteReach + .4f) StartCoroutine(Bite(warnSeconds));
+                if (!Distracted && !Power.coward && PlayerDistance() <= biteReach + .4f) StartCoroutine(Bite(warnSeconds));
                 else StartHunt();
             }
-            else if (mode == Mode.Returning) StartHunt();
+            else if (mode == Mode.Returning && !Power.coward) StartHunt();
         }
 
         /// <summary>Warning (like every creature attack), the pounce and the bite, then back to the hunt.</summary>
@@ -608,7 +653,7 @@ namespace Hakaton.Expeditions
             mode = Mode.Biting;
             if (overhead) overhead.SetAlert(0);
             Vector3 toPlayer = Flat(PlayerFeet() - transform.position);
-            float leap = warn >= warnSeconds ? lunge : Mathf.Max(lunge, Pounce);
+            float leap = warn >= warnSeconds ? lunge : Mathf.Max(lunge, Power.pounce);
             float reach = Mathf.Min(leap, Mathf.Max(0, toPlayer.magnitude - .7f));
             Vector3 from = transform.position, to2 = from + (toPlayer.sqrMagnitude > .01f ? toPlayer.normalized : -transform.forward) * reach;
             to2 = Ground(KeptOut(Leashed(Clear(from, to2))));
@@ -630,7 +675,7 @@ namespace Hakaton.Expeditions
             }
             transform.position = to2;
             SnapToGround();
-            nextBiteAt = Time.time + HuntBiteEvery;
+            nextBiteAt = Time.time + Power.biteEvery;
             // Chewing for a moment, the jaws clacking: the window to hit back.
             time = 0;
             while (time < .45f)
@@ -676,13 +721,43 @@ namespace Hakaton.Expeditions
             var world = World;
             if (!Alive || !world) return;
             alert = true;
+            // The beggar's mimic never hunts: it runs off and hides.
+            if (Power.coward) { StartHide(); return; }
             if (mode != Mode.Hunting) { unseenFor = 0; lastSeen = PlayerFeet(); }
             if (mode == Mode.Disguised || mode == Mode.Returning || mode == Mode.Dazed) nextBiteAt = Mathf.Max(nextBiteAt, Time.time + .35f);
             Enter(Mode.Hunting);
         }
 
         /// <summary>Lost the player: hops home to play chest again, on guard.</summary>
-        void StartReturn() => Enter(Mode.Returning);
+        void StartReturn() { hiding = false; Enter(Mode.Returning); }
+
+        /// <summary>A coward runs to a spot within <see cref="CowardHideRadius"/> of home as far from the player as it can find.</summary>
+        void StartHide()
+        {
+            hiding = true;
+            retreat = HideSpot();
+            Enter(Mode.Returning);
+        }
+
+        Vector3 HideSpot()
+        {
+            Vector3 player = PlayerFeet(), best = transform.position;
+            float bestScore = float.MinValue;
+            for (int ring = 0; ring < 3; ring++)
+                for (int i = 0; i < 12; i++)
+                {
+                    float radius = CowardHideRadius * (.4f + ring * .3f), angle = (i * 30 + ring * 15) * Mathf.Deg2Rad;
+                    Vector3 candidate = home + new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * radius;
+                    if (!TryGround(candidate, out var ground, out var normal) || normal.y < .8f) continue;
+                    if (Mathf.Abs(ground.y - transform.position.y) > 2.5f) continue;
+                    // Far from the player, not right past him, not a marathon.
+                    Vector3 away = Flat(ground - transform.position), fromPlayer = Flat(transform.position - player);
+                    float score = Flat(ground - player).magnitude - away.magnitude * .2f
+                        + (fromPlayer.sqrMagnitude > .01f && away.sqrMagnitude > .01f ? Vector3.Dot(away.normalized, fromPlayer.normalized) * 3 : 0);
+                    if (score > bestScore) { bestScore = score; best = ground; }
+                }
+            return best;
+        }
 
         void Enter(Mode next)
         {
@@ -708,7 +783,7 @@ namespace Hakaton.Expeditions
             {
                 case Mode.Disguised:
                     // On guard (bitten once, or hunted and lost): it springs at a player who comes close, E or not.
-                    if (alert && !Distracted && shiverUntil < 0 && PlayerDistance() <= AmbushRange && Sees())
+                    if (alert && !Distracted && shiverUntil < 0 && PlayerDistance() <= Power.ambush && Sees())
                     {
                         EndShiver();
                         StartCoroutine(Bite(warnSeconds));
@@ -736,7 +811,7 @@ namespace Hakaton.Expeditions
             float distance = PlayerDistance();
             bool sees = Sees();
             // Close by it smells the player even round a corner or behind a wall: the trail never goes cold there.
-            bool senses = sees || distance <= ScentRange;
+            bool senses = sees || distance <= Power.scent;
             if (senses) { lastSeen = feet; unseenFor = 0; }
             else unseenFor += Time.deltaTime;
 
@@ -755,11 +830,11 @@ namespace Hakaton.Expeditions
 
             if (!hopping)
             {
-                bool outran = distance > GiveUpDistance || Flat(feet - home).magnitude > HuntLeash + 4 || unseenFor > LoseTrailSeconds;
+                bool outran = distance > Power.giveUp || Flat(feet - home).magnitude > HuntLeash + 4 || unseenFor > LoseTrailSeconds;
                 if (outran) { StartReturn(); return; }
                 if (!Distracted && sees && distance <= AttackRange && Time.time >= nextBiteAt)
                 {
-                    StartCoroutine(Bite(HuntWarnSeconds));
+                    StartCoroutine(Bite(Power.warn));
                     return;
                 }
             }
@@ -777,7 +852,7 @@ namespace Hakaton.Expeditions
                 progressFrom = transform.position;
                 return;
             }
-            float stride = HuntSpeed / HuntHops;
+            float stride = Power.speed / HuntHops;
             // The last hop stops short of the player: it lands in front of him, not on him.
             if (senses) stride = Mathf.Min(stride, Mathf.Max(.3f, Flat(goal - transform.position).magnitude - 1.2f));
             BeginHop(Waypoint(goal), stride, 1 / HuntHops, world);
@@ -786,16 +861,23 @@ namespace Hakaton.Expeditions
         void Return(ExpeditionWorld world)
         {
             if (world.sfx) world.sfx.StopLoop(this);
-            if (!hopping && !Distracted && PlayerDistance() <= ReaggroRange && Flat(PlayerFeet() - home).magnitude < HuntLeash && Sees())
+            if (hiding)
+            {
+                // Running scared, the coins rattling; caught up with, it bolts for another spot.
+                if (!hopping && PlayerDistance() <= CowardSpookRange && Time.time - modeSince > .6f) { StartHide(); return; }
+            }
+            else if (!hopping && !Distracted && PlayerDistance() <= Power.reaggro && Flat(PlayerFeet() - home).magnitude < HuntLeash && Sees())
             {
                 StartHunt();
                 return;
             }
             if (hopping) { Hop(); return; }
-            bool home_ = Flat(home - transform.position).magnitude < .5f;
-            // Home, or stuck on the way for long: it settles down there and plays chest again.
+            Vector3 target = hiding ? retreat : home;
+            bool home_ = Flat(target - transform.position).magnitude < .5f;
+            // Home (or its hiding spot), or stuck on the way for long: it settles down there and plays chest again.
             if (home_ || Time.time - modeSince > 20)
             {
+                hiding = false;
                 mode = Mode.Disguised;
                 alert = true;
                 SetLid(0, true);
@@ -804,8 +886,9 @@ namespace Hakaton.Expeditions
                 ScheduleTwitch();
                 return;
             }
-            float stride = Mathf.Min(ReturnSpeed / 2.4f, Flat(home - transform.position).magnitude);
-            BeginHop(Waypoint(home), stride, 1 / 2.4f, world);
+            float speed = hiding ? CowardSpeed : ReturnSpeed, hops = hiding ? HuntHops : 2.4f;
+            float stride = Mathf.Min(speed / hops, Flat(target - transform.position).magnitude);
+            BeginHop(Waypoint(target), stride, 1 / hops, world);
         }
 
         /// <summary>Starts one hop towards the point (a stride at most), round what is in the way.</summary>
@@ -848,7 +931,7 @@ namespace Hakaton.Expeditions
             hopTo = end;
             hopTime = 0;
             hopSeconds = seconds;
-            world.Play(rattleCue, Centre, mode == Mode.Hunting ? .55f : .35f, Random.Range(.92f, 1.12f));
+            world.Play(rattleCue, Centre, mode == Mode.Hunting || hiding ? .55f : .35f, Random.Range(.92f, 1.12f));
             Hop();
         }
 
@@ -862,7 +945,7 @@ namespace Hakaton.Expeditions
             transform.position = Vector3.Lerp(hopFrom, hopTo, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * hopHeight;
             Vector3 heading = Flat(mode == Mode.Hunting && PlayerDistance() < 4 ? PlayerFeet() - transform.position : hopTo - hopFrom);
             Turn(heading, 600);
-            lidAngle = Mathf.Sin(k * Mathf.PI) * (mode == Mode.Hunting ? 16 : 8);
+            lidAngle = Mathf.Sin(k * Mathf.PI) * (mode == Mode.Hunting || hiding ? 16 : 8);
             ApplyLid();
             if (k < 1) return;
             hopping = false;
