@@ -3,23 +3,26 @@ using Hakaton.Character;
 using Hakaton.Decks.Unity;
 using Hakaton.Feel;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Hakaton.Expeditions.Cards
 {
     /// <summary>
-    /// «Подмена» (тьма, ранг 5/5). On a real hit of the card into a loose, movable, non-living object of any weight (a
-    /// non-kinematic Rigidbody that is not a creature or an ally; the Stone cube qualifies) within 12 m (upgraded 18 m)
-    /// of the player, the player and the object swap places — if the player's capsule fits where the object was. Each
-    /// keeps ITS OWN velocity (owner's decision): they exchange positions, not motion. Otherwise a miss.
-    /// The object's bottom goes to the player's feet; the player's feet to the object's bottom.
-    /// Rules and numbers: tmp/new-cards/cards.md; shared systems: tmp/new-cards/API.md.
+    /// «Подмена» (тьма, ранг 5/5). On a real hit of the card the player swaps places with what it hit, as far away as the
+    /// card flew (no range of its own, Kayosac 2026-12-06):
+    /// <list type="bullet">
+    /// <item>a loose, movable object of any weight (a non-kinematic Rigidbody; the Stone cube qualifies);</item>
+    /// <item>a creature (Kayosac 2026-12-06): any <see cref="WorldCreature"/> (a beast, an ant, the Queen, a leech — one
+    /// that holds the player lets go), the awakened tree ally, a chest mimic.</item>
+    /// </list>
+    /// The player goes where it stood (if the capsule fits there), it goes to the player's feet (if it fits there, nudged a
+    /// little). Each keeps ITS OWN velocity (owner's decision): they exchange positions, not motion. Water and drops are
+    /// not checked: whoever lands over them falls or drowns («утопился = утопился»). Otherwise a miss with a notice.
+    /// Levels give uses, not range: 1 / 2 / 3 per outing (CardDefinition.uses, as the Teleport), so no stat line.
+    /// The scarecrow is a fixed decoy, not a creature: it is not swapped.
     /// </summary>
-    public sealed class SwapEffect : CardEffect, ICardStatLine
+    public sealed class SwapEffect : CardEffect
     {
-        [Header("Board numbers (I / II / III)")]
-        [Tooltip("Range, m (board: 12 → 18).")]
-        public LevelFloat range = new LevelFloat(12, 20, 30);
-
         [Header("Placement")]
         [Tooltip("Furthest the player may be shifted from the object's place to fit, m.")]
         [Min(0)] public float maxShift = .6f;
@@ -32,19 +35,15 @@ namespace Hakaton.Expeditions.Cards
         public Color tint = new Color(.55f, .3f, .85f);
         [Min(0)] public float fovPunch = 45;
 
-        /// <summary>Why a swap cannot happen.</summary>
-        public enum Refusal { None, NoObject, Living, Fixed, TooHeavy, TooFar, NoRoom }
+        /// <summary>Why a swap cannot happen. Living, TooHeavy and TooFar are no longer given (kept for old callers).</summary>
+        public enum Refusal { None, NoObject, Living, Fixed, TooHeavy, TooFar, NoRoom, NoRoomForIt }
 
-        public float Range(int level) => range.At(level);
-
-        /// <summary>The board's conditions on the hit object (room for the player is checked separately).</summary>
-        public Refusal Check(Rigidbody body, Vector3 playerCentre, int level)
+        /// <summary>The board's conditions on a hit object that is not a creature (room is checked separately).</summary>
+        public Refusal Check(Rigidbody body)
         {
             if (!body) return Refusal.NoObject;
-            if (body.GetComponentInParent<WorldCreature>() || body.GetComponentInParent<ICombatant>() != null) return Refusal.Living;
+            // Weight and distance do not matter (owner's decisions 2026-11-15, 2026-12-06).
             if (body.isKinematic && !PropPhysics.Movable(body)) return Refusal.Fixed;
-            // Weight does not matter (owner's decision 2026-11-15): any loose object swaps.
-            if (Vector3.Distance(playerCentre, body.worldCenterOfMass) > Range(level) + .001f) return Refusal.TooFar;
             return Refusal.None;
         }
 
@@ -52,35 +51,36 @@ namespace Hakaton.Expeditions.Cards
         {
             switch (refusal)
             {
-                case Refusal.NoObject: return "Подмена: нужен подвижный предмет";
-                case Refusal.Living: return "Подмена: живое не подменить";
+                case Refusal.NoObject: return "Подмена: нужен предмет или существо";
                 case Refusal.Fixed: return "Подмена: предмет закреплён";
-                case Refusal.TooHeavy: return "Подмена: слишком тяжело";
-                case Refusal.TooFar: return "Подмена: слишком далеко";
                 case Refusal.NoRoom: return "Подмена: там не поместиться";
+                case Refusal.NoRoomForIt: return "Подмена: ему здесь не поместиться";
                 default: return "";
             }
         }
 
         public override void Apply(in ImpactContext c)
         {
+            var creature = c.Creature;
+            if (creature) { SwapLiving(c, creature, creature.body, creature.CanBeSwapped, creature.Displaced); return; }
+            var ally = c.TargetAs<TreeAlly>();
+            if (ally) { SwapLiving(c, ally, ally.body, ally.Alive, () => Settle(ally.navigator)); return; }
+            var mimic = c.TargetAs<ChestMimic>();
+            if (mimic) { SwapLiving(c, mimic, mimic.GetComponent<Rigidbody>(), mimic.isActiveAndEnabled, mimic.Displaced); return; }
+
             var motor = c.Motor;
             var body = c.Body;
-            var refusal = c.Creature || c.HitCombatant != null ? Refusal.Living : Check(body, c.PlayerCentre, c.Level);
+            // Anything else that fights (the scarecrow) stands fixed in the ground.
+            var refusal = c.HitCombatant != null ? Refusal.Fixed : Check(body);
             Vector3 playerFeet = TeleportEffect.Feet(motor);
             Vector3 arrival = default;
-            if (refusal == Refusal.None && !TryFindPlayerPlace(motor, body, out arrival)) refusal = Refusal.NoRoom;
-            if (refusal != Refusal.None)
-            {
-                Feedback(c, false);
-                c.World.Announce(Explain(refusal), 1.6f);
-                return;
-            }
+            if (refusal == Refusal.None && !TryFindPlayerPlace(motor, body.GetComponentsInChildren<Collider>(), Bounds(body), out arrival)) refusal = Refusal.NoRoom;
+            if (refusal != Refusal.None) { Refuse(c, refusal); return; }
 
             // A dormant prop becomes a real body before it is moved (cut out of its chunk's look, falls where it lands).
             PropPhysics.Ready(body);
             Vector3 objectFrom = body.worldCenterOfMass;
-            Vector3 objectTo = ObjectPlace(body, playerFeet, motor);
+            Vector3 objectTo = ObjectPlace(Bounds(body), body.GetComponentsInChildren<Collider>(), playerFeet, motor, out _);
             // Exchange positions only: the motor keeps the player's velocity, the body keeps its own.
             TeleportEffect.MoveFeetTo(motor, arrival);
             Vector3 shift = objectTo - BottomCentre(Bounds(body));
@@ -88,30 +88,87 @@ namespace Hakaton.Expeditions.Cards
             body.position = pose;
             body.transform.position = pose;
             body.WakeUp();
+            Present(c, objectFrom, objectFrom + shift);
+        }
 
+        /// <summary>
+        /// A creature: the player goes to its feet, it goes to the player's feet (it must fit there; a little nudge is
+        /// allowed). Its root and body move together; <paramref name="displaced"/> lets it catch up (its path, its grip).
+        /// </summary>
+        void SwapLiving(in ImpactContext c, Component who, Rigidbody body, bool swappable, System.Action displaced)
+        {
+            var motor = c.Motor;
+            var own = who.GetComponentsInChildren<Collider>();
+            var bounds = CollidersBounds(own, who.transform.position);
+            Vector3 playerFeet = TeleportEffect.Feet(motor);
+            Vector3 arrival = default, to = default;
+            var refusal = swappable ? Refusal.None : Refusal.NoObject;
+            if (refusal == Refusal.None && !TryFindPlayerPlace(motor, own, bounds, out arrival)) refusal = Refusal.NoRoom;
+            if (refusal == Refusal.None)
+            {
+                to = ObjectPlace(bounds, own, playerFeet, motor, out bool fits);
+                if (!fits) refusal = Refusal.NoRoomForIt;
+            }
+            if (refusal != Refusal.None) { Refuse(c, refusal); return; }
+
+            Vector3 from = bounds.center;
+            Vector3 shift = to - BottomCentre(bounds);
+            TeleportEffect.MoveFeetTo(motor, arrival);
+            var root = who.transform;
+            root.position += shift;
+            if (body)
+            {
+                body.position = body.transform == root ? root.position : body.position + shift;
+                if (!body.isKinematic) body.WakeUp();
+            }
+            Physics.SyncTransforms();
+            displaced?.Invoke();
+            Present(c, from, from + shift);
+        }
+
+        /// <summary>A walking agent put back on the mesh where its body now stands (the body owns the position).</summary>
+        public static void Settle(NavMeshAgent agent)
+        {
+            if (!agent || !agent.enabled) return;
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            Vector3 at = agent.transform.position;
+            if (NavMesh.SamplePosition(at, out var hit, 2f, filter)) agent.Warp(hit.position);
+            if (agent.isOnNavMesh) agent.ResetPath();
+        }
+
+        void Refuse(in ImpactContext c, Refusal refusal)
+        {
+            Feedback(c, false);
+            c.World.Announce(Explain(refusal), 1.6f);
+        }
+
+        void Present(in ImpactContext c, Vector3 from, Vector3 to)
+        {
             var world = c.World;
-            world.Spawn(swapVfx, objectFrom, Quaternion.identity, tint);
-            world.Spawn(swapVfx, objectFrom + shift, Quaternion.identity, tint);
-            world.Play(swapSound, TeleportEffect.CapsuleCentre(motor));
+            world.Spawn(swapVfx, from, Quaternion.identity, tint);
+            world.Spawn(swapVfx, to, Quaternion.identity, tint);
+            world.Play(swapSound, TeleportEffect.CapsuleCentre(c.Motor));
             if (world.feel) { world.feel.PunchFov(fovPunch); world.feel.AddTrauma(.12f); }
             Feedback(c, true);
         }
 
-        bool TryFindPlayerPlace(FirstPersonMotor motor, Rigidbody body, out Vector3 feet)
+        bool TryFindPlayerPlace(FirstPersonMotor motor, Collider[] leaving, Bounds bounds, out Vector3 feet)
         {
             var controller = motor.characterController;
             var settings = PlayerCapsulePlacement.Settings.For(controller.radius + controller.skinWidth, controller.height);
             settings.maxShift = maxShift;
-            var colliders = new HashSet<Collider>(body.GetComponentsInChildren<Collider>());
-            // The object leaves its place: its own colliders do not block the player.
-            return PlayerCapsulePlacement.TryFind(BottomCentre(Bounds(body)), Vector3.up, settings, out feet, colliders.Contains);
+            var colliders = new HashSet<Collider>(leaving);
+            // What leaves its place does not block the player.
+            return PlayerCapsulePlacement.TryFind(BottomCentre(bounds), Vector3.up, settings, out feet, colliders.Contains);
         }
 
-        /// <summary>Where the object's bottom goes: the player's feet, nudged if it does not fit there.</summary>
-        Vector3 ObjectPlace(Rigidbody body, Vector3 playerFeet, FirstPersonMotor motor)
+        /// <summary>Where the bottom of what is swapped goes: the player's feet, nudged if it does not fit there
+        /// (<paramref name="fits"/> false: nowhere within <see cref="objectShift"/>, the player's feet are returned).</summary>
+        Vector3 ObjectPlace(Bounds bounds, Collider[] ownColliders, Vector3 playerFeet, FirstPersonMotor motor, out bool fits)
         {
-            var bounds = Bounds(body);
-            var own = new HashSet<Collider>(body.GetComponentsInChildren<Collider>());
+            var own = new HashSet<Collider>(ownColliders);
+            // The player is leaving this place.
+            if (motor && motor.characterController) own.Add(motor.characterController);
             Vector3 extents = bounds.extents * .96f;
             Vector3 best = playerFeet + Vector3.up * .02f;
             float step = .1f;
@@ -122,9 +179,10 @@ namespace Hakaton.Expeditions.Cards
                     var hits = Physics.OverlapBox(bottom + Vector3.up * bounds.extents.y, extents, Quaternion.identity, ~(1 << 2), QueryTriggerInteraction.Ignore);
                     bool blocked = false;
                     foreach (var hit in hits) if (!own.Contains(hit)) { blocked = true; break; }
-                    if (!blocked) return bottom;
+                    if (!blocked) { fits = true; return bottom; }
                     if (d == 0) break;
                 }
+            fits = false;
             return best;
         }
 
@@ -148,14 +206,19 @@ namespace Hakaton.Expeditions.Cards
             return bounds;
         }
 
-        static Vector3 BottomCentre(Bounds bounds) => new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-
-        public bool TryGetStat(out string label, out LevelFloat values, out string unit)
+        static Bounds CollidersBounds(Collider[] parts, Vector3 fallback)
         {
-            label = "Дальность";
-            values = range;
-            unit = " м";
-            return true;
+            bool any = false;
+            var bounds = new Bounds(fallback, Vector3.zero);
+            foreach (var part in parts)
+            {
+                if (!part.enabled || part.isTrigger) continue;
+                if (!any) { bounds = part.bounds; any = true; }
+                else bounds.Encapsulate(part.bounds);
+            }
+            return bounds;
         }
+
+        static Vector3 BottomCentre(Bounds bounds) => new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
     }
 }

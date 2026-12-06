@@ -214,28 +214,28 @@ namespace Hakaton.Expeditions.Tests
         // ---------- Swap ----------
 
         [Test]
-        public void SwapTakesOnlyLooseLightNearbyNonLivingObjects()
+        public void SwapTakesAnyLooseObjectAtAnyDistance()
         {
             var swap = Make(ScriptableObject.CreateInstance<SwapEffect>());
             var crate = Box("Crate", new Vector3(-.5f, 0, -.5f), new Vector3(.5f, 1, .5f));
             var body = crate.AddComponent<Rigidbody>();
             body.mass = 1;
             Physics.SyncTransforms();
-            Vector3 near = Far + new Vector3(8, 0, 0), far = Far + new Vector3(15, 0, 0);
-            Assert.That(swap.Check(body, near, 1), Is.EqualTo(SwapEffect.Refusal.None));
-            Assert.That(swap.Check(body, far, 1), Is.EqualTo(SwapEffect.Refusal.TooFar), "12 m base.");
-            Assert.That(swap.Check(body, far, 2), Is.EqualTo(SwapEffect.Refusal.None), "20 m at level II.");
-            body.mass = 2;
-            Assert.That(swap.Check(body, near, 1), Is.EqualTo(SwapEffect.Refusal.None), "μ = 2 is still fine.");
+            Assert.That(swap.Check(body), Is.EqualTo(SwapEffect.Refusal.None), "No range of its own: as far as the card flies.");
             body.mass = 500;
-            Assert.That(swap.Check(body, near, 1), Is.EqualTo(SwapEffect.Refusal.None), "Weight does not matter.");
-            body.mass = 1;
+            Assert.That(swap.Check(body), Is.EqualTo(SwapEffect.Refusal.None), "Weight does not matter.");
             body.isKinematic = true;
-            Assert.That(swap.Check(body, near, 1), Is.EqualTo(SwapEffect.Refusal.Fixed));
-            body.isKinematic = false;
-            crate.AddComponent<WorldCreature>();
-            Assert.That(swap.Check(body, near, 1), Is.EqualTo(SwapEffect.Refusal.Living));
-            Assert.That(swap.Check(null, near, 1), Is.EqualTo(SwapEffect.Refusal.NoObject));
+            Assert.That(swap.Check(body), Is.EqualTo(SwapEffect.Refusal.Fixed));
+            Assert.That(swap.Check(null), Is.EqualTo(SwapEffect.Refusal.NoObject));
+        }
+
+        [Test]
+        public void SwapLevelsGiveUsesNotRange()
+        {
+            var swap = AssetDatabase.LoadAssetAtPath<SwapEffect>("Assets/Game/Data/Effects/Swap.asset");
+            Assert.That((ScriptableObject)swap is Hakaton.Decks.Unity.ICardStatLine, Is.False, "The PC shows «Использований 1 · 2 · 3».");
+            var card = AssetDatabase.LoadAssetAtPath<Hakaton.Decks.Unity.CardDefinition>("Assets/Game/Data/swap.asset");
+            Assert.That(card.uses.ToArray(), Is.EqualTo(new[] { 1, 2, 3 }));
         }
 
         // ---------- the authored assets ----------
@@ -280,7 +280,6 @@ namespace Hakaton.Expeditions.Tests
             Assert.That((ScriptableObject)teleport is Hakaton.Decks.Unity.ICardStatLine, Is.False, "Its levels add uses: the PC shows «Использований 1 · 2 · 3».");
 
             var swap = AssetDatabase.LoadAssetAtPath<SwapEffect>(folder + "Swap.asset");
-            Assert.That((swap.range.i, swap.range.ii, swap.range.iii), Is.EqualTo((12f, 20f, 30f)));
             Assert.That(swap.swapVfx, Is.Not.Null);
         }
     }

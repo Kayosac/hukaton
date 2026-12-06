@@ -32,7 +32,7 @@ namespace Hakaton.Decks.Tests
             { "tar_puddle", (2, 3, 4) }, { "attraction", (6, 9, 12) }, { "fog", (8, 14, 24) }, { "rain_cloud", (3, 4.5f, 6) },
             { "lightning", (3, 5, 8) }, { "stone_cube", (1.1f, 1.5f, 2) }, { "branch_bridge", (5, 8, 12) },
             { "lightness", (6, 12, 20) }, { "mushroom_trampoline", (80, 90, 100) }, { "moon_gravity", (12, 25, 45) },
-            { "rope", (5, 7.5f, 10) }, { "updraft", (6, 10, 15) }, { "tree_awakening", (12, 20, 32) }, { "swap", (12, 20, 30) },
+            { "rope", (5, 7.5f, 10) }, { "updraft", (6, 10, 15) }, { "tree_awakening", (12, 20, 32) }, { "swap", (1, 2, 3) },
             { "teleport", (1, 2, 3) }, { "strike", (3, 5, 8) }, { "heavy_strike", (10, 14, 18) }, { "heal", (1, 2, 3) },
         };
 
@@ -83,7 +83,7 @@ namespace Hakaton.Decks.Tests
                 var expected = Levels[entry.Key];
                 Assert.That(new[] { n.i, n.ii, n.iii }, Is.EqualTo(new[] { expected.Item1, expected.Item2, expected.Item3 }).Within(.001f),
                     entry.Key + " I / II / III");
-                Assert.That(card.uses.ToArray(), Is.EqualTo(entry.Key == "teleport" ? new[] { 1, 2, 3 } : new[] { 1, 1, 1 }), entry.Key + " uses");
+                Assert.That(card.uses.ToArray(), Is.EqualTo(entry.Key == "teleport" || entry.Key == "swap" ? new[] { 1, 2, 3 } : new[] { 1, 1, 1 }), entry.Key + " uses");
             }
             Assert.That(config.Find("heavy_strike").power.ToArray(), Is.EqualTo(new[] { 2, 3, 4 }), "Heavy strike damage.");
         }

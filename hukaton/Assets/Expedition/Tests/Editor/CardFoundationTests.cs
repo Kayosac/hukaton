@@ -144,7 +144,8 @@ namespace Hakaton.Expeditions.Tests
                 string name = definition.effectAsset.GetType().Name.Replace("Effect", "");
                 Assert.That(script, Is.EqualTo($"Assets/Expedition/Runtime/Cards/{name}/{name}Effect.cs"), "One folder per card.");
                 bool stat = definition.effectAsset is ICardStatLine line && line.TryGetStat(out _, out _, out _);
-                Assert.That(stat, Is.EqualTo(definition.action != CardAction.Teleport), definition.id + ": the PC shows its main number (Teleport: its uses).");
+                bool byUses = definition.action == CardAction.Teleport || definition.id == "swap";
+                Assert.That(stat, Is.EqualTo(!byUses), definition.id + ": the PC shows its main number (Teleport, Swap: their uses).");
             }
             var moon = config.Find("moon_gravity").effectAsset as MoonGravityEffect;
             Assert.That((moon.duration.i, moon.duration.ii, moon.duration.iii), Is.EqualTo((12f, 25f, 45f)));
