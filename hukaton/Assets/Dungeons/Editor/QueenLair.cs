@@ -8,6 +8,7 @@ using Hakaton.Dungeons.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
@@ -26,67 +27,108 @@ namespace Hakaton.Dungeons.EditorTools
         }
 
         // Chamber frame: cells 0..4 at 4 m, middles x/z 0..16 (walls at -2 and 18), the door south at x 8, the Queen's
-        // bed at (8, 11.5), barrels may stand 4.5 m to either side of her, the way out under the arch at (8, 16) (its cell,
-        // x 6..10 z 14..18, stays clear). The middle (x 3..13, z 0..14) is the fight's.
+        // bed at (8, 11.5), the way out under the arch at (8, 16) (its cell, x 6..10 z 14..18, stays clear). The enemies'
+        // ways run along the walls and round the bed: floor props go only where the bed, the arch and the old corner props
+        // already stand in the way (beside and behind the bed, the corners by the door); wall fungi hang above head height,
+        // where they stop no one (QueenLair.Nav checks it).
         static readonly (string prefab, Vector3 at, float yaw, float scale)[] Dressing =
         {
             // Root columns: the hall is no box, the fight has something to go round.
-            ("AN11_RootPillar", new Vector3(2.6f, 0, 6.2f), 40, .9f),
-            ("AN11_RootPillar", new Vector3(13.4f, 0, 6.2f), 220, .9f),
-            // Earth hummocks either side of the arch: the bed's end of the hall rises.
-            ("AN41_CompostMound", new Vector3(3.4f, 0, 16f), 20, 1.3f),
-            ("AN41_CompostMound", new Vector3(12.6f, 0, 16f), -30, 1.3f),
-            // Brood: nests with clutches along the walls, loose eggs between.
-            ("AN32_LeafNest", new Vector3(-.6f, 0, 8.6f), 100, 1),
-            ("AN31_EggClutch", new Vector3(-.6f, .12f, 8.6f), 10, .9f),
-            ("AN32_LeafNest", new Vector3(16.6f, 0, 8.6f), 260, 1),
-            ("AN31_EggClutch", new Vector3(16.6f, .12f, 8.6f), 200, .9f),
-            ("AN32_LeafNest", new Vector3(.4f, 0, 16.4f), 30, 1.1f),
-            ("AN31_EggClutch", new Vector3(.4f, .12f, 16.4f), 80, 1),
-            ("AN32_LeafNest", new Vector3(15.6f, 0, 16.4f), 210, 1.1f),
-            ("AN31_EggClutch", new Vector3(15.6f, .12f, 16.4f), 300, 1),
-            ("AN31_EggClutch", new Vector3(-.9f, 0, 1.9f), 60, .8f),
-            ("AN31_EggClutch", new Vector3(16.9f, 0, 1.9f), 150, .8f),
-            ("AN31_Egg", new Vector3(2.6f, 0, 13.9f), 0, 1),
-            ("AN31_Egg", new Vector3(5.3f, 0, 13.8f), 40, .9f),
-            ("AN31_Egg", new Vector3(10.7f, 0, 13.8f), 90, .9f),
-            ("AN31_Egg", new Vector3(13.4f, 0, 13.9f), 130, 1),
-            ("AN31_Egg", new Vector3(-1.1f, 0, 10.8f), 10, 1.1f),
-            ("AN31_Egg", new Vector3(17.1f, 0, 10.6f), 70, 1.1f),
-            ("AN31_Egg", new Vector3(1.6f, 0, 14.6f), 200, .8f),
-            ("AN31_Egg", new Vector3(14.4f, 0, 14.8f), 250, .8f),
-            // Fungi: lantern mushrooms down the side walls, glow clusters at their feet, shelves of fungi on the walls.
-            ("AN37_LanternMushroom", new Vector3(-1.1f, 0, 13.6f), 60, 1.1f),
-            ("AN37_LanternMushroom", new Vector3(17.1f, 0, 13.6f), 200, 1.1f),
-            ("AN37_LanternMushroom", new Vector3(-1.2f, 0, 6.4f), 150, .85f),
-            ("AN37_LanternMushroom", new Vector3(17.2f, 0, 6.4f), 300, .85f),
-            ("AN38_GlowCluster", new Vector3(2.2f, 0, -1.2f), 0, 1),
-            ("AN38_GlowCluster", new Vector3(13.8f, 0, -1.2f), 90, 1),
-            ("AN38_GlowCluster", new Vector3(5.4f, 0, 17f), 200, 1.1f),
-            ("AN38_GlowCluster", new Vector3(10.6f, 0, 17f), 20, 1.1f),
-            ("AN38_GlowCluster", new Vector3(1.4f, 0, 10.4f), 120, .8f),
-            ("AN38_GlowCluster", new Vector3(14.6f, 0, 10.4f), 240, .8f),
-            ("AN39_WallFungi", new Vector3(-1.4f, 0, 3f), 90, 1),
-            ("AN39_WallFungi", new Vector3(-1.4f, 0, 11.6f), 90, 1.2f),
-            ("AN39_WallFungi", new Vector3(17.4f, 0, 3f), -90, 1),
-            ("AN39_WallFungi", new Vector3(17.4f, 0, 12.2f), -90, 1.2f),
-            ("AN39_WallFungi", new Vector3(2.4f, 0, 17.4f), 180, 1.1f),
-            ("AN39_WallFungi", new Vector3(13.6f, 0, 17.4f), 180, 1.1f),
-            ("AN12_WallRoot", new Vector3(-1.4f, 0, 15.6f), 90, 1),
-            ("AN12_WallRoot", new Vector3(17.4f, 0, 15.6f), -90, 1),
-            // Tribute brought to her: bowls of nuts and seeds by the nests.
-            ("AN21_WalnutBowl", new Vector3(.8f, 0, 10.6f), 30, 1),
-            ("AN22_Seed", new Vector3(.4f, 0, 11.6f), 80, .9f),
-            ("AN21_WalnutBowl", new Vector3(15.2f, 0, 10.6f), 200, 1),
-            ("AN22_Seed", new Vector3(15.6f, 0, 11.6f), 10, .9f),
+            ("AN11_RootPillar", new Vector3(4.6f, 0, 5.6f), 40, .7f),
+            ("AN11_RootPillar", new Vector3(11.4f, 0, 5.6f), 220, .7f),
+            // Earth hummocks in the back corners: the bed's end of the hall rises.
+            ("AN41_CompostMound", new Vector3(-1f, 0, 17.4f), 20, .8f),
+            ("AN41_CompostMound", new Vector3(17f, 0, 17.4f), -30, .8f),
+            // Brood heaped round her bed.
+            ("AN32_LeafNest", new Vector3(5.4f, 0, 12.8f), 100, .9f),
+            ("AN31_EggClutch", new Vector3(5.4f, .12f, 12.8f), 10, .8f),
+            ("AN32_LeafNest", new Vector3(10.6f, 0, 12.8f), 260, .9f),
+            ("AN31_EggClutch", new Vector3(10.6f, .12f, 12.8f), 200, .8f),
+            ("AN31_Egg", new Vector3(5.4f, 0, 9.8f), 0, 1),
+            ("AN31_Egg", new Vector3(10.6f, 0, 9.8f), 90, 1),
+            ("AN31_Egg", new Vector3(5.6f, 0, 13.6f), 40, .9f),
+            ("AN31_Egg", new Vector3(10.4f, 0, 13.6f), 130, .9f),
+            // Fungi: lantern mushrooms flanking the arch, glow clusters by the bed, shelves high on the walls.
+            ("AN37_LanternMushroom", new Vector3(5.2f, 0, 16.8f), 60, 1f),
+            ("AN37_LanternMushroom", new Vector3(10.8f, 0, 16.8f), 200, 1f),
+            ("AN38_GlowCluster", new Vector3(5.2f, 0, 11.0f), 120, .8f),
+            ("AN38_GlowCluster", new Vector3(10.8f, 0, 11.0f), 240, .8f),
+            ("AN39_WallFungi", new Vector3(-1.4f, 3.2f, 3f), 90, 1),
+            ("AN39_WallFungi", new Vector3(17.4f, 3.2f, 3f), -90, 1),
+            ("AN39_WallFungi", new Vector3(5.4f, 2.4f, 17.4f), 180, 1.1f),
+            ("AN39_WallFungi", new Vector3(10.6f, 2.4f, 17.4f), 180, 1.1f),
+            ("AN35_ResinPatch", new Vector3(-1.5f, 3.2f, 7.5f), 90, 1),
+            // Tribute brought to her, in the corners by the door.
+            ("AN21_WalnutBowl", new Vector3(-.8f, 0, .6f), 30, 1),
+            ("AN21_WalnutBowl", new Vector3(16.8f, 0, .6f), 200, 1),
             ("AN26_Parcel", new Vector3(16.8f, 0, -.6f), 40, 1),
             ("AN23_LeafBundle", new Vector3(-.8f, 0, -1f), 110, 1),
             // More hanging from the vault (settled on the ceiling when the dungeon is built).
             ("AN30_Chain", new Vector3(2.5f, 7.9f, 12.5f), 0, 1),
             ("AN30_Chain", new Vector3(13.5f, 7.9f, 12.5f), 0, 1),
-            ("FA_PR02_LanternGround", new Vector3(5f, 0, -1.2f), 0, 1),
-            ("FA_PR02_LanternGround", new Vector3(11f, 0, -1.2f), 0, 1),
         };
+
+        /// <summary>
+        /// The enemies' navigation in the Queen's chamber of throw-away deep dungeons (<c>seed seed ...</c>): a map of
+        /// it (# walkable, . not) and the share walkable behind her bed and round it.
+        /// </summary>
+        static string Nav(string arg)
+        {
+            var kit = AssetDatabase.LoadAssetAtPath<DungeonKit>("Assets/Dungeons/Anthill/Anthill Kit.asset");
+            string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "queen-lair");
+            Directory.CreateDirectory(dir);
+            var seeds = (arg ?? "").Split(' ').Where(x => int.TryParse(x, out _)).Select(int.Parse).ToList();
+            if (seeds.Count == 0) seeds.AddRange(new[] { 3, 7, 11 });
+            var active = SceneManager.GetActiveScene();
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            var log = new StringBuilder();
+            var map = new StringBuilder();
+            try
+            {
+                SceneManager.SetActiveScene(scene);
+                foreach (int seed in seeds)
+                {
+                    var rootGo = new GameObject("Queen Lair Nav");
+                    SceneManager.MoveGameObjectToScene(rootGo, scene);
+                    rootGo.transform.position = new Vector3(0, -2000, 0);
+                    var builder = rootGo.AddComponent<DungeonBuilder>();
+                    builder.kit = kit;
+                    var plan = builder.Build(seed);
+                    var queen = plan.Boss;
+                    if (queen == null) { log.Append($"seed {seed}: no Queen; "); Object.DestroyImmediate(rootGo); continue; }
+                    var chamber = builder.Chambers[queen.Index].transform;
+                    int back = 0, backOpen = 0, all = 0, allOpen = 0;
+                    map.AppendLine($"seed {seed} (z down from the back wall, x across; B bed middle)");
+                    for (float z = 17.5f; z >= -1.5f; z -= .5f)
+                    {
+                        for (float x = -1.5f; x <= 17.5f; x += .5f)
+                        {
+                            var p = chamber.TransformPoint(new Vector3(x, 0, z));
+                            bool open = NavMesh.SamplePosition(p, out var hit, .4f, NavMesh.AllAreas) && new Vector2(hit.position.x - p.x, hit.position.z - p.z).magnitude < .2f;
+                            all++; if (open) allOpen++;
+                            if (z >= 11.5f) { back++; if (open) backOpen++; }
+                            map.Append(Mathf.Approximately(x, 8) && Mathf.Approximately(z, 11.5f) ? 'B' : open ? '#' : '.');
+                        }
+                        map.AppendLine();
+                    }
+                    // Round the bed: can one walk from before it to behind it, either side?
+                    var path = new NavMeshPath();
+                    string Way(Vector3 a, Vector3 b) =>
+                        NavMesh.SamplePosition(chamber.TransformPoint(a), out var ha, 1, NavMesh.AllAreas) && NavMesh.SamplePosition(chamber.TransformPoint(b), out var hb, 1, NavMesh.AllAreas)
+                        && NavMesh.CalculatePath(ha.position, hb.position, NavMesh.AllAreas, path) ? path.status.ToString() : "none";
+                    log.Append($"seed {seed}: chamber {100f * allOpen / all:F0}% walkable, behind the bed (z>=11.5) {100f * backOpen / back:F0}%, door->arch {Way(new Vector3(8, 0, 0), new Vector3(8, 0, 15.6f))}, left round {Way(new Vector3(4, 0, 8), new Vector3(8, 0, 15f))}, right round {Way(new Vector3(12, 0, 8), new Vector3(8, 0, 15f))}; ");
+                    builder.Clear();
+                    Object.DestroyImmediate(rootGo);
+                }
+            }
+            finally
+            {
+                if (active.IsValid()) SceneManager.SetActiveScene(active);
+                EditorSceneManager.CloseScene(scene, true);
+            }
+            File.WriteAllText(Path.Combine(dir, "nav.txt"), log + "\n" + map);
+            return log.ToString();
+        }
 
         /// <summary>Lays <see cref="Dressing"/> into the chamber's Props (again: the earlier lair props go first).</summary>
         static string Dress(string arg)
